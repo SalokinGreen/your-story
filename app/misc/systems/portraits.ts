@@ -10,21 +10,22 @@ const DIR = "/portraits/";
 export const PORTRAIT_IDS: ReadonlySet<string> = new Set(
   `
     gw-bram-gale gw-cass-moreno gw-dee-harjo gw-emmett-roake
-   gw-hobb-sill gw-lise-varga gw-mirabel-oyelaran gw-odell-prewitt
-   lr-dara-alder lr-gideon-marsh lr-otto-alder lr-winnie-alder
-   lr-wren-alder npc-ambrose-pell npc-amos-fenn npc-anselm-rooke
-   npc-arlo-brandt npc-barnaby-strand npc-bea-lindqvist npc-bernie-kowalczyk
-   npc-callum-reyes npc-celeste-marchetti npc-cora-pruitt npc-delphine-corvin
-   npc-desmond-hale npc-dev-raman npc-eli-sandoval npc-fiona-gale
-   npc-gus-brandt npc-hal-brewer npc-hank-delgado npc-hester-quill
-   npc-hettie-marlow npc-imani-price npc-imelda-tuck npc-ingrid-moss
-   npc-june-abernathy npc-lowell-quist npc-lucille-grandison npc-lyle-greaves
-   npc-maeve-oakhallow npc-mags-haskell npc-margot-severin npc-marisol-ochoa
-   npc-nell-fairweather npc-odessa-brill npc-odile-marrow npc-orrin-fash
-   npc-owen-lister npc-pearl-whitlock npc-pip-dunmore npc-rocco-tanaka
-   npc-runa-sandhu npc-ruth-okafor npc-sister-agnes npc-teddy-vance
-   npc-thaddeus-orme npc-tommy-reyes npc-walt-pruitt npc-wendell-boone
-   npc-wynn-alderby wc-ilsabet-thorn wc-jory-wick wc-maro-quillfeather
+    gw-hobb-sill gw-lise-varga gw-mirabel-oyelaran gw-odell-prewitt
+    lr-dara-alder lr-gideon-marsh lr-otto-alder lr-winnie-alder
+    lr-wren-alder npc-ambrose-pell npc-amos-fenn npc-anselm-rooke
+    npc-arlo-brandt npc-barnaby-strand npc-bea-lindqvist npc-bernie-kowalczyk
+    npc-callum-reyes npc-celeste-marchetti npc-cora-pruitt npc-delphine-corvin
+    npc-desmond-hale npc-dev-raman npc-eli-sandoval npc-fiona-gale
+    npc-granny-eskel npc-gus-brandt npc-hal-brewer npc-hank-delgado
+    npc-hester-quill npc-hettie-marlow npc-imani-price npc-imelda-tuck
+    npc-ingrid-moss npc-june-abernathy npc-lowell-quist npc-lucille-grandison
+    npc-lyle-greaves npc-maeve-oakhallow npc-mags-haskell npc-margot-severin
+    npc-marisol-ochoa npc-nell-fairweather npc-odessa-brill npc-odile-marrow
+    npc-orrin-fash npc-owen-lister npc-pearl-whitlock npc-pip-dunmore
+    npc-rocco-tanaka npc-rue-thistledown npc-runa-sandhu npc-ruth-okafor
+    npc-sister-agnes npc-teddy-vance npc-thaddeus-orme npc-tobin-sparrowgate
+    npc-tommy-reyes npc-walt-pruitt npc-wendell-boone npc-wynn-alderby
+    wc-ilsabet-thorn wc-jory-wick wc-maro-quillfeather
   `.trim().split(/\s+/),
 );
 

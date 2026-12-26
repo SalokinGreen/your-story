@@ -1,7 +1,8 @@
 # Built-in portraits for the four starters: plan
 
 2026-12-26. Approved by the author (decisions 266, 267); built. The author approved the
-64 pictures made so far, all kept ("Approve all 64"); three are still to make. Master `a3a48230`.
+64 pictures made first, all kept ("Approve all 64"), and then the last three
+("Add all three"). All 67 are in. Master `a3a48230`.
 
 ## What you get
 
@@ -73,12 +74,6 @@ portraits today, so nothing changes there.
 - **The GM and built-in faces** (change 4): the GM may not repaint them
   (recommended), or it may, for example after a character's looks change.
 
-## Pictures still to do
-
-- Three are missing: Tobin Sparrowgate, Granny Eskel, Captain Rue
-  Thistledown. Already approved, about $0.09, waiting for the fal top-up.
-- No retakes: the four suggested ones were approved as they are.
-
 ## Decisions made during implementation
 
 2026-12-26.
@@ -89,7 +84,7 @@ portraits today, so nothing changes there.
   index, not in each cast list.
 - An old-story NPC with a portrait made in play also gets the built-in path as
   its fallback (the player's picture still shows).
-- The three pictures not made yet are listed in the test (`NOT_YET_MADE`);
-  adding one means its file, its id in `portraits.ts` and removing it there.
+- The last three were added after the first 64; a new starter character needs
+  a file and its id in `portraits.ts`, or the test fails.
 - `public/portraits/` was committed after the code, once the author approved
   the pictures.

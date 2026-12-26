@@ -9,13 +9,6 @@ import type { NPC, StoryData } from "@/app/misc/structs";
 
 const DIR = join(process.cwd(), "public", "portraits");
 
-// Waiting on their pictures (docs/starter-portraits-plan.md); empty once made.
-const NOT_YET_MADE = [
-  "npc-granny-eskel",
-  "npc-rue-thistledown",
-  "npc-tobin-sparrowgate",
-];
-
 const starters = BUILTIN_SYSTEMS.flatMap((s) => s.starters);
 const npcs = starters.flatMap((s) => s.adventure.storyTemplate?.npcs ?? []);
 const heroes = starters.flatMap(
@@ -25,9 +18,7 @@ const cast = [...heroes, ...npcs].map((c) => c.id);
 
 describe("built-in portraits", () => {
   it("has a picture for every starter character, and no spare one", () => {
-    expect(cast.filter((id) => !PORTRAIT_IDS.has(id)).sort()).toEqual(
-      NOT_YET_MADE,
-    );
+    expect(cast.filter((id) => !PORTRAIT_IDS.has(id))).toEqual([]);
     expect([...PORTRAIT_IDS].filter((id) => !cast.includes(id))).toEqual([]);
   });
 
@@ -38,7 +29,7 @@ describe("built-in portraits", () => {
   });
 
   it("puts them on the starters' people and pre-made heroes", () => {
-    for (const npc of npcs.filter((n) => PORTRAIT_IDS.has(n.id))) {
+    for (const npc of npcs) {
       expect(npc.custom_symbol_url).toBe(`/portraits/${npc.id}.webp`);
     }
     for (const s of starters) {
