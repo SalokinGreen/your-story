@@ -109,6 +109,26 @@ export default function ImageSettingsTab() {
         </p>
       </div>
 
+      <fieldset className="space-y-2 text-sm text-ys-text">
+        <label className="flex min-h-11 items-center gap-3">
+          <input type="checkbox" checked={!!settings.automaticPortraits}
+            disabled={!provider && !settings.automaticPortraits}
+            onChange={e => update({ automaticPortraits: e.target.checked })} />
+          Automatically make missing portraits
+        </label>
+        <p className="text-xs text-ys-muted">
+          In solo play, new turns can send visible appearance details to your image
+          provider without asking again. Charges may apply. Failed attempts count
+          toward the limit, which does not cap total cost.
+        </p>
+        <label>Attempts per scene{" "}
+          <select className="bg-ys-bg p-2" value={settings.portraitCap}
+            onChange={e => update({ portraitCap: Number(e.target.value) })}>
+            <option>1</option><option>2</option>
+          </select>
+        </label>
+      </fieldset>
+
       <div className="flex items-center justify-between gap-4">
         <div>
           <p className="text-sm font-semibold text-ys-muted">

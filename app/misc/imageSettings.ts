@@ -17,6 +17,9 @@ export const MAX_GM_IMAGES_PER_SCENE = 5;
 export type ImageProviderChoice = "auto" | "fal" | "deepinfra" | "openrouter";
 
 export interface ImageSettings {
+  /** Device-local consent, never imported from a synced imageSettings object. */
+  automaticPortraits?: boolean;
+  portraitCap?: number;
   /** The GM may call generate_image (decision 56's switch). */
   gmImagesEnabled: boolean;
   /** Cap on GM pictures per scene; the player's own button is not counted. */
@@ -39,6 +42,8 @@ export interface ImageSettings {
 }
 
 export const DEFAULT_IMAGE_SETTINGS: ImageSettings = {
+  automaticPortraits: false,
+  portraitCap: 2,
   gmImagesEnabled: true,
   gmImagesPerScene: DEFAULT_GM_IMAGES_PER_SCENE,
   provider: "auto",
@@ -67,6 +72,8 @@ function clampCap(n: unknown): number {
   return Math.min(MAX_GM_IMAGES_PER_SCENE, Math.max(0, v));
 }
 
+const PORTRAIT_CONSENT = "cast.automaticPortraits";
+
 function readRaw(): Partial<ImageSettings> {
   if (typeof window === "undefined" || typeof localStorage === "undefined") {
     return {};
@@ -74,7 +81,10 @@ function readRaw(): Partial<ImageSettings> {
   try {
     const raw = localStorage.getItem(IMAGE_SETTINGS_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : null;
-    return parsed && typeof parsed === "object" ? (parsed as Partial<ImageSettings>) : {};
+    return {
+      ...(parsed && typeof parsed === "object" ? parsed : {}),
+      automaticPortraits: localStorage.getItem(PORTRAIT_CONSENT) === "true",
+    };
   } catch {
     return {};
   }
@@ -94,6 +104,8 @@ export function getImageSettings(): ImageSettings {
       ? key
       : fallback;
   return {
+    automaticPortraits: raw.automaticPortraits === true,
+    portraitCap: raw.portraitCap === 1 ? 1 : 2,
     gmImagesEnabled:
       typeof raw.gmImagesEnabled === "boolean" ? raw.gmImagesEnabled : d.gmImagesEnabled,
     gmImagesPerScene: raw.gmImagesPerScene === undefined ? d.gmImagesPerScene : clampCap(raw.gmImagesPerScene),
@@ -123,6 +135,10 @@ export function setImageSettings(patch: Partial<ImageSettings>): void {
   if (typeof window === "undefined" || typeof localStorage === "undefined") return;
   const next = { ...getImageSettings(), ...patch };
   next.gmImagesPerScene = clampCap(next.gmImagesPerScene);
+  if (patch.automaticPortraits !== undefined) {
+    localStorage.setItem(PORTRAIT_CONSENT, String(patch.automaticPortraits === true));
+  }
+  delete next.automaticPortraits;
   localStorage.setItem(IMAGE_SETTINGS_KEY, JSON.stringify(next));
 }
 

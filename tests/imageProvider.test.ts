@@ -121,6 +121,16 @@ describe("imageSettings", () => {
     expect(s.provider).toBe("auto");
   });
 
+  it("requires local consent even when importing synced image preferences", () => {
+    localStorage.setItem(IMAGE_SETTINGS_KEY, JSON.stringify({ automaticPortraits: true, portraitCap: 20 }));
+    expect(getImageSettings().automaticPortraits).toBe(false);
+    expect(getImageSettings().portraitCap).toBe(2);
+    setImageSettings({ automaticPortraits: true, portraitCap: 1 });
+    expect(getImageSettings().automaticPortraits).toBe(true);
+    expect(getImageSettings().portraitCap).toBe(1);
+    expect(JSON.parse(localStorage.getItem(IMAGE_SETTINGS_KEY)!)).not.toHaveProperty("automaticPortraits");
+  });
+
   it("survives corrupt JSON", () => {
     localStorage.setItem(IMAGE_SETTINGS_KEY, "{not json");
     expect(getImageSettings()).toEqual(DEFAULT_IMAGE_SETTINGS);

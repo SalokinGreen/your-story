@@ -168,6 +168,9 @@ export function collectImageIds(storyData: StoryData): Set<string> {
   const ids = new Set<string>();
   for (const part of storyData.scene?.parts ?? []) {
     for (const ref of part.images ?? []) ids.add(ref.imageId);
+    for (const mention of part.publicMentions ?? []) {
+      if (mention.portrait) ids.add(mention.portrait);
+    }
   }
   for (const npc of storyData.npcs ?? []) {
     if (npc.portraitImageId) ids.add(npc.portraitImageId);
@@ -205,9 +208,12 @@ export function clearImageIds(storyData: StoryData): Partial<StoryData> {
     scene: {
       ...storyData.scene,
       parts: storyData.scene.parts.map((p) => {
-        if (!p.images) return p;
+        if (!p.images && !p.publicMentions) return p;
         const { images: _gone, ...rest } = p;
         void _gone;
+        if (rest.publicMentions) {
+          rest.publicMentions = rest.publicMentions.map(m => ({ ...m, portrait: undefined }));
+        }
         return rest;
       }),
     },

@@ -10,6 +10,22 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-26 — Recent faces on physical phones
+
+Headless Chrome passed the isolated crowded layout checks at 320, 390 and
+1280 CSS pixels. On iOS and Android, open a long turn, swipe through names,
+open and close the viewer using VoiceOver or TalkBack, and type with the
+software keyboard open. Check that focus returns to the opener, reply mode
+collapses to a count, and choices, dice and Send remain reachable at large
+text sizes. Keep automatic portraits disabled during this device check.
+Android back should close the viewer and leave you on the story.
+
+In the built desktop app with a fal key, turn on Automatically make missing
+portraits, play a turn that says "<name> has silver hair" about a person with
+no portrait, and leave for the Library while it paints. Expected: one charge,
+and the portrait is there when you reopen the story. No portrait, or a second
+charge on a later turn, is a failure. This spends your key.
+
 ## 2026-12-26 — Stabilization pass: what needs a microphone, keys or a second device
 
 The desktop build was launched and settings, a dummy key, the library, a

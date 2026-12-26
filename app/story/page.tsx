@@ -86,6 +86,8 @@ import {
 } from "./turnLock";
 import { liveRelayText } from "@/app/misc/liveRelayText";
 import { cancelImageJobsForTurn } from "../misc/imageJobs";
+import { snapshotFaces } from "../misc/recentFaces";
+import { schedulePortraits, withPortraitLock, paintPortrait } from "../misc/portraitQueue";
 import { pickImageProvider } from "../misc/imageProvider";
 import {
   writeSceneDescription,
@@ -570,6 +572,8 @@ function StoryPageContent() {
     turn: { mode: "new" | "retry"; text: string; partsBefore: number },
     ...args: Parameters<typeof generateStoryTurn>
   ) {
+    // A new turn is read at the live edge, wherever the arrows had gone.
+    setViewingPartIndex(null);
     turnLiveRef.current = args[0];
     // The authoritative lock (turnLock.ts): held until generateStoryTurn has
     // returned, past the outer onComplete, so no stage callback releases it.
@@ -1709,6 +1713,8 @@ function StoryPageContent() {
       choices: startingChoices,
     });
 
+    snapshotFaces(updatedStoryData, updatedStoryData.scene.parts.at(-1)!);
+
     //Updatestoryindatabasewithpresetapplied
     if (storyDbId) {
       try {
@@ -2089,8 +2095,43 @@ function StoryPageContent() {
     );
   }
 
+  // Snapshot synchronously, then wait only for the durable reservation and
+  // turn save. Painting continues independently of the generation lock.
+  async function commitNarration(sd: StoryData, partId?: string, costId?: string) {
+    const part = sd.scene.parts.at(-1);
+    if (!part || part.user || !partId || part.id !== partId) return saveProgress(sd, true);
+    snapshotFaces(sd, part);
+    if (!storyDbId || netSession || party.table || !costId || !getImageSettings().automaticPortraits) {
+      return saveProgress(sd, true);
+    }
+    const id = storyDbId;
+    let saving: Promise<boolean> | undefined;
+    const save = () => saving ??= saveProgress(sd, true);
+    try {
+      const host = buildPatchHost({ defer: true });
+      const jobs = await schedulePortraits(id, sd, part, costId, {
+        ...buildImageJobDeps(),
+        // Leaving the story does not throw away a picture already paid for:
+        // the patch below re-checks it against the stored story.
+        getStoryData: () =>
+          (currentStoryIdRef.current === id ? backgroundTargetStory() : null) ?? sd,
+        patchStoryData: fn => applyStoryPatch(host, fn),
+      }, save);
+      void jobs?.done.catch(() => logger.warn("Portrait job could not start"));
+    } catch {
+      logger.warn("Could not reserve automatic portraits");
+    }
+    return save();
+  }
+
   // "Make portrait" / "Replace" on an NPC.
   async function handleMakeNpcPortrait(npcId: string) {
+    if (!storyDbId) return;
+    const ran = await withPortraitLock(storyDbId, npcId, false, () => makeManualPortrait(npcId));
+    if (!ran) addNotification("That portrait is already being painted.", "info");
+  }
+
+  async function makeManualPortrait(npcId: string) {
     const sd = storyDataRef.current;
     if (!sd || !storyDbId) return;
     const npc = sd.npcs?.find((n) => n.id === npcId);
@@ -2112,7 +2153,7 @@ function StoryPageContent() {
       keys: imageSideCallKeys(),
       costTurnId,
     });
-    enqueueImageJob(
+    await paintPortrait(
       {
         storyId: storyDbId,
         subject: "npc",
@@ -3045,7 +3086,9 @@ function StoryPageContent() {
               lastPartForSave.choices?.length || 0,
               "choices",
             );
-            turnSaveRef.current = saveProgress(storyData, true);
+            turnSaveRef.current = result.content.trim()
+              ? commitNarration(storyData, partialPart.id, result.meta.costTurnId)
+              : saveProgress(storyData, true);
 
             logger.ai_response("Generation complete (custom input)", {
               totalTokenCost: result.meta.totalTokenCost,
@@ -3556,7 +3599,9 @@ function StoryPageContent() {
 
             setStoryData({ ...storyData });
 
-            turnSaveRef.current = saveProgress(storyData, true);
+            turnSaveRef.current = result.content.trim()
+              ? commitNarration(storyData, partialPart.id, result.meta.costTurnId)
+              : saveProgress(storyData, true);
 
             if (opts.successNotification) {
               addNotification(opts.successNotification, "success");
@@ -3712,6 +3757,7 @@ function StoryPageContent() {
         }
       };
       storyData.scene.parts.push(overridePart);
+      snapshotFaces(storyData, overridePart);
 
       setStoryText(choice.intro_override);
       setStoryData({ ...storyData });
@@ -4630,7 +4676,9 @@ function StoryPageContent() {
 
             // Save progress. Immediate (it was debounced) so the turn wrapper
             // can await it before ending the Android keep-alive.
-            turnSaveRef.current = saveProgress(storyData, true);
+            turnSaveRef.current = result.content.trim()
+              ? commitNarration(storyData, partialPart.id, result.meta.costTurnId)
+              : saveProgress(storyData, true);
 
             addNotification("Response regenerated", "success");
 
@@ -4802,6 +4850,11 @@ function StoryPageContent() {
     };
 
     const restoredPart = storyData.scene.parts[lastIdx];
+    // The revision's mention snapshot describes text that is gone. Only the
+    // newest turn may be read against today's roster.
+    if (lastIdx === storyData.scene.parts.length - 1) {
+      snapshotFaces(storyData, restoredPart);
+    }
     // The screen's current narration and choices follow only the newest turn.
     if (lastIdx === storyData.scene.parts.length - 1) {
       setStoryText(restoredPart.content);
@@ -4885,6 +4938,12 @@ function StoryPageContent() {
       if (partIndex === storyData.scene.parts.length - 1) {
         setStoryText(editedText);
       }
+    }
+
+    // A rewritten newest turn gets fresh mentions; older turns keep the names
+    // already seen in them (recentFaces.ts:visibleTurns).
+    if (partIndex === storyData.scene.parts.length - 1) {
+      snapshotFaces(storyData, storyData.scene.parts[partIndex]);
     }
 
     setStoryData({ ...storyData });
@@ -5154,6 +5213,7 @@ function StoryPageContent() {
             choices={choices}
             input={input}
             loading={loading}
+            viewingPartIndex={viewingPartIndex}
             loadingStage={shownLoadingStage}
             storyTextReady={storyTextReady}
             handleChoice={handleChoice}

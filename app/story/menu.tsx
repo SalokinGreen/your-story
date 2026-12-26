@@ -48,6 +48,7 @@ import { saveFile } from "@/app/misc/saveFile";
 import { feedbackAvailable } from "@/app/misc/feedbackClient";
 import { openFeedback } from "@/app/misc/feedbackLauncher";
 import { resetCampaignPlayState } from "@/app/misc/campaign/designer";
+import { forgetPortraitAttempts } from "@/app/misc/portraitQueue";
 
 interface MenuProps extends StoryData {
   storyDbId: string | null;
@@ -802,8 +803,10 @@ export default function MenuPage({
                   }
 
                   // Use fresh adventure data if available, otherwise fall back to current story values
+                  forgetPortraitAttempts(storyDbId);
                   const resetStoryData = {
                     ...storyData,
+                    imageState: undefined,
                     // Reset dynamic fields from fresh adventure template or current story
                     agmtState:
                       freshTemplate?.agmtState || storyData.agmtState,

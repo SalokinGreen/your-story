@@ -53,6 +53,7 @@ export interface ImageJobRequest {
   /** NPC ids and/or "player" who appear in the picture. */
   featuring: string[];
   target: ImageJobTarget;
+  automaticPartId?: string;
   requestedBy: "gm" | "player";
   /** Which turn's cost ledger the picture bills to (the side agents' pattern). */
   costTurnId?: string;
@@ -428,7 +429,7 @@ export function cancelImageJobsForTurn(
 ): void {
   const matches = (job: QueuedJob) =>
     job.req.costTurnId === costTurnId &&
-    (only === undefined || job.req.requestedBy === only);
+    (only === undefined || job.req.requestedBy === only || !!job.req.automaticPartId);
   for (let i = queue.length - 1; i >= 0; i--) {
     const job = queue[i];
     if (!matches(job)) continue;
@@ -500,7 +501,11 @@ async function runJob(job: QueuedJob): Promise<void> {
 
   // Reference pictures (S7 fills the hook in; none until then).
   const pickedForRefs = pickImageModel({ subject: req.subject, portraitedCharacters: 0 }, provider, settings);
-  const refs = await resolveReferencePictures(
+  if (req.automaticPartId && (!settings.automaticPortraits || !storyData)) {
+    settle(job, { status: "failed", message: "Cancelled" });
+    return;
+  }
+  const refs = req.automaticPartId ? { dataUris: [], referenced: new Set<string>() } : await resolveReferencePictures(
     storyData,
     req.featuring,
     pickedForRefs.supportsReferences,
@@ -554,7 +559,7 @@ async function runJob(job: QueuedJob): Promise<void> {
   };
 
   let result = await attempt();
-  if (!result.ok && result.kind === "busy" && !job.retried) {
+  if (!result.ok && result.kind === "busy" && !job.retried && !req.automaticPartId) {
     job.retried = true;
     await io.sleep(BUSY_RETRY_DELAY_MS);
     if (job.controller.signal.aborted) {
@@ -595,6 +600,11 @@ async function runJob(job: QueuedJob): Promise<void> {
     settle(job, { status: "failed", message: "Cancelled" });
     return;
   }
+  if (req.automaticPartId && !deps.getStoryData()) {
+    recordCost();
+    settle(job, { status: "failed", message: "Cancelled" });
+    return;
+  }
   // "Done" must mean a real image, never a link or an error page.
   if (!result.dataUri.startsWith("data:image/")) {
     settle(job, { status: "failed", message: "The provider did not return a picture." });
@@ -629,6 +639,10 @@ async function runJob(job: QueuedJob): Promise<void> {
   }
 
   recordCost();
+  if (req.automaticPartId && (job.controller.signal.aborted || !deps.getStoryData())) {
+    settle(job, { status: "failed", message: "Cancelled" });
+    return;
+  }
 
   deps.patchStoryData((sd) =>
     attachImageToTarget(sd, req.target, job.id, {
