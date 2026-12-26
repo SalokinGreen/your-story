@@ -4,6 +4,7 @@ import { useState, useMemo, useRef } from "react";
 import {
   StoryData,
   MemoryEntry,
+  GMConversationMessage,
   ConsistencyWarning,
   ObserverFlag,
 } from "../misc/structs";
@@ -42,6 +43,11 @@ interface ContextViewerProps {
 // Mirrors the shape actually read off ScenePart.gmToolCalls (typed any[] in
 // structs.ts since it also carries legacy/back-compat shapes) - narrowed
 // here to just the fields this view renders.
+// Older saves kept a flat `name` on some calls.
+type ViewedToolCall = NonNullable<GMConversationMessage["tool_calls"]>[number] & {
+  name?: string;
+};
+
 interface GMToolCallSummary {
   toolName?: string;
   success?: boolean;
@@ -888,7 +894,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
                   </div>
                   <ul className="space-y-1 text-ys-text/80">
                     {lastAssistantPart.gmToolCalls.map(
-                      (tool: any, i: number) => (
+                      (tool, i) => (
                         <li key={i} className="flex items-start gap-1">
                           <span
                             className={`font-medium ${
@@ -965,7 +971,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
                 <div className="px-2 pb-2">
                   <ul className="space-y-1 text-ys-text/80">
                     {lastAssistantPart.gmToolCalls.map(
-                      (tool: any, i: number) => (
+                      (tool, i) => (
                         <li key={i} className="flex items-start gap-1">
                           <span
                             className={`font-medium ${
@@ -1452,7 +1458,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
                 </h4>
                 <div className="space-y-2">
                   {lastAssistantPart.gmConversation.map(
-                    (msg: any, i: number) => (
+                    (msg, i) => (
                       <div
                         key={i}
                         className={`p-2 rounded-lg border ${
@@ -1485,7 +1491,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
                             <div className="text-xs font-semibold text-ys-accent mb-1">
                               Tool Calls:
                             </div>
-                            {msg.tool_calls.map((tc: any, tcIdx: number) => (
+                            {msg.tool_calls.map((tc: ViewedToolCall, tcIdx: number) => (
                               <div key={tcIdx} className="text-xs font-mono">
                                 <span className="text-ys-accent">
                                   {tc.function?.name || tc.name}

@@ -452,8 +452,8 @@ export default function MenuPage({
       await deleteLocalStory(storyDbId);
       addNotification("Story deleted", "info");
       router.push("/library");
-    } catch (error: any) {
-      addNotification(error.message || "Failed to delete story", "failure");
+    } catch (error) {
+      addNotification((error instanceof Error && error.message) || "Failed to delete story", "failure");
       setDeleting(false);
     }
   };
@@ -879,9 +879,9 @@ export default function MenuPage({
                   await deleteLocalStory(storyDbId);
                   addNotification("Story deleted", "success");
                   router.push("/library");
-                } catch (error: any) {
+                } catch (error) {
                   addNotification(
-                    error.message || "Failed to delete",
+                    (error instanceof Error && error.message) || "Failed to delete",
                     "failure",
                   );
                   setDeleting(false);

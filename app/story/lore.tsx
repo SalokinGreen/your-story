@@ -271,9 +271,9 @@ export default function LorePage(props: LorePageProps) {
       onUpdateLore(updatedLore);
       setSelectedLore({ ...selectedLore, libraryNoteId: note.id });
       addNotification(`Saved "${selectedLore.title}" to your notes library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error saving note to library:", e);
-      addNotification(`Failed to save to library: ${e.message}`, "failure");
+      addNotification(`Failed to save to library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setSyncingLibrary(false);
     }
@@ -295,9 +295,9 @@ export default function LorePage(props: LorePageProps) {
         storyLoreToLibraryNoteFields(selectedLore)
       );
       addNotification(`Pushed "${selectedLore.title}" to your library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error pushing note to library:", e);
-      addNotification(`Failed to push to library: ${e.message}`, "failure");
+      addNotification(`Failed to push to library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setSyncingLibrary(false);
     }
@@ -319,9 +319,9 @@ export default function LorePage(props: LorePageProps) {
       onUpdateLore(updatedLore);
       setSelectedLore(refreshed);
       addNotification(`Pulled latest "${note.title}" from your library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error pulling note from library:", e);
-      addNotification(`Failed to pull from library: ${e.message}`, "failure");
+      addNotification(`Failed to pull from library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setSyncingLibrary(false);
     }
