@@ -1,7 +1,7 @@
 # Built-in portraits for the four starters: plan
 
-2026-12-26. Approved by the author (decisions 266, 267); built, waiting for the
-pictures to be approved. Master `a3a48230`.
+2026-12-26. Approved by the author (decisions 266, 267); built. The author approved the
+64 pictures made so far, all kept ("Approve all 64"); three are still to make. Master `a3a48230`.
 
 ## What you get
 
@@ -77,9 +77,7 @@ portraits today, so nothing changes there.
 
 - Three are missing: Tobin Sparrowgate, Granny Eskel, Captain Rue
   Thistledown. Already approved, about $0.09, waiting for the fal top-up.
-- Suggested retakes, about $0.03 each: Barnaby Strand (clown-like red nose),
-  Dev Raman (17, looks about 11), June Abernathy (two headsets), Jory Wick
-  (fiddle drawn as a guitar). About $0.12 for all four.
+- No retakes: the four suggested ones were approved as they are.
 
 ## Decisions made during implementation
 
@@ -93,5 +91,5 @@ portraits today, so nothing changes there.
   its fallback (the player's picture still shows).
 - The three pictures not made yet are listed in the test (`NOT_YET_MADE`);
   adding one means its file, its id in `portraits.ts` and removing it there.
-- `public/portraits/` stays uncommitted until the pictures are approved, so the
-  branch's tests pass only with those files present.
+- `public/portraits/` was committed after the code, once the author approved
+  the pictures.
