@@ -118,6 +118,12 @@ describe("collectImageIds", () => {
     );
   });
 
+  it("keeps historical portraits through cleanup and clears their IDs on export", () => {
+    const sd = { scene: { parts: [{ publicMentions: [{ portrait: "earlier" }] }] } } as unknown as StoryData;
+    expect(collectImageIds(sd)).toEqual(new Set(["earlier"]));
+    expect(collectImageIds({ ...sd, ...clearImageIds(sd) })).toEqual(new Set());
+  });
+
   it("is empty for a story with no pictures, and tolerates missing arrays", () => {
     expect(collectImageIds({ scene: { parts: [] } } as unknown as StoryData).size).toBe(0);
     expect(collectImageIds({} as unknown as StoryData).size).toBe(0);

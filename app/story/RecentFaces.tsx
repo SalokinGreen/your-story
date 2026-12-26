@@ -1,0 +1,194 @@
+import React, { useRef, useState } from "react";
+import { useStoredImage } from "../components/StoryImage";
+import { faceWindow, readWindow, type RecentFace } from "../misc/recentFaces";
+
+const positions = ["Above narration", "Above reply", "Beside narration", "Hide"];
+
+export function useCastPreferences() {
+  const [placement, setPlacement] = useState(() => {
+    try {
+      const n = Number(localStorage.getItem("cast.position"));
+      return positions[n] ? n : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const [size, setSize] = useState(readWindow);
+  function change(position: number, turns: number) {
+    setPlacement(position);
+    setSize(faceWindow(turns));
+    try {
+      localStorage.setItem("cast.position", String(position));
+      localStorage.setItem("cast.window", String(faceWindow(turns)));
+    } catch {
+      /* Session-only when device storage is disabled. */
+    }
+  }
+  return { placement, size, change };
+}
+
+function Picture({ face, large = false }: { face: RecentFace; large?: boolean }) {
+  const view = useStoredImage(face.portrait);
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = [view.status === "ready" ? view.url : undefined, face.custom].find(
+    (url) => url && !failed.includes(url)
+  );
+  return (
+    <span
+      className={
+        "mx-auto flex items-center justify-center overflow-hidden bg-ys-border " +
+        (large ? "aspect-square w-full rounded-xl text-5xl" : "size-11 rounded-full text-lg")
+      }
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={src}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="size-full object-cover"
+          onError={() => setFailed((old) => [...old, src])}
+        />
+      ) : (
+        face.symbol || Array.from(face.label)[0]
+      )}
+    </span>
+  );
+}
+
+export function RecentFaces({
+  faces,
+  placement,
+  size,
+  change,
+  typing,
+  repair,
+}: ReturnType<typeof useCastPreferences> & {
+  faces: RecentFace[];
+  typing: boolean;
+  repair?: (id: string) => void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [selected, select] = useState<RecentFace>();
+  const side = placement === 2;
+  const collapsed = placement === 3 || (placement === 1 && typing);
+  function open(face?: RecentFace) {
+    select(face);
+    dialog.current?.showModal();
+  }
+  if (!faces.length) return null;
+  const tiles = faces.map((face) => (
+    <button
+      type="button"
+      key={face.npcId ?? "alias:" + face.label}
+      aria-label={face.label}
+      onClick={() => open(face)}
+      className="w-20 shrink-0 rounded-lg p-1 text-center text-xs hover:bg-ys-border focus-visible:outline-ys-accent"
+    >
+      <Picture face={face} />
+      <span className="mt-1 block truncate">{face.label}</span>
+    </button>
+  ));
+  return (
+    <section
+      aria-label="Recently mentioned"
+      className={
+        "min-h-0 shrink-0 border-ys-border text-ys-text " +
+        (side ? "md:w-28 md:overflow-y-auto md:border-l" : "border-b")
+      }
+    >
+      <button
+        type="button"
+        className="block min-h-9 w-full px-3 text-left text-xs font-semibold text-ys-accent"
+        aria-haspopup="dialog"
+        onClick={() => open()}
+      >
+        {placement === 3 ? "Cast" : "Recently mentioned (" + faces.length + ")"} ▾
+      </button>
+      {!collapsed && (
+        <div
+          className={
+            side
+              ? "hidden md:flex flex-col items-center"
+              : "flex max-h-[20dvh] overflow-auto px-2 pb-1 [@media(max-height:480px)]:hidden"
+          }
+        >
+          {tiles}
+        </div>
+      )}
+      <dialog
+        ref={dialog}
+        aria-label={selected?.label ?? "Recently mentioned"}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) dialog.current?.close();
+        }}
+        onKeyDown={(e) => e.stopPropagation()}
+        className="fixed inset-x-0 bottom-0 top-auto mx-auto max-h-[85dvh] w-full max-w-sm overflow-auto rounded-t-2xl bg-ys-surface text-ys-text backdrop:bg-black/50 md:inset-0 md:m-auto md:rounded-2xl"
+      >
+        <div className="space-y-3 p-4">
+          <div className="flex items-center justify-between gap-2">
+            <strong className="break-all">{selected?.label ?? "Recently mentioned"}</strong>
+            <button
+              type="button"
+              className="min-h-11 px-2 text-ys-accent"
+              onClick={() => dialog.current?.close()}
+            >
+              Close
+            </button>
+          </div>
+          {selected ? (
+            <>
+              <Picture face={selected} large />
+              <p className="break-words text-sm">{selected.excerpt}</p>
+              {selected.npcId && repair && (selected.portrait || selected.custom) && (
+                <button
+                  type="button"
+                  className="min-h-11 text-ys-accent"
+                  onClick={() => {
+                    dialog.current?.close();
+                    repair(selected.npcId!);
+                  }}
+                >
+                  Manage portrait
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              <label className="flex items-center justify-between">
+                Position
+                <select
+                  className="min-h-11 bg-ys-bg"
+                  value={placement}
+                  onChange={(e) => {
+                    dialog.current?.close();
+                    change(Number(e.target.value), size);
+                  }}
+                >
+                  {positions.map((name, i) => (
+                    <option key={name} value={i}>
+                      {name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center justify-between">
+                Narration turns
+                <select
+                  className="min-h-11 bg-ys-bg px-3"
+                  value={size}
+                  onChange={(e) => change(placement, Number(e.target.value))}
+                >
+                  {Array.from({ length: 10 }, (_, i) => (
+                    <option key={i}>{i + 1}</option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-wrap justify-center">{tiles}</div>
+            </>
+          )}
+        </div>
+      </dialog>
+    </section>
+  );
+}

@@ -8,6 +8,8 @@ import {
   SceneImageRef,
   ScenePart,
 } from "../misc/structs";
+import { RecentFaces, useCastPreferences } from "./RecentFaces";
+import { collectRecentFaces, currentPortraits, visibleTurns } from "../misc/recentFaces";
 import React, { useState, useEffect, useRef } from "react";
 import TTSControls, {
   isTTSEnabled,
@@ -65,6 +67,7 @@ interface StoryProps {
   // Local story id (see localStoryManager.ts) - scopes the persistent TTS
   // audio cache (ttsAudioCache.ts) to this story. Omitted only for the
   // handful of placeholder/setup flows that never render TTSControls.
+  viewingPartIndex?: number | null;
   storyId?: string;
   storyText: string;
   choices: Choices;
@@ -607,6 +610,7 @@ function buildGMDataForPart(part: ScenePart): GMPartData {
 export default function Story({
   storyData,
   storyId,
+  viewingPartIndex,
   storyText,
   choices,
   loading,
@@ -1139,6 +1143,24 @@ export default function Story({
   // reread earlier text - without this, every streamed chunk (and the
   // layout shift when suggested choices appear) yanked the view back down
   // even while someone was mid-scroll reading history.
+  const cast = useCastPreferences();
+  const [reading, setReading] = useState<number>();
+  const [typing, setTyping] = useState(false);
+  const latest = loadingStage && !lastPart?.user && !lastPart?.publicMentions
+    ? lastPartIndex - 1 : lastPartIndex;
+  const end = Math.min(viewingPartIndex ?? reading ?? latest, latest);
+  const faces = collectRecentFaces(visibleTurns(storyData.scene.parts.slice(0, end + 1), cast.size), cast.size);
+  const atLiveEdge = end === lastPartIndex && !loadingStage;
+  const castPanel = (
+    <RecentFaces
+      {...cast}
+      faces={atLiveEdge ? currentPortraits(faces, storyData) : faces}
+      typing={typing}
+      repair={atLiveEdge && netSession?.role !== "guest" && onOpenNote
+        ? id => onOpenNote("npc", id) : undefined}
+    />
+  );
+
   const stickToBottomRef = useRef(true);
   const ignoreScrollRef = useRef(false);
   const NEAR_BOTTOM_THRESHOLD_PX = 80;
@@ -1150,6 +1172,11 @@ export default function Story({
       const distanceFromBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight;
       stickToBottomRef.current = distanceFromBottom < NEAR_BOTTOM_THRESHOLD_PX;
+      const top = container.getBoundingClientRect().top;
+      const first = !stickToBottomRef.current && Array.from(
+        container.querySelectorAll<HTMLElement>("[data-narration]"),
+      ).find(el => el.getBoundingClientRect().bottom > top + 1);
+      setReading(first ? Number(first.dataset.narration) : undefined);
       // Scrolling hides the actions row - except the scroll that bringing
       // the row into view causes (see the effect below).
       if (!ignoreScrollRef.current) setActionsFor(null);
@@ -1228,6 +1255,8 @@ export default function Story({
     <div className="w-full flex-1 min-h-0 flex flex-col px-0 sm:px-1 sm:max-w-3xl mx-auto">
       {/* Main Story Card */}
       <div
+        onFocusCapture={e => setTyping(e.target.tagName === "TEXTAREA")}
+        onBlurCapture={() => setTyping(false)}
         className="rounded-none sm:rounded-2xl border-0 sm:border sm:border-ys-border sm:shadow-2xl sm: overflow-hidden relative flex flex-col flex-1 min-h-0 bg-ys-bg"
       >
         {/* Combat Display - shows active combat state */}
@@ -1239,10 +1268,13 @@ export default function Story({
           />
         )}
 
+        {cast.placement !== 1 && cast.placement !== 2 && castPanel}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row-reverse">
+        {cast.placement === 2 && castPanel}
         {/* The feed: one plain page, no cards. Turns are told apart by space. */}
         <div
           ref={scrollContainerRef}
-          className="flex-1 overflow-y-auto min-h-0 text-ys-text"
+          className="flex-1 overflow-y-auto min-h-0 min-w-0 text-ys-text"
         >
           <div
             className={`px-4 pt-4 space-y-6 sm:max-w-[68ch] sm:mx-auto ${
@@ -1250,7 +1282,7 @@ export default function Story({
             }`}
           >
             {exchanges.map((exchange, idx) => (
-              <div key={`exchange-${idx}`} className="space-y-3">
+              <div data-narration={exchange.gmMsg?.partIndex} key={`exchange-${idx}`} className="space-y-3">
                 {exchange.userMsg && (
                   <PlayerLine
                     content={exchange.userMsg.content}
@@ -1363,6 +1395,7 @@ export default function Story({
               />
             )}
           </div>
+        </div>
         </div>
 
         {/* Edit panel: any GM turn, opened from its actions row. */}
@@ -1511,6 +1544,7 @@ export default function Story({
           </div>
         )}
 
+        {cast.placement === 1 && castPanel}
         {/* Composer: suggested choices, player switcher, and chat input */}
         {editingPart === null && (
           <StoryComposer

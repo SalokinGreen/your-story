@@ -3859,6 +3859,7 @@ function executeGenerateImage(
   // Count it, and put the pending id where the picture will live, on the
   // working copy the turn is about to commit.
   storyData.imageState = {
+    ...prior,
     gmImagesInScene: usedThisScene + 1,
     lastSceneKey: sceneKey,
   };

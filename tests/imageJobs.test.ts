@@ -1,3 +1,6 @@
+import { schedulePortraits, withPortraitLock } from "@/app/misc/portraitQueue";
+import { snapshotFaces, visibleTurns } from "@/app/misc/recentFaces";
+
 /**
  * The picture queue (imageJobs.ts): first in first out and one at a time; a
  * finished picture lands on the CURRENT StoryData, not the copy it was queued
@@ -6,7 +9,7 @@
  * terminal state writes a Debug Logs line. No network: the provider calls and
  * the store are injected.
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 
 const logSpy = vi.hoisted(() => ({
   action: vi.fn(),
@@ -564,5 +567,129 @@ describe("the prompt (design §3.3)", () => {
 
   it("skips unknown characters", () => {
     expect(characterLine(story(), "ghost")).toBeNull();
+  });
+});
+
+describe("automatic portraits", () => {
+  beforeEach(() => {
+    const data = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (key: string) => data.get(key),
+      setItem: (key: string, value: string) => data.set(key, value),
+    });
+    vi.stubGlobal("navigator", { locks: {
+      request: (_: string, __: object, callback: (lock: object) => unknown) => callback({}),
+    } });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  function setup() {
+    const h = harness();
+    h.deps.getSettings = () => ({ ...DEFAULT_IMAGE_SETTINGS, automaticPortraits: true, defaultStyle: "private" });
+    const save = vi.fn(async () => true);
+    async function commit() {
+      const sd = h.current.sd;
+      const p = sd.scene.parts.at(-1)!;
+      snapshotFaces(sd, p);
+      const jobs = await schedulePortraits("story", sd, p, "turn", h.deps, save);
+      await jobs?.done;
+    }
+    h.current.sd.scene.parts[0].content = "Kessa has silver hair. ||Secret||";
+    return { ...h, commit, save };
+  }
+
+  it("reserves before sending only the attributed trait, attaches to its turn and skips replay", async () => {
+    const h = setup();
+    h.setFal(async req => {
+      expect(h.save).toHaveBeenCalledOnce();
+      expect(req).toEqual({ falKey: "k", model: expect.any(String), signal: expect.any(AbortSignal),
+        imageSize: expect.any(Object), referenceDataUris: undefined,
+        prompt: "Head and shoulders portrait of a person with silver hair." });
+      return { ok: true, dataUri: PNG_URI, width: 512, height: 512 };
+    });
+    await h.commit();
+    expect(h.current.sd.scene.parts[0].publicMentions?.[0].portrait).toBe("job-1");
+    delete h.current.sd.npcs[0].portraitImageId;
+    await h.commit();
+    expect(h.falCalls).toHaveLength(1);
+  });
+
+  it("counts failures without retries, resets in a new scene", async () => {
+    const h = setup();
+    h.setFal(async () => ({ ok: false, kind: "busy", message: "busy" }));
+    const sd = h.current.sd;
+    for (const name of ["Theo", "Marcus"]) sd.npcs.push({ ...sd.npcs[0], id: name, name });
+    sd.scene.parts[0].content += " Theo has blue eyes. Marcus has dark hair.";
+    await h.commit();
+    sd.scene.parts.push({ ...sd.scene.parts[0], id: "p2" });
+    await h.commit();
+    expect(h.falCalls).toHaveLength(2);
+    expect(h.sleeps).toEqual([]);
+    sd.combatState = { active: true } as StoryData["combatState"];
+    sd.scene.parts.push({ ...sd.scene.parts[0], id: "p3" });
+    await h.commit();
+    expect(h.falCalls).toHaveLength(4);
+  });
+
+  it.each(["undo", "manual replacement", "cancel"])("discards results after %s", async action => {
+    const h = setup();
+    h.setFal(async () => {
+      if (action === "undo") h.current.sd.scene.parts = [];
+      if (action === "manual replacement") h.current.sd.npcs[0].portraitImageId = "new";
+      if (action === "cancel") cancelImageJobsForTurn("turn", "gm");
+      return { ok: true, dataUri: PNG_URI, width: 512, height: 512 };
+    });
+    await h.commit();
+    expect(h.falCalls).toHaveLength(1);
+    expect(h.current.sd.npcs[0].portraitImageId).toBe(action === "manual replacement" ? "new" : undefined);
+  });
+
+  it("does no paid work for navigation, no consent, missing keys, multiplayer, existing images or unclear traits", async () => {
+    const h = setup();
+    visibleTurns(h.current.sd.scene.parts, 10);
+    const enabled = h.deps.getSettings;
+    h.deps.getSettings = () => DEFAULT_IMAGE_SETTINGS;
+    await h.commit();
+    h.deps.getSettings = enabled;
+    h.deps.keys = {};
+    await h.commit();
+    h.deps.keys = { falKey: "k" };
+    h.current.sd.multiplayer = { enabled: true };
+    await h.commit();
+    delete h.current.sd.multiplayer;
+    h.current.sd.npcs[0].custom_symbol_url = "missing";
+    await h.commit();
+    delete h.current.sd.npcs[0].custom_symbol_url;
+    h.current.sd.scene.parts[0].id = "p2";
+    h.current.sd.scene.parts[0].content = "Kessa sees a man with blue eyes.";
+    await h.commit();
+    expect(h.falCalls).toEqual([]);
+  });
+
+  it("respects a manual prompt lock", async () => {
+    const h = setup();
+    await withPortraitLock("story", "n1", false, h.commit);
+    expect(h.falCalls).toEqual([]);
+  });
+
+  it("skips an unavailable browser lock and refuses a replay from a stale tab", async () => {
+    const first = setup();
+    const stale = setup();
+    const request = navigator.locks.request;
+    navigator.locks.request = vi.fn(async () => undefined) as unknown as typeof request;
+    await first.commit();
+    expect(first.falCalls).toEqual([]);
+    navigator.locks.request = request;
+    await first.commit();
+    await stale.commit();
+    expect(first.falCalls).toHaveLength(1);
+    expect(stale.falCalls).toEqual([]);
+  });
+
+  it("skips an unconfirmed save", async () => {
+    const h = setup();
+    h.save.mockResolvedValue(false);
+    await h.commit();
+    expect(h.falCalls).toEqual([]);
   });
 });

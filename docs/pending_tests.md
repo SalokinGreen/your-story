@@ -10,6 +10,15 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-26 — Recent faces on physical phones
+
+Headless Chrome passed the isolated crowded layout checks at 320, 390 and
+1280 CSS pixels. On iOS and Android, open a long turn, swipe through names,
+open and close the viewer using VoiceOver or TalkBack, and type with the
+software keyboard open. Check that focus returns to the opener, reply mode
+collapses to a count, and choices, dice and Send remain reachable at large
+text sizes. Keep automatic portraits disabled during this device check.
+
 ## 2026-10-26 — Randomness R1 to R5: the eval rerun and one played session
 
 Both spend the author's keys, so neither was run. The plan-only run

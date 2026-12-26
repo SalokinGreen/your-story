@@ -267,6 +267,7 @@ export interface SceneImageRef {
 }
 
 export interface ScenePart {
+  publicMentions?: import("./recentFaces").PublicMention[];
   content: string;
   imageUrl: string;
   // Stable id of this part, set when the turn is generated (never during
@@ -1102,7 +1103,11 @@ export interface StoryData {
   imageStyle?: string; // This story's art-style line; unset uses DEFAULT_IMAGE_STYLE
   // GM-picture cap bookkeeping: counts generate_image calls in the current
   // scene and resets when the scene key changes (the tier3CallsInScene pattern).
-  imageState?: { gmImagesInScene: number; lastSceneKey?: string };
+  imageState?: {
+    gmImagesInScene: number;
+    lastSceneKey?: string;
+    portraits?: { scene: string; attempted: string[]; parts: string[] };
+  };
 }
 
 // Advanced RPG Tools state tracking
