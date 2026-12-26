@@ -575,6 +575,8 @@ function StoryPageContent() {
     turn: { mode: "new" | "retry"; text: string; partsBefore: number },
     ...args: Parameters<typeof generateStoryTurn>
   ) {
+    // A new turn is read at the live edge, wherever the arrows had gone.
+    setViewingPartIndex(null);
     turnLiveRef.current = args[0];
     // The authoritative lock (turnLock.ts): held until generateStoryTurn has
     // returned, past the outer onComplete, so no stage callback releases it.
@@ -2118,7 +2120,10 @@ function StoryPageContent() {
       const host = buildPatchHost({ defer: true });
       const jobs = await schedulePortraits(id, sd, part, costId, {
         ...buildImageJobDeps(),
-        getStoryData: () => currentStoryIdRef.current === id ? backgroundTargetStory() : null,
+        // Leaving the story does not throw away a picture already paid for:
+        // the patch below re-checks it against the stored story.
+        getStoryData: () =>
+          (currentStoryIdRef.current === id ? backgroundTargetStory() : null) ?? sd,
         patchStoryData: fn => applyStoryPatch(host, fn),
       }, save);
       void jobs?.done.catch(() => logger.warn("Portrait job could not start"));
@@ -2131,7 +2136,8 @@ function StoryPageContent() {
   // "Make portrait" / "Replace" on an NPC.
   async function handleMakeNpcPortrait(npcId: string) {
     if (!storyDbId) return;
-    await withPortraitLock(storyDbId, npcId, false, () => makeManualPortrait(npcId));
+    const ran = await withPortraitLock(storyDbId, npcId, false, () => makeManualPortrait(npcId));
+    if (!ran) addNotification("That portrait is already being painted.", "info");
   }
 
   async function makeManualPortrait(npcId: string) {
@@ -3752,6 +3758,7 @@ function StoryPageContent() {
         }
       };
       storyData.scene.parts.push(overridePart);
+      snapshotFaces(storyData, overridePart);
 
       setStoryText(choice.intro_override);
       setStoryData({ ...storyData });
@@ -4844,6 +4851,11 @@ function StoryPageContent() {
     };
 
     const restoredPart = storyData.scene.parts[lastIdx];
+    // The revision's mention snapshot describes text that is gone. Only the
+    // newest turn may be read against today's roster.
+    if (lastIdx === storyData.scene.parts.length - 1) {
+      snapshotFaces(storyData, restoredPart);
+    }
     // The screen's current narration and choices follow only the newest turn.
     if (lastIdx === storyData.scene.parts.length - 1) {
       setStoryText(restoredPart.content);
@@ -4927,6 +4939,12 @@ function StoryPageContent() {
       if (partIndex === storyData.scene.parts.length - 1) {
         setStoryText(editedText);
       }
+    }
+
+    // A rewritten newest turn gets fresh mentions; older turns keep the names
+    // already seen in them (recentFaces.ts:visibleTurns).
+    if (partIndex === storyData.scene.parts.length - 1) {
+      snapshotFaces(storyData, storyData.scene.parts[partIndex]);
     }
 
     setStoryData({ ...storyData });

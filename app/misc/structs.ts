@@ -1106,7 +1106,9 @@ export interface StoryData {
   imageState?: {
     gmImagesInScene: number;
     lastSceneKey?: string;
-    portraits?: { scene: string; attempted: string[]; parts: string[] };
+    // Automatic portraits (portraitQueue.ts): attempts in `scene`, everyone
+    // ever attempted, and the turns already handled.
+    portraits?: { scene: string; count: number; attempted: string[]; parts: string[] };
   };
 }
 

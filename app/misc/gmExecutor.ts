@@ -203,6 +203,7 @@ import {
   computeSceneKey,
   SCENE_BASELINE_TIER,
 } from "./reasoningTiers";
+import { isPortraitBeingPainted } from "./portraitQueue";
 import {
   rollFormula,
   rollFormulasAsync,
@@ -3822,6 +3823,9 @@ function executeGenerateImage(
     }
     if (hasPicture(npc.portraitImageId)) {
       return refuse(`${npc.name} already has a portrait.`);
+    }
+    if (isPortraitBeingPainted(npc.id)) {
+      return refuse(`${npc.name}'s portrait is already being painted.`);
     }
     npcIndex = npcs.indexOf(npc);
     target = { kind: "npc", npcId: npc.id };

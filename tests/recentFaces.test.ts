@@ -72,3 +72,23 @@ it("uses turn-local evidence for legacy text and removes edited references", () 
   part.npcReactions = [{ npcName: "Elena" }] as ScenePart["npcReactions"];
   expect(faces()[0].npcId).toBeUndefined();
 });
+
+it("cuts the excerpt between words", () => {
+  const { add, faces } = setup();
+  add("lighthouse ".repeat(20) + "Elena " + "harbour ".repeat(30));
+  expect(faces()[0].excerpt).toMatch(/^…(lighthouse )+Elena( harbour)+…$/);
+});
+
+it.each([
+  ["Elena has red hair.", "red hair"],
+  ["Elena, with red hair, waits.", "red hair"],
+  ["You stare at Elena's red hair.", "red hair"],
+  ["The man beside Elena has red hair.", undefined],
+  ["Nobody remembers whether Elena had red hair.", undefined],
+  ["You leave Elena with dark eyes following you.", undefined],
+])("reads only the person's own trait: %s", (text, trait) => {
+  const { add, faces } = setup();
+  add(text);
+  expect(faces()[0].appearance).toBe(trait);
+});
+

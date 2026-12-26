@@ -47,10 +47,19 @@ function prose(part: ScenePart) {
 
 // Only export literal visual traits in a direct, affirmative attribution.
 // No free text, roster description, user style or neighboring sentence travels.
-function traits(after: string) {
-  return /^(?:['’]s\s+|(?:,\s*|\s+)(?:has|with|had)\s+)((?:(?:long|short|curly|straight|wavy|braided|dark|light|bright|pale|deep|silver|white|black|red|auburn|blonde?|brown|blue|green|gray|grey|golden|hazel|violet)\s+){1,4}(?:hair|eyes|beard|skin))\b/i.exec(
-    after
-  )?.[1];
+const TRAIT =
+  /^((?:(?:long|short|curly|straight|wavy|braided|dark|light|bright|pale|deep|silver|white|black|red|auburn|blonde?|brown|blue|green|gray|grey|golden|hazel|violet)\s+){1,4}(?:hair|eyes|beard|skin))\b/i;
+
+function traits(before: string, after: string) {
+  const clause = /[^.!?;\n]*$/.exec(before)![0];
+  if (/\b(if|whether|not|never|nobody|no one)\b/i.test(clause)) return;
+  // A possessive names its owner anywhere. "has", "had" and ", with" count only
+  // when the name opens the clause: "the man beside Elena has…" is not Elena.
+  let lead = /^['’]s\s+/.exec(after)?.[0];
+  if (!lead && !clause.replace(/["'“”‘’\s]/g, "")) {
+    lead = /^(?:\s+(?:has|had)|,\s*(?:has|had|with))\s+/.exec(after)?.[0];
+  }
+  return lead ? TRAIT.exec(after.slice(lead.length))?.[1] : undefined;
 }
 
 export function snapshotFaces(sd: StoryData, part: ScenePart) {
@@ -95,6 +104,15 @@ export function visibleTurns(parts: readonly ScenePart[], size: number): Visible
   return turns;
 }
 
+// The words around the mention, cut between words and marked where cut.
+function excerptAround(text: string, offset: number, length: number) {
+  let start = Math.max(0, offset - 80);
+  let end = Math.min(text.length, offset + length + 100);
+  while (start > 0 && start < offset && !/\s/.test(text[start - 1])) start++;
+  while (end < text.length && end > offset + length && !/\s/.test(text[end])) end--;
+  return (start > 0 ? "…" : "") + text.slice(start, end).trim() + (end < text.length ? "…" : "");
+}
+
 export function collectRecentFaces(
   turns: readonly VisibleTurn[],
   windowSize: number
@@ -105,7 +123,9 @@ export function collectRecentFaces(
     for (const m of turn.mentions) {
       const key = m.npcId ? "id:" + m.npcId : "text:" + m.label.toLowerCase();
       const last = faces.get(key);
-      const appearance = m.npcId ? traits(turn.text.slice(m.offset + m.label.length)) : undefined;
+      const appearance = m.npcId
+        ? traits(turn.text.slice(0, m.offset), turn.text.slice(m.offset + m.label.length))
+        : undefined;
       if (last && !seen.has(key)) {
         if (!last.appearance && last.label === m.label) last.appearance = appearance;
         continue;
@@ -115,7 +135,7 @@ export function collectRecentFaces(
         ...m,
         partId: turn.partId,
         appearance: appearance ?? last?.appearance,
-        excerpt: turn.text.slice(Math.max(0, m.offset - 80), m.offset + m.label.length + 100),
+        excerpt: excerptAround(turn.text, m.offset, m.label.length),
       });
     }
   }

@@ -1,5 +1,6 @@
-import { schedulePortraits, withPortraitLock } from "@/app/misc/portraitQueue";
+import { isPortraitBeingPainted, schedulePortraits, withPortraitLock } from "@/app/misc/portraitQueue";
 import { snapshotFaces, visibleTurns } from "@/app/misc/recentFaces";
+import { executeGMTools } from "@/app/misc/gmExecutor";
 
 /**
  * The picture queue (imageJobs.ts): first in first out and one at a time; a
@@ -614,21 +615,78 @@ describe("automatic portraits", () => {
     expect(h.falCalls).toHaveLength(1);
   });
 
-  it("counts failures without retries, resets in a new scene", async () => {
+  it("counts failures without retries, and a new scene never retries one", async () => {
     const h = setup();
     h.setFal(async () => ({ ok: false, kind: "busy", message: "busy" }));
-    const sd = h.current.sd;
+    let sd = h.current.sd;
     for (const name of ["Theo", "Marcus"]) sd.npcs.push({ ...sd.npcs[0], id: name, name });
     sd.scene.parts[0].content += " Theo has blue eyes. Marcus has dark hair.";
     await h.commit();
+    sd = h.current.sd;
     sd.scene.parts.push({ ...sd.scene.parts[0], id: "p2" });
     await h.commit();
     expect(h.falCalls).toHaveLength(2);
     expect(h.sleeps).toEqual([]);
+    sd = h.current.sd;
     sd.combatState = { active: true } as StoryData["combatState"];
     sd.scene.parts.push({ ...sd.scene.parts[0], id: "p3" });
     await h.commit();
-    expect(h.falCalls).toHaveLength(4);
+    // Only Marcus, who was never tried.
+    expect(h.falCalls).toHaveLength(3);
+    expect(h.current.sd.imageState?.portraits?.count).toBe(1);
+  });
+
+  it("keeps the scene cap after an undo takes the story copy away", async () => {
+    const h = setup();
+    h.deps.getSettings = () => ({ ...DEFAULT_IMAGE_SETTINGS, automaticPortraits: true, portraitCap: 1 });
+    await h.commit();
+    const sd = h.current.sd;
+    delete sd.imageState;
+    sd.npcs.push({ ...sd.npcs[0], id: "Theo", name: "Theo", portraitImageId: undefined });
+    sd.scene.parts.push({ ...sd.scene.parts[0], id: "p2", content: "Theo has blue eyes." });
+    await h.commit();
+    expect(h.falCalls).toHaveLength(1);
+  });
+
+  it("puts the id and the reservation on the page's own copy before painting", async () => {
+    const h = setup();
+    const turn = h.current.sd;
+    snapshotFaces(turn, turn.scene.parts.at(-1)!);
+    h.current.sd = { ...turn };
+    h.setFal(async () => {
+      expect(h.current.sd.npcs[0].portraitImageId).toBeDefined();
+      expect(h.current.sd.imageState?.portraits?.attempted).toEqual(["n1"]);
+      return { ok: false, kind: "failed", message: "no" };
+    });
+    const jobs = await schedulePortraits("story", turn, turn.scene.parts.at(-1)!, "turn", h.deps, h.save);
+    await jobs?.done;
+    expect(h.falCalls).toHaveLength(1);
+    // The failed picture's id is taken back.
+    expect(h.current.sd.npcs[0].portraitImageId).toBeUndefined();
+    expect(h.current.sd.scene.parts[0].publicMentions?.[0].portrait).toBeUndefined();
+  });
+
+  it("does nothing during session zero", async () => {
+    const h = setup();
+    h.current.sd.sessionZeroActive = true;
+    await h.commit();
+    expect(h.falCalls).toEqual([]);
+  });
+
+  it("refuses a second painter for the same person, manual or GM", async () => {
+    const h = setup();
+    await withPortraitLock("story", "n1", false, async () => {
+      expect(isPortraitBeingPainted("n1")).toBe(true);
+      expect(await withPortraitLock("story", "n1", false, async () => {})).toBe(false);
+      const refused = await executeGMTools(
+        [{ id: "c1", function: { name: "generate_image", arguments: JSON.stringify({ subject: "npc", npc_id: "n1", description: "x" }) } }],
+        h.current.sd,
+        {}, {},
+        { imageJobs: { enabled: true, maxPerScene: 2, scenePartId: "p", enqueue: () => "never" } },
+      );
+      expect(JSON.stringify(refused.results[0].result)).toContain("already being painted");
+    });
+    expect(isPortraitBeingPainted("n1")).toBe(false);
   });
 
   it.each(["undo", "manual replacement", "cancel"])("discards results after %s", async action => {
