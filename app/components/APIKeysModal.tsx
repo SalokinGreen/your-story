@@ -21,12 +21,33 @@ interface APIKeysModalProps {
   onClose: () => void;
 }
 
+type SettingsTab =
+  | "config"
+  | "llm"
+  | "services"
+  | "display"
+  | "game"
+  | "architecture"
+  | "images"
+  | "sync";
+
 export default function APIKeysModal(props: APIKeysModalProps) {
   const hydrated = useHydrated();
-  return hydrated && props.isOpen ? <SettingsPortal {...props} /> : null;
+  // Kept out here so closing and reopening lands on the same tab.
+  const [activeTab, setActiveTab] = useState<SettingsTab>("config");
+  return hydrated && props.isOpen ? (
+    <SettingsPortal {...props} activeTab={activeTab} setActiveTab={setActiveTab} />
+  ) : null;
 }
 
-function SettingsPortal({ onClose }: APIKeysModalProps) {
+function SettingsPortal({
+  onClose,
+  activeTab,
+  setActiveTab,
+}: APIKeysModalProps & {
+  activeTab: SettingsTab;
+  setActiveTab: (tab: SettingsTab) => void;
+}) {
   const { addNotification } = useNotification();
   const {
     keys,
@@ -57,17 +78,6 @@ function SettingsPortal({ onClose }: APIKeysModalProps) {
       );
     }
   };
-  const [activeTab, setActiveTab] = useState<
-    | "config"
-    | "llm"
-    | "services"
-    | "display"
-    | "game"
-    | "architecture"
-    | "images"
-    | "sync"
-  >("config");
-
   // TTS Settings state (read from localStorage)
   const [ttsEnabled, setTtsEnabled] = useState(() => localStorage.getItem("ttsEnabled") !== "false");
   const [ttsAutoGenerate, setTtsAutoGenerate] = useState(() => localStorage.getItem("ttsAutoGenerate") === "true");
