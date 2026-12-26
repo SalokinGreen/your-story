@@ -31,6 +31,8 @@ import SamplingSettingsTab from "./SamplingSettingsTab";
 import ModelSelect from "./ModelSelect";
 import TurnCostPanel from "./TurnCostPanel";
 import { SideAgentPickers } from "./ArchitectureSettingsTab";
+import ChatGptPlanPanel, { useChatGptPlan } from "./ChatGptPlanPanel";
+import { chatgptPlanBlockReason } from "@/app/misc/chatgptPlanModels";
 import ClaudeSubscriptionPanel, {
   useClaudeCliStatus,
   useOnlineSessionActive,
@@ -73,6 +75,7 @@ export function ModelSlotRow({
   const { hasKey } = useAPIKeys();
   const cliStatus = useClaudeCliStatus();
   const onlineSession = useOnlineSessionActive();
+  useChatGptPlan();
   const [, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((n) => n + 1);
@@ -93,6 +96,17 @@ export function ModelSlotRow({
 
   const config = getModelConfig(shown.modelKey);
   const isSubscription = config.provider === "claude-cli";
+  const isPlan = config.provider === "chatgpt-plan";
+  const planBlock = isPlan ? chatgptPlanBlockReason() : null;
+  const planProblem = !planBlock
+    ? null
+    : planBlock === "device"
+      ? "Desktop only"
+      : planBlock === "online"
+        ? "Not used online"
+        : planBlock === "party"
+          ? "Not used in party mode"
+          : "Not signed in";
   const keyField = PROVIDER_KEY_FIELD[config.provider];
   const keyConfigured = keyField ? hasKey(keyField) : true;
   // A subscription slot needs no key but a signed-in CLI, and the turn stops
@@ -113,7 +127,7 @@ export function ModelSlotRow({
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-sm font-medium text-ys-text">{title}</span>
           <span className="text-[10px] font-medium uppercase tracking-wide text-ys-muted truncate">
-            {isSubscription ? "claude subscription" : config.provider}
+            {isSubscription ? "claude subscription" : isPlan ? "chatgpt plan" : config.provider}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -124,6 +138,15 @@ export function ModelSlotRow({
             >
               <DynamicIcon name="AlertTriangle" className="w-3 h-3" />
               No key
+            </span>
+          )}
+          {planProblem && (
+            <span
+              title="This slot runs on your ChatGPT plan - see Use your ChatGPT plan below"
+              className="flex items-center gap-1 text-[10px] text-ys-warning"
+            >
+              <DynamicIcon name="TriangleAlert" className="w-3 h-3" />
+              {planProblem}
             </span>
           )}
           {cliProblem && (
@@ -514,6 +537,7 @@ export default function AIConfigTab() {
         </p>
       </div>
 
+      <ChatGptPlanPanel />
       <ClaudeSubscriptionPanel />
 
       {/* Custom Models */}

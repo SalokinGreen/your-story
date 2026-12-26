@@ -1,7 +1,7 @@
 # Playing on your ChatGPT plan: implementation plan
 
 **Design:** [chatgpt-plan-design.md](chatgpt-plan-design.md), accepted
-2026-12-26 (decision 269). **Status:** plan written; not approved to build.
+2026-12-26 (decision 269). **Status:** approved to build (decision 270).
 
 ## 0. Before starting
 
@@ -179,3 +179,26 @@ changes.
 
 Five slices, one branch, one PR. Slices 1 and 2 carry the risk; 3 touches the
 most files.
+
+## Decisions made during implementation (2026-12-26)
+
+- The model-list parser accepts either shape of reasoning level and defaults
+  the context window to 128,000, because OpenAI documents neither field.
+- A sign-in OpenAI ended is remembered as `ended`: the saved plan choice stays
+  and the turn errors, instead of falling back to a model the player pays for.
+  Signing out by hand falls back.
+- An unpinned background helper keeps running on the player's own key even
+  when the helpers switch is on; it follows the plan only with no such key.
+- A 503 is retried twice, and only while nothing has been shown.
+- `StopCutter` moved to `stopCutter.ts` so both keyless routes share it.
+- The party host hook tells the page which slots left the plan through a new
+  `onPlanBlocked` option.
+- The settings card and the composer line live in one new file,
+  `ChatGptPlanPanel.tsx`.
+- From the engine review: with the voice on the plan and helpers off, an
+  unpinned helper takes any model the player has a key for; a signed-out or
+  unlisted plan slot is announced on the play screen; plan models sort after
+  the catalog so signing in moves nobody by itself; the cut-off retry is
+  skipped (the route takes no output cap).
+- Left as is: opening a party table or going online mid-turn can lose that
+  turn, because the narration model is read at its start.

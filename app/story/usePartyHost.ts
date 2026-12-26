@@ -15,6 +15,9 @@ import type {
   ManualRollAnswer,
   ManualRollRequest,
 } from "../misc/gmExecutor";
+import { setPartyTableOpen } from "../misc/chatgptPlanModels";
+import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import { getLayerSubscriptionFallbacks } from "../misc/layerSettings";
 import {
   isPartyAvailable,
   tauriPartyBridge,
@@ -50,6 +53,8 @@ export interface UsePartyHostOptions {
   // A roll or question that was on a phone goes back to the desktop to be
   // answered there (its player was removed, or the table closed).
   onReturnRequest: (pending: PartyPending) => void;
+  /** Slots that leave the ChatGPT plan because the table is open. */
+  onPlanBlocked?: (slots: string[]) => void;
   // Tests substitute a fake server.
   bridge?: PartyBridge;
 }
@@ -222,6 +227,20 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
       void runtimeRef.current?.stop({ returnToDesktop: false });
     };
   }, []);
+
+  // Plan usage cannot be shared: while the table is opening or open, the
+  // host's ChatGPT plan is not used (decision 267).
+  useEffect(() => {
+    setPartyTableOpen(status !== "off");
+    if (status !== "on") return;
+    const slots = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
+      (f) => f.reason === "party",
+    );
+    if (slots.length > 0) {
+      optsRef.current.onPlanBlocked?.(slots.map((f) => f.slot));
+    }
+  }, [status]);
+  useEffect(() => () => setPartyTableOpen(false), []);
 
   // The queue locks while the GM works.
   useEffect(() => {

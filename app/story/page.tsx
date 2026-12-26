@@ -157,6 +157,11 @@ import {
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useNotification } from "../misc/NotificationContext";
 import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import {
+  CHATGPT_PLAN_EVENT,
+  isChatGptPlanModel,
+  refreshPlanStatus,
+} from "../misc/chatgptPlanModels";
 import { getLayerSubscriptionFallbacks } from "../misc/layerSettings";
 import { useAPIKeys } from "../misc/APIKeysContext";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -1012,6 +1017,11 @@ function StoryPageContent() {
         : Promise.reject(new Error("No story is loaded")),
     mistralKey,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),
+    onPlanBlocked: (slots) =>
+      addNotification(
+        `Party mode: your ChatGPT plan is not used while the table is open (${slots.join(", ")} run on other models instead).`,
+        "info",
+      ),
   });
   const [partyLobbyOpen, setPartyLobbyOpen] = useState(false);
   // Party mode and an online room can't run together: the phone table and
@@ -1078,9 +1088,19 @@ function StoryPageContent() {
     }
     if (subscriptionNoticeForRoomRef.current === netSession.roomId) return;
     subscriptionNoticeForRoomRef.current = netSession.roomId;
-    const online = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
+    const offline = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
       (f) => f.reason === "online",
     );
+    const planSlots = offline.filter((f) => isChatGptPlanModel(f.modelKey));
+    if (planSlots.length > 0) {
+      addNotification(
+        `Online play: your ChatGPT plan is not used while this game is online (${planSlots
+          .map((f) => f.slot)
+          .join(", ")} run on other models instead).`,
+        "info",
+      );
+    }
+    const online = offline.filter((f) => !isChatGptPlanModel(f.modelKey));
     if (online.length === 0) return;
     addNotification(
       `Online play: your Claude subscription models are not used while this game is online (${online
@@ -1089,6 +1109,32 @@ function StoryPageContent() {
       "info",
     );
   }, [netSession, addNotification]);
+
+  // The desktop shell holds the ChatGPT sign-in: ask it once, so a lapsed or
+  // removed one is known before the first turn.
+  // A plan slot that fell back because the player is signed out, or OpenAI
+  // dropped the model, is said on the play screen: it may now bill a key.
+  const planNoticeRef = useRef("");
+  useEffect(() => {
+    const notice = () => {
+      const slots = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
+        (f) => isChatGptPlanModel(f.modelKey) && (f.reason === "signedOut" || f.reason === "unlisted"),
+      );
+      const said = slots.map((f) => `${f.slot}:${f.reason}`).join(", ");
+      if (said === planNoticeRef.current) return;
+      planNoticeRef.current = said;
+      if (slots.length === 0) return;
+      addNotification(
+        `Your ChatGPT plan is not being used (you are signed out, or the model is gone): ${slots
+          .map((f) => f.slot)
+          .join(", ")} run on other models, which may bill your API keys.`,
+        "warning",
+      );
+    };
+    void refreshPlanStatus().then(notice);
+    window.addEventListener(CHATGPT_PLAN_EVENT, notice);
+    return () => window.removeEventListener(CHATGPT_PLAN_EVENT, notice);
+  }, [addNotification]);
 
   // Live GM streaming state - chronological thinking/tool/text blocks,
   // rendered inline (Claude-style) as they arrive - see turnTimeline.ts

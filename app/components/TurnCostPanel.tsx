@@ -320,7 +320,11 @@ export default function TurnCostPanel({
                     )}
                     {line.onSubscription && (
                       <span
-                        title="Runs through the claude CLI on your own Claude plan: no per-call cost, but it counts toward your plan's usage limits"
+                        title={
+                          line.provider === "chatgpt-plan"
+                            ? "Runs on your own ChatGPT plan: no per-call cost, but it counts toward your plan's usage limits"
+                            : "Runs through the claude CLI on your own Claude plan: no per-call cost, but it counts toward your plan's usage limits"
+                        }
                         className="px-1.5 py-px rounded bg-ys-accent/15 text-ys-accent"
                       >
                         on your subscription

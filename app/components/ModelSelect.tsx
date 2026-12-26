@@ -3,6 +3,14 @@
 import { AI_MODELS } from "@/app/misc/ai_prices";
 import { CustomModel } from "@/app/misc/user_settings";
 import { isClaudeCliAvailablePlatform } from "@/app/misc/claudeCliModels";
+import {
+  canRunChatGptPlan,
+  getCachedPlanModels,
+  isChatGptPlanModel,
+  planModelKey,
+  planModelSlug,
+} from "@/app/misc/chatgptPlanModels";
+import { useChatGptPlan } from "./ChatGptPlanPanel";
 
 /** Group labels where the provider id would not say enough. */
 const GROUP_LABELS: Record<string, string> = {
@@ -18,6 +26,8 @@ const GROUP_LABELS: Record<string, string> = {
  * mid-turn need a model that supports it - narration/side-calls don't).
  * Claude subscription models are offered only in the desktop app, which can
  * run the `claude` CLI; elsewhere only a synced current value still shows.
+ * ChatGPT plan models come from OpenAI's list and are offered when the plan
+ * can be used here; a chosen one that cannot is still shown.
  */
 export default function ModelSelect({
   value,
@@ -34,6 +44,17 @@ export default function ModelSelect({
 }) {
   const groups = new Map<string, { key: string; name: string }[]>();
   const canRunCli = isClaudeCliAvailablePlatform();
+  useChatGptPlan();
+  const planModels = canRunChatGptPlan()
+    ? getCachedPlanModels().map((m) => ({
+        key: planModelKey(m.slug),
+        name: `${m.displayName} (ChatGPT plan)`,
+      }))
+    : [];
+  if (isChatGptPlanModel(value) && !planModels.some((m) => m.key === value)) {
+    planModels.push({ key: value, name: `${planModelSlug(value)} (ChatGPT plan)` });
+  }
+  if (planModels.length > 0) groups.set("chatgpt plan", planModels);
   for (const [key, cfg] of Object.entries(AI_MODELS)) {
     if (requireToolCalling && !cfg.supportsToolCalling) continue;
     if (cfg.provider === "claude-cli" && !canRunCli && key !== value) continue;

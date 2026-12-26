@@ -163,6 +163,10 @@ Still open:
 - **A full-size turn:** the whole tool list, the real prompt and its speed.
 - **Another plan or model.** One account and one model were tested.
 
+Since the build (2026-12-26): the request is made in Rust
+(`src-tauri/src/chatgpt_plan.rs`), not in the webview, so the file table below
+is as designed, not as built. The Game Designer offers the plan models too.
+
 ## 7. Files that change
 
 | File | Change |

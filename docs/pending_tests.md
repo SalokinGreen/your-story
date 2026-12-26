@@ -10,6 +10,35 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-26 — Playing on your ChatGPT plan (needs your sign-in)
+
+No request has reached OpenAI from the app: everything was tested against a
+fake of the desktop shell. These use your plan. In the built desktop app,
+Settings, AI, "Use your ChatGPT plan":
+
+1. Press **Continue with ChatGPT** and approve in the browser. Expected: the
+   browser says to return to the app, the card shows "Signed in" and a model
+   count, and the notice "You're using your ChatGPT plan" appears once. A
+   failure shows as a message in the card.
+2. Pick a "(ChatGPT plan)" model for Default and Advanced, then start a story
+   from a starter. Expected: session zero asks its questions, writes the sheet
+   and plan and starts. A message "OpenAI refused something this app sent ...
+   Field: X" means the tool list or prompt was refused; report the field.
+3. Play five turns with rolls. Expected: the dice come from the engine, tool
+   calls run, no error on the round after a roll, and the line "Using ChatGPT
+   plan · Manage usage" sits above the reply box.
+4. Note the cached tokens in each turn's details and how long a turn takes.
+   If cached tokens stay at 0, note how much of your plan's usage one turn
+   took.
+5. Press Stop mid-reply. Expected: it stops and nothing is saved.
+6. Sign out, then play. Expected: the slot falls back to another model (or
+   asks for one), never an error loop. If the card says OpenAI did not confirm
+   the sign-out, disconnect the app in ChatGPT's settings.
+7. With a plan model chosen, open a party table. Expected: a notice that the
+   plan is not used, and the turns run on another model.
+8. Wait more than an hour and play again. Expected: the turn works without
+   signing in again.
+
 ## 2026-12-26 — Recent faces on physical phones
 
 Headless Chrome passed the isolated crowded layout checks at 320, 390 and
