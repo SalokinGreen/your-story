@@ -1,7 +1,7 @@
 # Playing on your ChatGPT plan inside the app (design)
 
-**Status:** proposal, 2026-12-26 (decision 267 asked for this design). Nothing
-is built. No code until the author says so.
+**Status:** proposal, 2026-12-26 (decision 267 asked for this design). The
+test script is built (section 6); nothing in the app is. No code until the author says so.
 
 ## 1. What was asked
 
@@ -131,24 +131,35 @@ and this route speaks Responses:
 - **Party mode and couch co-op:** see question 2.
 - **Web build:** not offered.
 
-## 6. What the documentation does not settle
+## 6. What the test showed (2026-12-26)
 
-These decide whether the game master can work at all. The first slice tests
-them with a few real requests on the author's plan, before anything else is
-built:
+`scripts/spike-chatgpt-plan.mjs` signed in on the author's plan, made eleven
+small requests to `gpt-6.3-astra` and signed out. All eleven succeeded.
 
-1. Function tools, their required grouping, and several calls in one reply.
-2. `tool_choice: "required"`, which two of the app's gates use. Without it they
-   rely on their message alone, as with Claude.
-3. Reasoning effort, and replaying reasoning between tool rounds with
-   `store: false`.
-4. Structured JSON output, which some helpers ask for.
-5. `prompt_cache_key`, and whether the long stable prompt is cached.
-6. Whether the sign-in accepts the app's redirect port.
-7. Which models the author's plan lists, and how fast a turn runs.
+| Question | Result |
+|---|---|
+| Sign-in on `127.0.0.1:1455`, first-time registration, sign-out | Works |
+| Function tools | Work in a namespace, in an `additional_tools` item **and at the top level**, although the docs ask for grouping. The app should still group them |
+| Several calls in one reply | Works (two rolls) |
+| Sending results back with `store: false` | Works |
+| `tool_choice: "required"` | Accepted, and a call came back where none was needed |
+| Reasoning effort | `low` and `high` accepted; `high` returned encrypted reasoning |
+| Structured JSON output | Works |
+| `prompt_cache_key` | Accepted, but **the second identical 3,800-token prompt was not served from cache** |
+| Models listed | gpt-6.3-astra, 6.2-astra, 6.2-sol, 6.1-terra, 6.1-sol, 6-astra, 6-sol, 6-luna, 5.6-luna |
+| Time for one small request | 2 to 3.5 seconds |
 
-If 1 fails, this route is not usable and the Codex-program route is
-reconsidered.
+The route can run the game master.
+
+Still open:
+
+- **Caching.** Two requests seconds apart is a thin test. A game turn sends a
+  large prompt several times, so without caching the plan's limit will run out
+  much sooner. Measure it again with a real turn's prompt.
+- **Replaying reasoning between tool rounds.** The tool rounds returned no
+  reasoning item, so there was nothing to replay.
+- **A full-size turn:** the whole tool list, the real prompt and its speed.
+- **Another plan or model.** One account and one model were tested.
 
 ## 7. Files that change
 
@@ -164,17 +175,18 @@ reconsidered.
 
 ## 8. Order of work
 
-1. **Spike:** sign-in plus the section 6 checks. Stop and report.
+1. ~~Spike: sign-in and the basic checks.~~ Done, see section 6.
 2. Provider and translator, with tests.
 3. Settings, pickers, errors and sign-out.
 4. A played session on the desktop build, with the author's go.
 
 An implementation plan with signatures is written after this design is
-approved and the spike has answered section 6.
+approved.
 
 ## 9. Not covered
 
-- **Antigravity.** No documented route like this one was found, Google has
+- **Antigravity** (its command-line tool `agy` 1.6.4 has structured output and
+  an agent-protocol mode, so it may be technically possible). No documented route like this one was found, Google has
   [suspended accounts over third-party tools](https://github.com/google-gemini/gemini-cli/discussions/20632),
   and reports disagree about running its command line inside another app.
   Antigravity can still play the game from its own window through the
@@ -194,5 +206,5 @@ approved and the spike has answered section 6.
    *Recommended: switch this route off there.* The Claude route allows it
    (decision 30), but OpenAI's terms forbid sharing plan usage and no page says
    whether this counts.
-3. **The spike.** May it make a handful of real requests on your plan?
-   *Recommended: yes, it is the cheapest way to learn whether this works.*
+
+The third question, whether to run the test, was answered yes (decision 268).
