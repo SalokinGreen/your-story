@@ -158,6 +158,7 @@ import {
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useNotification } from "../misc/NotificationContext";
 import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import { isStoppedTurnError } from "../misc/stoppedTurn";
 import {
   CHATGPT_PLAN_EVENT,
   isChatGptPlanModel,
@@ -3162,7 +3163,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);
@@ -3685,7 +3688,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);
@@ -4755,7 +4760,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);

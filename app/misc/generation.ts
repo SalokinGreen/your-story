@@ -5386,8 +5386,11 @@ async function generateStoryTurnOnce(
     // onComplete itself, once, after the observer has had its say.
     return result;
   } catch (error: any) {
-    logger.error("Generation failed", { error: error.message });
-    callbacks.onError?.(error);
+    // A Stop is not a failure: nothing is reported, the throw still ends the turn.
+    if (!options.abortSignal?.aborted) {
+      logger.error("Generation failed", { error: error.message });
+      callbacks.onError?.(error);
+    }
     throw error;
   }
 }

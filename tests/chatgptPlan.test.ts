@@ -28,6 +28,7 @@ import { resolveSideCallModel } from "@/app/misc/layerSettings";
 import { generateNonStreaming, GenerateRequestBody } from "@/app/misc/providerCall";
 import { providerFetch } from "@/app/misc/providerFetch";
 import { generateStoryTurn } from "@/app/misc/generation";
+import { isStoppedTurnError } from "@/app/misc/stoppedTurn";
 import type { StoryData } from "@/app/misc/structs";
 
 class MemoryStorage {
@@ -450,5 +451,23 @@ describe("a turn on the plan", () => {
     expect(second.slice(0, first.length)).toEqual(first);
     expect(second.slice(first.length).map((i) => i.type)).toEqual(["reasoning", "function_call", "function_call_output"]);
     expect(fakePlan.requests[1].instructions).toBe(fakePlan.requests[0].instructions);
+  });
+
+  it("reports nothing when the player presses Stop", async () => {
+    fakePlan.respond = () => ({ hang: true });
+    const controller = new AbortController();
+    const onError = vi.fn();
+    const story = { story_name: "Test", premise: "", player_name: "P", player_summary: "", intro: "", scene: { parts: [] }, chapters: [], lore: [], memory: [], npcs: [] } as unknown as StoryData;
+    const turn = generateStoryTurn(
+      story,
+      "I wait",
+      { storyModel: "test-model", toolsModel: "test-model", choicesModel: "test-model", enableTools: true, skipChoices: true, abortSignal: controller.signal },
+      { onError },
+    );
+    const outcome = turn.then(() => null, (error: unknown) => error);
+    await vi.waitFor(() => expect(fakePlan.requests.length).toBeGreaterThan(0));
+    controller.abort();
+    expect(isStoppedTurnError(await outcome)).toBe(true);
+    expect(onError).not.toHaveBeenCalled();
   });
 });

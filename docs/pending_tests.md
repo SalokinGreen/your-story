@@ -23,6 +23,9 @@ with a "(ChatGPT plan)" model chosen:
    without signing in again.
 3. Look at Manage usage after an evening of play and note how much of the
    plan it took.
+4. Press Stop mid-reply. Expected: it stops with no error message. It used to
+   show "Error: signal is aborted without reason"; the fix is tested against
+   the fake only.
 
 ## 2026-12-26 — Recent faces on physical phones
 
