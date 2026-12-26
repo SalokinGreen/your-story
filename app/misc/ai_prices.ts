@@ -3,6 +3,13 @@ import {
   isClaudeCliAvailablePlatform,
   isClaudeCliUsable,
 } from "@/app/misc/claudeCliModels";
+import {
+  canRunChatGptPlan,
+  getCachedPlanModel,
+  getCachedPlanModels,
+  isChatGptPlanModel,
+  planModelKey,
+} from "./chatgptPlanModels";
 import { getCustomModelIfUUID } from "@/app/misc/user_settings";
 
 export const AI_MODELS = {
@@ -1415,7 +1422,12 @@ export function getAvailableModels(
 ): [string, AIModelConfig][] {
   const entries = Object.entries(AI_MODELS) as [string, AIModelConfig][];
 
-  return entries.filter(([, config]) => {
+  // The ChatGPT plan's models come from OpenAI's list, not this catalog.
+  const planEntries: [string, AIModelConfig][] = canRunChatGptPlan()
+    ? getCachedPlanModels().map((m) => [planModelKey(m.slug), getModelConfig(planModelKey(m.slug))])
+    : [];
+
+  const catalogEntries = entries.filter(([, config]) => {
     if (options.requireToolCalling && !config.supportsToolCalling) return false;
     if (config.provider === "claude-cli") {
       return (
@@ -1425,6 +1437,9 @@ export function getAvailableModels(
     const field = PROVIDER_KEY_FIELD[config.provider];
     return field ? !!keys[field] : false;
   });
+  // Last: a list's first entry is what an unchosen picker takes, and signing
+  // in must not move anyone onto their plan by itself.
+  return [...catalogEntries, ...planEntries];
 }
 
 /**
@@ -1491,6 +1506,8 @@ export function hasKeyForModel(
   // A retired key is judged by its successor's provider (a Mistral-key-only
   // player who pinned "Mistral Small 3.2" still has the key for Small 4).
   const key = resolveModelKeyAlias(modelKey);
+  // No key unlocks the ChatGPT plan: its sign-in does (chatgptPlanModels.ts).
+  if (isChatGptPlanModel(key)) return false;
   const field = Object.prototype.hasOwnProperty.call(AI_MODELS, key)
     ? getRequiredKeyForModel(key)
     : isKnownModelKey(key)
@@ -1530,6 +1547,7 @@ const FAMILY_BY_VENDOR: Readonly<Record<string, string>> = {
  */
 export function confirmModelFamily(modelKey: string): string {
   const key = resolveModelKeyAlias(modelKey);
+  if (isChatGptPlanModel(key)) return "openai";
   if (!Object.prototype.hasOwnProperty.call(AI_MODELS, key)) {
     // A custom model names its OpenRouter id ("vendor/model"): the vendor is the family.
     const vendor = getCustomModelIfUUID(key)?.modelId?.split("/")[0]?.toLowerCase();
@@ -1569,7 +1587,8 @@ export interface AIModelConfig {
     | "deepinfra"
     | "google"
     | "zai"
-    | "claude-cli";
+    | "claude-cli"
+    | "chatgpt-plan";
   supportsToolCalling?: boolean; // Whether this model supports function calling
   /**
    * OpenRouter only: the upstream providers to try first, sent as
@@ -1732,7 +1751,8 @@ export function isKnownModelKey(modelKey: unknown): modelKey is string {
   return (
     Object.prototype.hasOwnProperty.call(AI_MODELS, modelKey) ||
     Object.prototype.hasOwnProperty.call(LEGACY_MODEL_KEY_ALIASES, modelKey) ||
-    CUSTOM_MODEL_KEY_PATTERN.test(modelKey)
+    CUSTOM_MODEL_KEY_PATTERN.test(modelKey) ||
+    isChatGptPlanModel(modelKey)
   );
 }
 
@@ -1757,9 +1777,35 @@ export function resolveImageModelKey(
   return provider === "deepinfra" ? "Bria 3.2" : "Nano Banana";
 }
 
+/** A plan model's config, from the list read from OpenAI. No per-call price. */
+function planModelConfig(modelKey: string): AIModelConfig {
+  const model = getCachedPlanModel(modelKey);
+  return {
+    name: `${model.displayName} (ChatGPT plan)`,
+    original_model: model.slug,
+    model: model.slug,
+    maxTokens: model.contextWindow,
+    // The route takes no output cap; this only sizes what the budget reserves.
+    maxOutputTokens: 16000,
+    provider: "chatgpt-plan",
+    supportsToolCalling: true,
+    inputPrice: 0,
+    outputPrice: 0,
+    finetunes: [],
+    strengths: [],
+    weaknesses: [],
+    description: "Runs on your ChatGPT plan, in the desktop app.",
+    bannerUrl: undefined,
+  };
+}
+
 export function getModelConfig(requestedKey: string): AIModelConfig {
   // A retired key answers with its successor's config (LEGACY_MODEL_KEY_ALIASES).
   const modelKey = resolveModelKeyAlias(requestedKey);
+
+  // A ChatGPT plan model, listed or not: never the catalog fallback below,
+  // which would move the call to a paid provider.
+  if (isChatGptPlanModel(modelKey)) return planModelConfig(modelKey);
 
   // Check if the key exists in AI_MODELS
   if (modelKey in AI_MODELS) {

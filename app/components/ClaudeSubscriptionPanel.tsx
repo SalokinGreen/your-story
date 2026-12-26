@@ -10,6 +10,7 @@ import {
   getCachedClaudeCliStatus,
   getClaudeCliStatus,
   isClaudeCliAvailablePlatform,
+  isClaudeCliModel,
   isClaudeCliUsable,
   isOnlineSessionActive,
 } from "@/app/misc/claudeCliModels";
@@ -32,7 +33,7 @@ function allFallbacks(): SubscriptionFallback[] {
       ...layer,
       fallbackModelKey: SIDE_AGENT_DEFAULT_MODEL_KEY,
     })),
-  ];
+  ].filter((f): f is SubscriptionFallback => isClaudeCliModel(f.modelKey));
 }
 
 /** Whether an online multiplayer session is active (decision 29), live. */

@@ -28,6 +28,12 @@ import {
   claudeCliBlockReason,
   isClaudeCliModel,
 } from "@/app/misc/claudeCliModels";
+import {
+  canRunPlanModel,
+  chatgptPlanBlockReason,
+  isChatGptPlanModel,
+  type PlanBlockReason,
+} from "@/app/misc/chatgptPlanModels";
 import { StoryData, CombatState, ReasoningTierState } from "@/app/misc/structs";
 
 export type ReasoningEffort = "none" | "low" | "normal" | "high" | "xhigh";
@@ -222,13 +228,16 @@ export function resetTierOverrides(): void {
 }
 
 /**
- * Whether this device can run a model right now. A Claude subscription model
+ * Whether this device can run a model right now. A ChatGPT plan model needs
+ * the desktop app, a sign-in, no online session or party table, and a place on
+ * OpenAI's list (chatgptPlanModels.ts). A Claude subscription model
  * runs only through the desktop app's `claude` CLI, but tier and narration
  * choices sync between devices (syncableSettingsKeys.ts), so one can arrive
  * on a phone or the web build (decision 16); and during an online session it
  * is blocked on the desktop too (decision 29).
  */
 function runsOnThisDevice(modelKey: string): boolean {
+  if (isChatGptPlanModel(modelKey)) return canRunPlanModel(modelKey);
   return !isClaudeCliModel(modelKey) || canRunClaudeCliModel();
 }
 
@@ -508,11 +517,23 @@ export function getEffectiveNarrationEffort(): ReasoningEffort {
   return getEffectiveSlot("default").reasoningEffort;
 }
 
+/**
+ * Why a chosen subscription or plan model falls back: this device cannot run
+ * it, an online session is active, and for the ChatGPT plan a party table,
+ * no sign-in, or a model OpenAI no longer lists.
+ */
+export type FallbackReason = PlanBlockReason | "unlisted";
+
+export function subscriptionBlockReason(modelKey: string): FallbackReason {
+  if (isChatGptPlanModel(modelKey)) return chatgptPlanBlockReason() ?? "unlisted";
+  return claudeCliBlockReason() ?? "device";
+}
+
 export interface SubscriptionFallback {
   /** "Default", "Advanced", or a Mixed Default's tiers: "Default, tier 2". */
   slot: string;
-  /** Why it falls back: this device cannot run the CLI, or an online session is active. */
-  reason: "device" | "online";
+  /** Why it falls back (subscriptionBlockReason). */
+  reason: FallbackReason;
   /** The subscription model the synced setting names. */
   modelKey: string;
   /** What this device uses instead. */
@@ -546,7 +567,7 @@ export function getSubscriptionFallbacks(): SubscriptionFallback[] {
     const o = overrides[i];
     return o && !runsOnThisDevice(o.modelKey) ? o : null;
   };
-  const reason = (): "device" | "online" => claudeCliBlockReason() ?? "device";
+  const reason = (modelKey: string): FallbackReason => subscriptionBlockReason(modelKey);
 
   const covered = new Set<number>();
   const base = blocked(SCENE_BASELINE_TIER);
@@ -556,7 +577,7 @@ export function getSubscriptionFallbacks(): SubscriptionFallback[] {
     }
     fallbacks.push({
       slot: "Default",
-      reason: reason(),
+      reason: reason(base.modelKey),
       modelKey: base.modelKey,
       fallbackModelKey: REASONING_TIERS[SCENE_BASELINE_TIER].modelKey,
     });
@@ -570,7 +591,7 @@ export function getSubscriptionFallbacks(): SubscriptionFallback[] {
   for (const [modelKey, tiers] of byModel) {
     fallbacks.push({
       slot: `Default, ${tierListLabel(tiers)}`,
-      reason: reason(),
+      reason: reason(modelKey),
       modelKey,
       fallbackModelKey: REASONING_TIERS[tiers[0]].modelKey,
     });
@@ -579,7 +600,7 @@ export function getSubscriptionFallbacks(): SubscriptionFallback[] {
   if (advanced) {
     fallbacks.push({
       slot: "Advanced",
-      reason: reason(),
+      reason: reason(advanced.modelKey),
       modelKey: advanced.modelKey,
       fallbackModelKey: REASONING_TIERS[TOP_TIER].modelKey,
     });
@@ -884,7 +905,9 @@ export function applyTierEscalation(
 export function getTierModelDisplayName(modelKey: AnyModelKey): string {
   const customModel = getCustomModelIfUUID(modelKey);
   return (
-    customModel?.name ?? AI_MODELS[modelKey as AIModelKey]?.name ?? modelKey
+    customModel?.name ??
+    AI_MODELS[modelKey as AIModelKey]?.name ??
+    (isChatGptPlanModel(modelKey) ? getModelConfig(modelKey).name : modelKey)
   );
 }
 

@@ -72,6 +72,7 @@ import { storyCacheKey, markRoundBreakpoint } from "@/app/misc/cacheMarks";
 import { ensureStoryReflected } from "@/app/misc/reflection";
 import { pickProviderKeys } from "@/app/misc/sideModelCall";
 import { hasKeyForModel, getModelConfig } from "@/app/misc/ai_prices";
+import { getPlanHelpersEnabled, isChatGptPlanModel } from "@/app/misc/chatgptPlanModels";
 import { checkNarrationConsistency } from "@/app/misc/consistencyCheck";
 import {
   runObserver,
@@ -1318,6 +1319,7 @@ export async function generateStoryTurn(
         observerModelOverride,
         String(sideCallApiOptions.model),
         narrationEffort,
+        sideCallApiOptions,
       ),
     };
 
@@ -2715,10 +2717,13 @@ async function generateStoryTurnOnce(
             // runs it on Default (design §3).
             const classifierKeys = pickProviderKeys(options);
             const sideChoice = resolveSideCallModel(null, classifierKeys);
-            const classifierTier = hasKeyForModel(
-              sideChoice.model,
-              classifierKeys,
-            )
+            // A plan model has no key; it is only chosen here with the helpers
+            // switch on. With it off, Default on the plan is not used either.
+            const classifierTier =
+              hasKeyForModel(sideChoice.model, classifierKeys) ||
+              isChatGptPlanModel(sideChoice.model) ||
+              (isChatGptPlanModel(getEffectiveSlot("default").modelKey) && !getPlanHelpersEnabled())
+            
               ? {
                   modelKey: sideChoice.model,
                   reasoningEffort: sideChoice.reasoningEffort,
@@ -3626,6 +3631,8 @@ async function generateStoryTurnOnce(
           // it does not count against the round limit or the setup gate.
           if (
             !gmOutputCapRetryUsed &&
+            // The ChatGPT route takes no output cap, so there is none to raise.
+            !isChatGptPlanModel(gmModel) &&
             roundCutOffEmpty(
               gmResult.meta?.finishReason,
               extractVisibleText(gmCleanedContent),
