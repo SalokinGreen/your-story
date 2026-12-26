@@ -14,10 +14,10 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error) {
     console.error("OCR summarize error:", error);
     return NextResponse.json(
-      { error: error.message || "Summarization failed" },
+      { error: (error instanceof Error && error.message) || "Summarization failed" },
       { status: 500 },
     );
   }

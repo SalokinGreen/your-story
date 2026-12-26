@@ -641,7 +641,7 @@ export default function AIConfigTab() {
                     key={`${log.timestamp}-${i}`}
                     className="text-xs text-ys-muted font-mono"
                   >
-                    {log.data?.describe || log.message}
+                    {(log.data as { describe?: string } | undefined)?.describe || log.message}
                   </div>
                 ))}
               </div>

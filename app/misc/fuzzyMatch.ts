@@ -102,9 +102,9 @@ export function findBestMatch<T>(
 /**
  * Convenience function for matching goals by title
  */
-export function findGoalMatch(
+export function findGoalMatch<T extends { title: string }>(
   searchTitle: string | undefined,
-  goals: Array<{ title: string; [key: string]: any }>
+  goals: T[]
 ) {
   return findBestMatch(searchTitle, goals, (goal) => goal.title, 0.6);
 }
@@ -112,9 +112,9 @@ export function findGoalMatch(
 /**
  * Convenience function for matching lore by title
  */
-export function findLoreMatch(
+export function findLoreMatch<T extends { title: string }>(
   searchTitle: string | undefined,
-  lore: Array<{ title: string; [key: string]: any }>
+  lore: T[]
 ) {
   return findBestMatch(searchTitle, lore, (loreEntry) => loreEntry.title, 0.6);
 }

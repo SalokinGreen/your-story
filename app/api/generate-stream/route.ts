@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
   let body: GenerateRequestBody;
   try {
     body = await req.json();
-  } catch (error: any) {
+  } catch (error) {
     // Match generateStream's own error-event shape so a malformed request
     // body surfaces the same way to callers as any other stream error,
     // rather than a bare 500 from an uncaught exception.
@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
       start(controller) {
         controller.enqueue(
           encoder.encode(
-            `data: ${JSON.stringify({ type: "error", error: error.message || "Invalid JSON" })}\n\n`,
+            `data: ${JSON.stringify({ type: "error", error: (error instanceof Error && error.message) || "Invalid JSON" })}\n\n`,
           ),
         );
         controller.close();

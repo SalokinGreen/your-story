@@ -16,7 +16,7 @@ export function stripThinkingTags(content: string): string {
   // 1. Check for <output> tags (new standard) - STRICT: only return content inside tags
   const outputStartRegex = /<\s*output[^>]*>/i;
   if (outputStartRegex.test(content)) {
-    let outputBlocks: string[] = [];
+    const outputBlocks: string[] = [];
     let lastIndex = 0;
     let match;
 
@@ -46,7 +46,7 @@ export function stripThinkingTags(content: string): string {
   // 2. Check for <story> tags (legacy standard) - STRICT: only return content inside tags
   const storyStartRegex = /<\s*story[^>]*>/i;
   if (storyStartRegex.test(content)) {
-    let storyBlocks: string[] = [];
+    const storyBlocks: string[] = [];
     let lastIndex = 0;
     let match;
 

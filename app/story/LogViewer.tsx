@@ -121,7 +121,7 @@ export default function LogViewer() {
             <div className="text-ys-text wrap-break-words whitespace-pre-wrap">
               {log.message}
             </div>
-            {log.data && (
+            {!!log.data && (
               <details className="mt-1">
                 <summary className="cursor-pointer text-ys-muted hover:text-ys-text select-none">
                   Data Payload

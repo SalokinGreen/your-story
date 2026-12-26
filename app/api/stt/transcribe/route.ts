@@ -14,10 +14,10 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error) {
     console.error("STT transcription error:", error);
     return NextResponse.json(
-      { error: error.message || "Failed to transcribe audio" },
+      { error: (error instanceof Error && error.message) || "Failed to transcribe audio" },
       { status: 500 },
     );
   }

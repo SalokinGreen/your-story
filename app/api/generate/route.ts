@@ -30,9 +30,9 @@ export async function POST(req: NextRequest) {
   let body: GenerateRequestBody;
   try {
     body = await req.json();
-  } catch (error: any) {
+  } catch (error) {
     return NextResponse.json(
-      { error: error.message || "Invalid JSON" },
+      { error: (error instanceof Error && error.message) || "Invalid JSON" },
       { status: 400 },
     );
   }
