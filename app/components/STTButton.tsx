@@ -118,8 +118,10 @@ export default function STTButton({
       const average =
         dataArray.reduce((sum, val) => sum + val, 0) / bufferLength;
 
+      // A suspended audio context (created after the permission prompt, mostly
+      // in WebKit) reads as all zeros, so it can't be taken for silence.
       // If there's sound above threshold, reset the timer
-      if (average > 10) {
+      if (average > 10 || audioContextRef.current?.state !== "running") {
         lastSoundTime = Date.now();
       } else if (Date.now() - lastSoundTime > silenceTimeout) {
         // Silence detected for too long, stop recording
@@ -184,6 +186,7 @@ export default function STTButton({
 
       // Set up audio context for silence detection
       audioContextRef.current = new AudioContext();
+      void audioContextRef.current.resume();
       const source = audioContextRef.current.createMediaStreamSource(stream);
       analyserRef.current = audioContextRef.current.createAnalyser();
       analyserRef.current.fftSize = 256;
