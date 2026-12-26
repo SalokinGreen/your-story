@@ -11,13 +11,10 @@ export default function LogViewer() {
   const { ref: panelRef, height: panelHeight } =
     useFitToViewport<HTMLDivElement>();
   const { addNotification } = useNotification();
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>(() => logger.getLogs());
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initial load
-    setLogs(logger.getLogs());
-
     // Listen for updates
     const handleUpdate = () => {
       setLogs(logger.getLogs());
@@ -124,7 +121,7 @@ export default function LogViewer() {
             <div className="text-ys-text wrap-break-words whitespace-pre-wrap">
               {log.message}
             </div>
-            {log.data && (
+            {!!log.data && (
               <details className="mt-1">
                 <summary className="cursor-pointer text-ys-muted hover:text-ys-text select-none">
                   Data Payload

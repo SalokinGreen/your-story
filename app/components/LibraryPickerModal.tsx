@@ -62,8 +62,11 @@ interface LibraryPickerModalProps {
  * so all three entry points browse the library the same way instead of a
  * flat unfiltered list.
  */
-export default function LibraryPickerModal({
-  isOpen,
+export default function LibraryPickerModal(props: LibraryPickerModalProps) {
+  return props.isOpen ? <OpenLibraryPicker {...props} /> : null;
+}
+
+function OpenLibraryPicker({
   onClose,
   onImport,
   title = "Import from Notes Library",
@@ -76,28 +79,27 @@ export default function LibraryPickerModal({
 }: LibraryPickerModalProps) {
   const [notes, setNotes] = useState<LibraryNote[]>([]);
   const [folders, setFolders] = useState<LocalFolder[]>([]);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (!isOpen) return;
-    setSelectedIds(new Set());
-    setSearch("");
-    setSelectedFolder(null);
-    setLoading(true);
+    let cancelled = false;
     (async () => {
       try {
-        setNotes(await listLibraryNotes());
+        const items = await listLibraryNotes();
+        if (cancelled) return;
+        setNotes(items);
         setFolders(listLocalFolders());
       } catch (e) {
         console.error("Error loading notes library:", e);
       } finally {
-        setLoading(false);
+        if (!cancelled) setLoading(false);
       }
     })();
-  }, [isOpen]);
+    return () => { cancelled = true; };
+  }, []);
 
   const builtinPack = BUILTIN_PACKS.find((p) => p.folderId === selectedFolder);
 
@@ -197,7 +199,7 @@ export default function LibraryPickerModal({
     onImport(picked);
   };
 
-  if (!isOpen) return null;
+
 
   return (
     <FullScreenView

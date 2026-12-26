@@ -1,7 +1,7 @@
 "use client";
 
 import { useNotification } from "../misc/NotificationContext";
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 
 export default function NotificationContainer() {
@@ -24,37 +24,29 @@ function NotificationToast({
   notification,
   onRemove,
 }: {
-  notification: { id: string; message: string; type: string };
+  notification: { id: string; message: string; type: string; duration?: number };
   onRemove: () => void;
 }) {
   const [isExiting, setIsExiting] = useState(false);
   const [progress, setProgress] = useState(100);
 
-  // Auto-dismiss with progress bar
+  // The provider owns expiry. This timer only paints the remaining duration.
+  const duration = notification.duration ?? 0;
+  const remove = useEffectEvent(onRemove);
   useEffect(() => {
-    const duration = 4000;
-    const interval = 50;
-    const step = (interval / duration) * 100;
-
+    if (isExiting) {
+      const timer = setTimeout(() => remove(), 300);
+      return () => clearTimeout(timer);
+    }
+    if (duration <= 0) return;
+    const started = performance.now();
     const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev <= 0) {
-          handleRemove();
-          return 0;
-        }
-        return prev - step;
-      });
-    }, interval);
-
+      setProgress(Math.max(0, 100 * (1 - (performance.now() - started) / duration)));
+    }, 50);
     return () => clearInterval(timer);
-  }, []);
+  }, [duration, isExiting]);
 
-  const handleRemove = () => {
-    setIsExiting(true);
-    setTimeout(() => {
-      onRemove();
-    }, 300);
-  };
+  const handleRemove = () => setIsExiting(true);
 
   const getStyles = () => {
     switch (notification.type) {
@@ -151,12 +143,12 @@ function NotificationToast({
         </div>
       </div>
       {/* Progress bar */}
-      <div className="h-1 bg-ys-text/10">
+      {duration > 0 && <div className="h-1 bg-ys-text/10">
         <div
           className={`h-full ${getProgressColor()} transition-all duration-50 ease-linear`}
           style={{ width: `${progress}%` }}
         />
-      </div>
+      </div>}
     </div>
   );
 }

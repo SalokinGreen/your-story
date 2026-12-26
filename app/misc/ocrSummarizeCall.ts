@@ -332,8 +332,8 @@ export async function callProviderAI(
       content: data.choices[0]?.message?.content || "",
       finishReason: data.choices[0]?.finish_reason,
     };
-  } catch (error: any) {
-    return { success: false, error: error.message };
+  } catch (error) {
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 }
 
@@ -1122,6 +1122,44 @@ function tryParseAIResponse(content: string): ExtractedContent | null {
   }
 }
 
+/** One note or table as a model wrote it: nothing here has been checked. */
+interface RawEntry {
+  title?: string;
+  name?: string;
+  content?: string;
+  description?: string;
+  type?: StoryLore["type"];
+  folder?: string;
+  tags?: unknown;
+  aliases?: unknown;
+  relatedCharacters?: unknown;
+  relatedLocations?: unknown;
+  keys?: unknown;
+  secret?: boolean;
+  secrtet?: boolean;
+  entries?: unknown;
+  rows?: unknown;
+  results?: unknown;
+}
+
+/** One table row, when it isn't a bare string. */
+interface RawRow {
+  text?: string;
+  result?: string;
+  weight?: number;
+  min?: number;
+  max?: number;
+}
+
+/** The parser's whole answer, before any of it is trusted. */
+export interface RawExtraction {
+  summary?: string;
+  lore?: unknown;
+  mechanicNotes?: unknown;
+  tableNotes?: unknown;
+  customTables?: unknown;
+}
+
 function normalizeStringArray(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   return raw
@@ -1138,9 +1176,9 @@ function normalizeStringArray(raw: unknown): string[] {
  * take a whole page range down over an empty list. Entries that aren't
  * objects go the same way, since there is no note to be made of them.
  */
-function entryList(raw: unknown): any[] {
+function entryList(raw: unknown): RawEntry[] {
   return Array.isArray(raw)
-    ? raw.filter((entry) => entry && typeof entry === "object")
+    ? raw.filter((entry): entry is RawEntry => !!entry && typeof entry === "object")
     : [];
 }
 
@@ -1151,14 +1189,14 @@ function entryList(raw: unknown): any[] {
  * the entry over the list it arrived in keeps it out of the lore the GM
  * carries around and puts it under Tables where the author expects it.
  */
-function declaresTable(entry: any): boolean {
+function declaresTable(entry: RawEntry): boolean {
   return entry?.type === "table";
 }
 
-export function processParserResult(parsed: any): ExtractedContent {
+export function processParserResult(parsed: RawExtraction): ExtractedContent {
   const lore: StoryLore[] = entryList(parsed.lore)
-    .filter((entry: any) => !declaresTable(entry))
-    .map((entry: any, index: number) => ({
+    .filter((entry) => !declaresTable(entry))
+    .map((entry, index: number) => ({
     title: entry.title || `Entry ${index + 1}`,
     content: entry.content || "",
     type: entry.type || undefined,
@@ -1178,8 +1216,8 @@ export function processParserResult(parsed: any): ExtractedContent {
   }));
 
   const mechanicNotes: StoryLore[] = entryList(parsed.mechanicNotes)
-    .filter((entry: any) => !declaresTable(entry))
-    .map((entry: any, index: number) => ({
+    .filter((entry) => !declaresTable(entry))
+    .map((entry, index: number) => ({
       title: entry.title || `Mechanic ${index + 1}`,
       content: entry.content || "",
       type: "mechanics" as const,
@@ -1210,7 +1248,7 @@ export function processParserResult(parsed: any): ExtractedContent {
     // silently dropping every table in the document.
     ...entryList(parsed.customTables),
   ]
-    .map((entry: any, index: number) => toTableNote(entry, index))
+    .map((entry, index) => toTableNote(entry, index))
     // Drop table shells. Models routinely emit a named table and then run out
     // of room (or just never fill it) before writing any results, and a table
     // note with no results in it is unrollable - it can only ever be dead
@@ -1236,7 +1274,7 @@ export function processParserResult(parsed: any): ExtractedContent {
  * listing the note wants instead of being dropped as "empty", which is what
  * losing every table in a rulebook actually looked like.
  */
-function tableNoteContent(entry: any): string {
+function tableNoteContent(entry: RawEntry): string {
   const written = typeof entry.content === "string" ? entry.content.trim() : "";
   if (written) return written;
 
@@ -1246,7 +1284,7 @@ function tableNoteContent(entry: any): string {
 }
 
 /** One extracted random table, as the `type: "table"` note it is stored as. */
-function toTableNote(entry: any, index: number): StoryLore {
+function toTableNote(entry: RawEntry, index: number): StoryLore {
   const title =
     typeof entry.title === "string"
       ? entry.title.trim()
@@ -1285,22 +1323,23 @@ function toTableNote(entry: any, index: number): StoryLore {
  * a table written as die ranges (`min`/`max`) carries its spread there rather
  * than in a `weight` field.
  */
-function normalizeLegacyTable(table: any): CustomTable {
+function normalizeLegacyTable(table: RawEntry): CustomTable {
   const rows = table?.entries ?? table?.rows ?? table?.results;
   return {
     id: "",
     name: typeof table?.name === "string" ? table.name.trim() : "",
     description: typeof table?.description === "string" ? table.description : "",
     entries: (Array.isArray(rows) ? rows : [])
-      .map((entry: any) => {
+      .map((entry: RawRow | string) => {
         // A row can be a bare string ("Brine wraith") as easily as an object.
+        const row: RawRow = typeof entry === "string" ? {} : (entry ?? {});
         const raw =
-          typeof entry === "string" ? entry : entry?.text || entry?.result || "";
+          typeof entry === "string" ? entry : row.text || row.result || "";
         const text = typeof raw === "string" ? raw.trim() : "";
-        let weight = entry?.weight;
+        let weight = row.weight;
         if (weight === undefined || weight === null || isNaN(Number(weight))) {
-          if (entry?.min !== undefined && entry?.max !== undefined) {
-            weight = Math.max(1, Number(entry.max) - Number(entry.min) + 1);
+          if (row.min !== undefined && row.max !== undefined) {
+            weight = Math.max(1, Number(row.max) - Number(row.min) + 1);
           } else {
             weight = 1;
           }
@@ -1317,7 +1356,7 @@ function parseAIResponse(content: string): ExtractedContent {
   try {
     const repairedContent = attemptJSONRepair(content);
 
-    let parsed: any;
+    let parsed: RawExtraction;
     try {
       parsed = JSON.parse(repairedContent);
     } catch (firstError) {

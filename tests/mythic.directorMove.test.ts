@@ -210,7 +210,11 @@ describe("selectDirectorMove", () => {
           name: "Marcus",
           status: "alive",
           attitude: "allied",
-        } as any,
+          description: "",
+          role: "",
+          relationship: "",
+          createdAt: 0,
+        },
       ],
     });
     const move = selectDirectorMove(storyData, "Normal");
@@ -506,7 +510,7 @@ describe("selectDirectorMove: reveal_unwelcome_truth", () => {
           secrtet: true,
           keys: [],
           visibility: "to_be_revealed",
-        } as any,
+        },
       ],
     });
     const move = selectDirectorMove(storyData, "Normal");
@@ -536,7 +540,7 @@ describe("selectDirectorMove: reveal_unwelcome_truth", () => {
           secrtet: true,
           keys: [],
           visibility: "to_be_revealed",
-        } as any,
+        },
       ],
     });
     const move = selectDirectorMove(storyData, "Normal");
@@ -562,7 +566,7 @@ describe("selectDirectorMove: reveal_unwelcome_truth", () => {
           secrtet: true,
           keys: [],
           visibility: "hidden",
-        } as any,
+        },
         {
           title: "Already Known",
           content: "Common knowledge",
@@ -571,7 +575,7 @@ describe("selectDirectorMove: reveal_unwelcome_truth", () => {
           secrtet: false,
           keys: [],
           visibility: "always_reveal",
-        } as any,
+        },
       ],
     });
     expect(selectDirectorMove(storyData, "Normal")).toBeNull();
@@ -597,7 +601,7 @@ describe("selectDirectorMove: reveal_unwelcome_truth", () => {
           keys: [],
           visibility: "to_be_revealed",
           enabled: false,
-        } as any,
+        },
       ],
     });
     expect(selectDirectorMove(storyData, "Normal")).toBeNull();

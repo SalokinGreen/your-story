@@ -318,8 +318,11 @@ that deletes either does not remove it from history.
   standalone build; anything that moves native configuration (`src-tauri/`,
   a Tauri or Capacitor plugin, the allowlist) gets `tauri build` and a launch.
 - **A UI change** gets the browser preview and a screenshot.
-- **Lint is debt, not a gate**: 587 problems on 2026-10-20 and no ratchet
-  yet. Do not add to it in the files you touch.
+- **Lint is debt, not a gate**: 163 problems (38 errors, 125 warnings) on
+  2026-12-26, down from 587 (no ratchet yet). The errors left are `any` and
+  `prefer-const` in `generation.ts`, `toolExecutor.ts`,
+  `generateImageCall.ts` and `app/story/page.tsx`. Add none in the files you
+  touch.
 - **Any run against a real model waits for the author to say go — flag it,
   don't run it.** The keys are the author's own, so a played turn, an eval
   against a provider or a long campaign run spends their money. Name it in

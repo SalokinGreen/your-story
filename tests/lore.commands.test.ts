@@ -9,8 +9,8 @@ const mockAddNotification = (message: string, type: string) => {
 
 // Mock logger
 const mockLogger = {
-  action: (msg: string, data?: any) => {},
-  warn: (msg: string, data?: any) => {},
+  action: (msg: string, data?: unknown) => {},
+  warn: (msg: string, data?: unknown) => {},
 };
 
 // Simulate command processing for note commands

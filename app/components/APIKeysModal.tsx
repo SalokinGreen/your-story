@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useHydrated } from "../misc/useHydrated";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useAPIKeys } from "@/app/misc/APIKeysContext";
 import { useNotification } from "@/app/misc/NotificationContext";
@@ -9,7 +10,7 @@ import FullScreenView from "./FullScreenView";
 import AIConfigTab from "./AIConfigTab";
 import ArchitectureSettingsTab from "./ArchitectureSettingsTab";
 import ImageSettingsTab from "./ImageSettingsTab";
-import CustomVoiceManager from "./CustomVoiceManager";
+import CustomVoiceManager, { readCustomVoices } from "./CustomVoiceManager";
 import FontSettingsTab from "./FontSettingsTab";
 import SyncTab from "./SyncTab";
 import FeedbackSettingsSection from "./FeedbackSettingsSection";
@@ -20,7 +21,33 @@ interface APIKeysModalProps {
   onClose: () => void;
 }
 
-export default function APIKeysModal({ isOpen, onClose }: APIKeysModalProps) {
+type SettingsTab =
+  | "config"
+  | "llm"
+  | "services"
+  | "display"
+  | "game"
+  | "architecture"
+  | "images"
+  | "sync";
+
+export default function APIKeysModal(props: APIKeysModalProps) {
+  const hydrated = useHydrated();
+  // Kept out here so closing and reopening lands on the same tab.
+  const [activeTab, setActiveTab] = useState<SettingsTab>("config");
+  return hydrated && props.isOpen ? (
+    <SettingsPortal {...props} activeTab={activeTab} setActiveTab={setActiveTab} />
+  ) : null;
+}
+
+function SettingsPortal({
+  onClose,
+  activeTab,
+  setActiveTab,
+}: APIKeysModalProps & {
+  activeTab: SettingsTab;
+  setActiveTab: (tab: SettingsTab) => void;
+}) {
   const { addNotification } = useNotification();
   const {
     keys,
@@ -51,60 +78,18 @@ export default function APIKeysModal({ isOpen, onClose }: APIKeysModalProps) {
       );
     }
   };
-  const [activeTab, setActiveTab] = useState<
-    | "config"
-    | "llm"
-    | "services"
-    | "display"
-    | "game"
-    | "architecture"
-    | "images"
-    | "sync"
-  >("config");
-
   // TTS Settings state (read from localStorage)
-  const [ttsEnabled, setTtsEnabled] = useState(true);
-  const [ttsAutoGenerate, setTtsAutoGenerate] = useState(false);
-  const [ttsVoice, setTtsVoice] = useState("21m00Tcm4TlvDq8ikWAM");
-  const [ttsModel, setTtsModel] = useState<TTSModelKey>("elevenlabs");
-  const [ttsVolume, setTtsVolume] = useState(1.0);
-  const [sttEnabled, setSttEnabled] = useState(true);
-  const [showHiddenMessages, setShowHiddenMessages] = useState(false);
-  const [customVoices, setCustomVoices] = useState<string[]>([]);
-  const [defaultUserNotes, setDefaultUserNotes] = useState("");
-
-  // Load settings from localStorage on mount
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      setTtsEnabled(localStorage.getItem("ttsEnabled") !== "false");
-      setTtsAutoGenerate(localStorage.getItem("ttsAutoGenerate") === "true");
-      setTtsVoice(localStorage.getItem("ttsLastVoice") || "21m00Tcm4TlvDq8ikWAM");
-      {
-        const storedModel = localStorage.getItem("ttsModel");
-        setTtsModel(storedModel === "cartesia" ? "cartesia" : "elevenlabs");
-      }
-      setTtsVolume(parseFloat(localStorage.getItem("ttsVolume") || "1.0"));
-      setSttEnabled(localStorage.getItem("sttEnabled") !== "false");
-      setShowHiddenMessages(
-        localStorage.getItem("showHiddenMessages") === "true",
-      );
-      setDefaultUserNotes(localStorage.getItem("defaultUserNotes") || "");
-      try {
-        const voices = localStorage.getItem("ttsCustomVoices");
-        if (voices) setCustomVoices(JSON.parse(voices));
-      } catch {
-        /* ignore */
-      }
-    }
-  }, []);
-  const [mounted, setMounted] = useState(false);
-
-  // Ensure we're on the client for portal rendering
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!isOpen || !mounted) return null;
+  const [ttsEnabled, setTtsEnabled] = useState(() => localStorage.getItem("ttsEnabled") !== "false");
+  const [ttsAutoGenerate, setTtsAutoGenerate] = useState(() => localStorage.getItem("ttsAutoGenerate") === "true");
+  const [ttsVoice, setTtsVoice] = useState(() => localStorage.getItem("ttsLastVoice") || "21m00Tcm4TlvDq8ikWAM");
+  const [ttsModel, setTtsModel] = useState<TTSModelKey>(() =>
+    localStorage.getItem("ttsModel") === "cartesia" ? "cartesia" : "elevenlabs",
+  );
+  const [ttsVolume, setTtsVolume] = useState(() => parseFloat(localStorage.getItem("ttsVolume") || "1.0"));
+  const [sttEnabled, setSttEnabled] = useState(() => localStorage.getItem("sttEnabled") !== "false");
+  const [showHiddenMessages, setShowHiddenMessages] = useState(() => localStorage.getItem("showHiddenMessages") === "true");
+  const [customVoices, setCustomVoices] = useState(readCustomVoices);
+  const [defaultUserNotes, setDefaultUserNotes] = useState(() => localStorage.getItem("defaultUserNotes") || "");
 
   const modalContent = (
     <FullScreenView

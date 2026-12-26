@@ -316,7 +316,7 @@ export default function TTSControls({
   // nothing left generating - distinguishes "finished, next Play should
   // restart from sentence 0" from "paused mid-way, next Play should resume
   // at the current sentence" in handleToggle.
-  const finishedRef = useRef<boolean>(true);
+  const [finished, setFinished] = useState(true);
 
   const setCurrentChunkIndex = useCallback((index: number) => {
     currentChunkIndexRef.current = index;
@@ -551,7 +551,7 @@ export default function TTSControls({
       playChunkAt(nextIndex);
     } else if (!isStreamingRef.current) {
       setIsPlaying(false);
-      finishedRef.current = true;
+      setFinished(true);
     } else {
       waitingForNextRef.current = true;
     }
@@ -570,7 +570,7 @@ export default function TTSControls({
       if (maxIndex < 0) return;
       const clamped = Math.max(0, Math.min(index, maxIndex));
       waitingForNextRef.current = false;
-      finishedRef.current = false;
+      setFinished(false);
       playbackMutedRef.current = false;
       setIsMuted(false);
       setCurrentChunkIndex(clamped);
@@ -616,7 +616,7 @@ export default function TTSControls({
       }
 
       waitingForNextRef.current = false;
-      finishedRef.current = false;
+      setFinished(false);
       playbackMutedRef.current = false;
       setIsMuted(false);
       setCurrentChunkIndex(targetIndex);
@@ -749,7 +749,7 @@ export default function TTSControls({
       }
 
       if (idx === 0) {
-        finishedRef.current = false;
+        setFinished(false);
         setHasAudio(true);
         setIsLoading(false);
         if (!playbackMutedRef.current) {
@@ -854,7 +854,7 @@ export default function TTSControls({
 
       return count;
     },
-    [apiKeys.cartesiaKey, apiKeys.elevenlabsKey, onChunkArrived, storyId],
+    [apiKeys, onChunkArrived, storyId],
   );
 
   // Drains liveDispatchQueueRef one sentence at a time (sequential, not
@@ -864,50 +864,54 @@ export default function TTSControls({
   // playback queue's own "waiting for next" logic knows to finish up
   // instead of waiting forever.
   const processLiveQueueRef = useRef<() => void>(() => {});
-  processLiveQueueRef.current = () => {
-    if (liveDispatchBusyRef.current) return;
-    const next = liveDispatchQueueRef.current.shift();
-    if (!next) return;
+  useEffect(() => {
+    processLiveQueueRef.current = () => {
+      if (liveDispatchBusyRef.current) return;
+      const next = liveDispatchQueueRef.current.shift();
+      if (!next) return;
 
-    liveDispatchBusyRef.current = true;
-    generateAndQueueAudio(next, liveAbortControllerRef.current?.signal)
-      .catch((err: unknown) => {
-        if (liveAbortControllerRef.current?.signal.aborted) return;
-        console.error("Live narration error:", err);
-        const message =
-          err instanceof Error ? err.message : "Failed to generate speech";
-        addNotification(message, "failure");
-        // Stop the live session on error rather than retrying every
-        // subsequent sentence and spamming notifications.
-        liveDispatchQueueRef.current = [];
-        liveModeActiveRef.current = false;
-        if (audioUrlsRef.current.length === 0) {
-          setIsLoading(false);
-          setIsPlaying(false);
-          // Nothing came through and nothing more is coming - don't leave
-          // the button stuck offering to "Resume" a session that has
-          // nothing left to generate.
-          playbackMutedRef.current = false;
-          setIsMuted(false);
-        }
-      })
-      .finally(() => {
-        liveDispatchBusyRef.current = false;
-        if (liveDispatchQueueRef.current.length > 0) {
-          processLiveQueueRef.current();
-        } else if (!liveModeActiveRef.current) {
-          isStreamingRef.current = false;
-          // Host relay: the live narration queue has fully drained - no more
-          // chunks are coming for this session.
-          emitAudioEnd();
-          if (waitingForNextRef.current) {
-            waitingForNextRef.current = false;
+      liveDispatchBusyRef.current = true;
+      const signal = liveAbortControllerRef.current?.signal;
+      generateAndQueueAudio(next, signal)
+        .catch((err: unknown) => {
+          if (signal?.aborted) return;
+          console.error("Live narration error:", err);
+          const message =
+            err instanceof Error ? err.message : "Failed to generate speech";
+          addNotification(message, "failure");
+          // Stop the live session on error rather than retrying every
+          // subsequent sentence and spamming notifications.
+          liveDispatchQueueRef.current = [];
+          liveModeActiveRef.current = false;
+          if (audioUrlsRef.current.length === 0) {
+            setIsLoading(false);
             setIsPlaying(false);
-            finishedRef.current = true;
+            // Nothing came through and nothing more is coming - don't leave
+            // the button stuck offering to "Resume" a session that has
+            // nothing left to generate.
+            playbackMutedRef.current = false;
+            setIsMuted(false);
           }
-        }
-      });
-  };
+        })
+        .finally(() => {
+          if (signal?.aborted) return;
+          liveDispatchBusyRef.current = false;
+          if (liveDispatchQueueRef.current.length > 0) {
+            processLiveQueueRef.current();
+          } else if (!liveModeActiveRef.current) {
+            isStreamingRef.current = false;
+            // Host relay: the live narration queue has fully drained - no more
+            // chunks are coming for this session.
+            emitAudioEnd();
+            if (waitingForNextRef.current) {
+              waitingForNextRef.current = false;
+              setIsPlaying(false);
+              setFinished(true);
+            }
+          }
+        });
+    };
+  }, [generateAndQueueAudio, addNotification, emitAudioEnd]);
 
   // Consumes newly-arrived RAW streaming text: splits off every complete
   // sentence since the last call and queues it for audio, cleaning each
@@ -951,7 +955,7 @@ export default function TTSControls({
       if (waitingForNextRef.current) {
         waitingForNextRef.current = false;
         setIsPlaying(false);
-        finishedRef.current = true;
+        setFinished(true);
       }
     }
   }, []);
@@ -959,7 +963,7 @@ export default function TTSControls({
   // Stops any playback/generation in progress (manual or live) and clears
   // cached audio - used whenever `text` is about to represent something
   // different (a new turn starting, navigation, undo/retry/edit, etc.).
-  const stopAndResetPlayback = useCallback(() => {
+  const stopAndResetPlayback = useCallback((startLoading = false) => {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     liveAbortControllerRef.current?.abort();
@@ -981,14 +985,15 @@ export default function TTSControls({
     setGlobalTime(0);
     setDragTime(0);
     setIsDragging(false);
-    finishedRef.current = true;
+    setFinished(true);
     isStreamingRef.current = false;
     waitingForNextRef.current = false;
     isGeneratingRef.current = false;
     playbackMutedRef.current = false;
     setHasAudio(false);
     setIsPlaying(false);
-    setIsLoading(false);
+    pendingAutoGenerateRef.current = false;
+    setIsLoading(startLoading);
     setIsMuted(false);
   }, [setCurrentChunkIndex]);
 
@@ -1020,6 +1025,7 @@ export default function TTSControls({
   //   generation finished, or playback finished naturally) -> replay the
   //   cached recording without regenerating.
   const handleToggle = useCallback(async () => {
+    pendingAutoGenerateRef.current = false;
     if (isPlaying || isLoading) {
       if (audioRef.current) {
         // Pause in place (don't rewind the chunk) so resume can pick up
@@ -1066,7 +1072,7 @@ export default function TTSControls({
     if (hasAudio && audioUrlsRef.current.length > 0) {
       const audio = audioRef.current;
       const currentUrl = audioUrlsRef.current[currentChunkIndexRef.current];
-      if (!finishedRef.current && audio && audio.src === currentUrl) {
+      if (!finished && audio && audio.src === currentUrl) {
         // Paused mid-sentence: continue from the exact same spot rather than
         // reloading the chunk and restarting the sentence.
         waitingForNextRef.current = false;
@@ -1076,7 +1082,7 @@ export default function TTSControls({
       }
       // Finished naturally -> Play restarts from the top, like a podcast
       // player; otherwise resume at the start of the current sentence.
-      const resumeIndex = finishedRef.current ? 0 : currentChunkIndexRef.current;
+      const resumeIndex = finished ? 0 : currentChunkIndexRef.current;
       setCurrentChunkIndex(resumeIndex);
       waitingForNextRef.current = false;
       setIsPlaying(true);
@@ -1156,7 +1162,7 @@ export default function TTSControls({
       if (waitingForNextRef.current) {
         waitingForNextRef.current = false;
         setIsPlaying(false);
-        finishedRef.current = true;
+        setFinished(true);
       }
     } catch (error: unknown) {
       if (controller.signal.aborted) {
@@ -1185,6 +1191,7 @@ export default function TTSControls({
   }, [
     disabled,
     text,
+    finished,
     isPlaying,
     isLoading,
     hasAudio,
@@ -1225,16 +1232,16 @@ export default function TTSControls({
     liveWasStreamingRef.current = isStreaming;
 
     if (isStreaming && !wasStreaming) {
-      stopAndResetPlayback();
+      const autoNarrate = ttsEnabled && isAutoGenerateEnabled();
+      stopAndResetPlayback(autoNarrate);
       liveSentCharsRef.current = 0;
       // Fresh relay session for the host - a new narration is starting.
       relaySessionIdRef.current = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       relayEmittedRef.current = false;
-      if (ttsEnabled && isAutoGenerateEnabled()) {
+      if (autoNarrate) {
         liveModeActiveRef.current = true;
         isStreamingRef.current = true;
         liveAbortControllerRef.current = new AbortController();
-        setIsLoading(true);
       }
       return;
     }
@@ -1288,7 +1295,7 @@ export default function TTSControls({
         if (waitingForNextRef.current) {
           waitingForNextRef.current = false;
           setIsPlaying(false);
-          finishedRef.current = true;
+          setFinished(true);
         }
       },
     }),
@@ -1316,9 +1323,8 @@ export default function TTSControls({
       text.trim() &&
       ttsEnabled
     ) {
-      pendingAutoGenerateRef.current = false;
       const timer = setTimeout(() => {
-        handleToggle();
+        if (pendingAutoGenerateRef.current) void handleToggle();
       }, 500);
       return () => clearTimeout(timer);
     }
@@ -1357,7 +1363,7 @@ export default function TTSControls({
       ? "Pause"
       : isMuted
         ? "Resume playback"
-        : finishedRef.current
+        : finished
           ? "Replay"
           : "Resume";
 

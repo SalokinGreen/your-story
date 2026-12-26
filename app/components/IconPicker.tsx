@@ -116,7 +116,6 @@ export const IconPicker: React.FC<IconPickerProps> = ({
 
   // Reset page when category or search changes
   useEffect(() => {
-    setPage(0);
     if (gridRef.current) {
       gridRef.current.scrollTop = 0;
     }
@@ -202,6 +201,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               placeholder="Search 4000+ icons..."
               value={search}
               onChange={(e) => {
+                setPage(0);
                 setSearch(e.target.value);
                 if (e.target.value) {
                   setSelectedCategory("All");
@@ -219,6 +219,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               <button
                 onClick={() => {
                   setSelectedCategory("Featured");
+                  setPage(0);
                   setSearch("");
                 }}
                 className={`px-2 py-1 text-xs rounded-full whitespace-nowrap flex items-center gap-1 ${
@@ -232,6 +233,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
               <button
                 onClick={() => {
                   setSelectedCategory("All");
+                  setPage(0);
                   setSearch("");
                 }}
                 className={`px-2 py-1 text-xs rounded-full whitespace-nowrap ${
@@ -247,6 +249,7 @@ export const IconPicker: React.FC<IconPickerProps> = ({
                   key={cat}
                   onClick={() => {
                     setSelectedCategory(cat);
+                    setPage(0);
                     setSearch("");
                   }}
                   className={`px-2 py-1 text-xs rounded-full whitespace-nowrap flex items-center gap-1 ${

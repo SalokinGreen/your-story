@@ -1,12 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useNotification } from "@/app/misc/NotificationContext";
 import { DynamicIcon } from "./DynamicIcon";
 import {
   SamplingSettings,
   SamplingPreset,
-  DEFAULT_SAMPLING_SETTINGS,
   BUILT_IN_SAMPLING_PRESETS,
   getSamplingSettings,
   saveSamplingSettings,
@@ -104,10 +103,10 @@ export default function SamplingSettingsTab({
 
   // Current settings
   const [settings, setSettings] = useState<SamplingSettings>(
-    DEFAULT_SAMPLING_SETTINGS,
+    getSamplingSettings,
   );
-  const [currentPresetId, setCurrentPresetId] = useState("default");
-  const [customPresets, setCustomPresets] = useState<SamplingPreset[]>([]);
+  const [currentPresetId, setCurrentPresetId] = useState(getCurrentSamplingPresetId);
+  const [customPresets, setCustomPresets] = useState<SamplingPreset[]>(getCustomSamplingPresets);
 
   // UI state
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -117,13 +116,6 @@ export default function SamplingSettingsTab({
   const [importJson, setImportJson] = useState("");
   const [showImportDialog, setShowImportDialog] = useState(false);
   const [editingPresetId, setEditingPresetId] = useState<string | null>(null);
-
-  // Load settings from localStorage
-  useEffect(() => {
-    setSettings(getSamplingSettings());
-    setCurrentPresetId(getCurrentSamplingPresetId());
-    setCustomPresets(getCustomSamplingPresets());
-  }, []);
 
   // Save settings when they change
   const updateSettings = (newSettings: Partial<SamplingSettings>) => {

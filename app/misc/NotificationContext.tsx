@@ -36,37 +36,29 @@ const NotificationContext = createContext<NotificationContextType | undefined>(
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [queue, setQueue] = useState<Omit<Notification, "id">[]>([]);
-  const [isProcessing, setIsProcessing] = useState(false);
+  const removeNotification = useCallback((id: string) => {
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
+  }, []);
 
-  const processQueue = useCallback(() => {
-    if (isProcessing || queue.length === 0) return;
-
-    setIsProcessing(true);
-    const nextNotification = queue[0];
-    const id = Math.random().toString(36).substring(2, 9);
-    const notification: Notification = { id, ...nextNotification };
-
-    setNotifications((prev) => [...prev, notification]);
-    setQueue((prev) => prev.slice(1));
-
-    // Auto-remove after duration
-    if (nextNotification.duration && nextNotification.duration > 0) {
-      setTimeout(() => {
-        removeNotification(id);
-        setIsProcessing(false);
-      }, nextNotification.duration);
-    } else {
-      setIsProcessing(false);
-    }
-  }, [queue, isProcessing]);
-
-  // Process queue when it changes
+  const next = queue[0];
+  const timed = notifications.find((item) => (item.duration ?? 0) > 0);
+  // Expiry has its own effect: a message joining the queue must not restart
+  // the time already running on the one being shown.
   useEffect(() => {
-    if (!isProcessing && queue.length > 0) {
-      // Small delay between notifications for readability
-      setTimeout(() => processQueue(), 300);
-    }
-  }, [queue, isProcessing, processQueue]);
+    if (!timed?.duration) return;
+    const timer = setTimeout(() => removeNotification(timed.id), timed.duration);
+    return () => clearTimeout(timer);
+  }, [timed, removeNotification]);
+
+  useEffect(() => {
+    if (timed || !next) return;
+    const timer = setTimeout(() => {
+      const notification = { ...next, id: Math.random().toString(36).slice(2, 9) };
+      setNotifications((prev) => [...prev, notification]);
+      setQueue((prev) => prev.slice(1));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [next, timed]);
 
   const addNotification = useCallback(
     (message: string, type: NotificationType, duration = 4000) => {
@@ -84,10 +76,6 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     },
     []
   );
-
-  const removeNotification = useCallback((id: string) => {
-    setNotifications((prev) => prev.filter((n) => n.id !== id));
-  }, []);
 
   return (
     <NotificationContext.Provider

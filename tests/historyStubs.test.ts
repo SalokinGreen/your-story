@@ -159,7 +159,7 @@ describe("renderHistoryPart", () => {
       { role: "assistant" as const, content: "Done." },
     ] as ScenePart["gmConversation"];
     const messages = renderHistoryPart(assistantPart(edit), 0);
-    const args = JSON.parse(messages[0].tool_calls![0].function.arguments);
+    const args = JSON.parse(messages[0].tool_calls![0].function.arguments as string);
     expect(args.content).toMatch(/tokens, saved/);
     expect(messages[1].content).toBe("Note updated.");
   });

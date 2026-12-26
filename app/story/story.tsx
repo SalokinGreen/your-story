@@ -977,7 +977,7 @@ export default function Story({
 
   const pendingUserChoiceText: string = pendingUserChoice ?? "";
 
-  const shouldShowPendingUserChoice = React.useMemo(() => {
+  const shouldShowPendingUserChoice = (() => {
     if (!pendingUserChoiceText.trim()) return false;
     if (!loading) return false;
 
@@ -991,7 +991,7 @@ export default function Story({
     // (e.g., pending="Attack" but rendered=">Attack\n[Skill: ...]"), don't show it again.
     if (!pendingNorm) return false;
     return !(lastNorm === pendingNorm || lastNorm.includes(pendingNorm));
-  }, [pendingUserChoiceText, loading, chatMessages.length]);
+  })();
 
   // Group messages into exchanges (user + following GM response)
   const exchanges: Array<{

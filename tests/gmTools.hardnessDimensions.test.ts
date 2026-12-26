@@ -9,6 +9,7 @@
  * emit the hardness note as guidance conditioned on failure - "[If this
  * failed: ...]" - instead of only when they'd judged a failure themselves.
  */
+import type { GMFormulaRollResult, GMOpposedFormulaResult } from "@/app/misc/gmExecutor";
 import { describe, it, expect } from "vitest";
 import { executeGMTools } from "@/app/misc/gmExecutor";
 import { StoryData } from "@/app/misc/structs";
@@ -51,7 +52,7 @@ describe("formula_roll hardness dimensions", () => {
 
     const result = await executeGMTools([toolCall], storyData);
     const contextForStory = result.results[0].contextForStory;
-    const rollResult = result.results[0].result as any;
+    const rollResult = result.results[0].result as GMFormulaRollResult;
 
     expect(rollResult.target).toBe("someone_they_love");
     expect(contextForStory).toContain("[If this failed:");
@@ -69,7 +70,7 @@ describe("formula_roll hardness dimensions", () => {
 
     const result = await executeGMTools([toolCall], storyData);
     const contextForStory = result.results[0].contextForStory;
-    const rollResult = result.results[0].result as any;
+    const rollResult = result.results[0].result as GMFormulaRollResult;
 
     expect(rollResult.forcesChoice).toBe(true);
     expect(contextForStory).toContain("[If this failed:");
@@ -139,7 +140,7 @@ describe("opposed_formula hardness dimensions", () => {
 
     const result = await executeGMTools([toolCall], storyData);
     const contextForStory = result.results[0].contextForStory;
-    const opposedResult = result.results[0].result as any;
+    const opposedResult = result.results[0].result as GMOpposedFormulaResult;
 
     expect(opposedResult.target).toBe("someone_present");
     expect(opposedResult.forcesChoice).toBe(true);
@@ -162,7 +163,7 @@ describe("opposed_formula hardness dimensions", () => {
     const result = await executeGMTools([toolCall], storyData);
     const contextForStory = result.results[0].contextForStory;
 
-    expect(result.results[0].result as any).not.toHaveProperty("winner");
+    expect(result.results[0].result).not.toHaveProperty("winner");
     expect(contextForStory).not.toContain("[Winner:");
     // The hardness note stays conditional - the comparison hasn't happened yet.
     expect(contextForStory).toContain("[If the player lost:");

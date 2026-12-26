@@ -39,7 +39,7 @@ describe("GM tool execution: truncated tool-call arguments", () => {
       rawArgumentsPreview: '{"title": "The Frozen Wastes", "content": "A vast, ',
     };
 
-    const result = await executeGMTools([truncatedCall as any], storyData);
+    const result = await executeGMTools([truncatedCall], storyData);
 
     expect(result.results).toHaveLength(1);
     expect(result.results[0].success).toBe(false);
@@ -58,7 +58,7 @@ describe("GM tool execution: truncated tool-call arguments", () => {
       function: { name: "create_note", arguments: "{}" },
     };
 
-    const result = await executeGMTools([emptyCall as any], storyData);
+    const result = await executeGMTools([emptyCall], storyData);
 
     expect(result.results).toHaveLength(1);
     expect(result.results[0].success).toBe(false);
@@ -87,7 +87,7 @@ describe("GM tool execution: truncated tool-call arguments", () => {
       },
     ];
 
-    const result = await executeGMTools(calls as any, storyData);
+    const result = await executeGMTools(calls, storyData);
 
     expect(result.results.map((r) => r.toolCallId)).toEqual(["ok_1", "bad_2", "ok_3"]);
     expect(result.results[1].success).toBe(false);
@@ -110,7 +110,7 @@ describe("GM tool execution: truncated tool-call arguments", () => {
       argsTruncated: false,
     };
 
-    const result = await executeGMTools([goodCall as any], storyData);
+    const result = await executeGMTools([goodCall], storyData);
 
     expect(result.results).toHaveLength(1);
     expect(result.results[0].success).toBe(true);

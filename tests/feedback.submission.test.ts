@@ -17,6 +17,7 @@ import {
 } from "@/app/misc/feedback";
 import { BUILTIN_SYSTEMS } from "@/app/misc/systems";
 import type { ScenePart } from "@/app/misc/structs";
+import type { GMToolResult } from "@/app/misc/gmExecutor";
 
 const ID = "abcdef0123456789";
 
@@ -71,11 +72,11 @@ describe("turnAttachmentFrom: an allowlist", () => {
       { role: "tool", content: `[[HIDDEN_LORE:Duke]]${SECRET_NOTE}[[/HIDDEN_LORE]]`, tool_call_id: "t1" },
     ] as unknown as ScenePart["gmConversation"],
     gmToolCalls: [
-      { toolCallId: "t1", toolName: "read_notes", success: true, contextForStory: `[[HIDDEN_LORE:Duke]]${SECRET_NOTE}[[/HIDDEN_LORE]]` },
-      { toolCallId: "t2", toolName: "action_roll", success: true, contextForStory: ACTION_ROLL },
-      { toolCallId: "t3", toolName: "gm_roll", success: true, hiddenFromPlayer: true, contextForStory: "[GM roll: the ambush is real = 19]" },
-      { toolCallId: "t4", toolName: "action_roll", success: false, contextForStory: "[ERROR: bad stat]" },
-      { toolCallId: "t5", toolName: "formula_roll", success: true, hiddenFromPlayer: true, contextForStory: "[Roll: 1d20: [19] = **19**]" },
+      { toolCallId: "t1", toolName: "read_notes", success: true, result: {} as GMToolResult["result"], contextForStory: `[[HIDDEN_LORE:Duke]]${SECRET_NOTE}[[/HIDDEN_LORE]]` },
+      { toolCallId: "t2", toolName: "action_roll", success: true, result: {} as GMToolResult["result"], contextForStory: ACTION_ROLL },
+      { toolCallId: "t3", toolName: "gm_roll", success: true, result: {} as GMToolResult["result"], hiddenFromPlayer: true, contextForStory: "[GM roll: the ambush is real = 19]" },
+      { toolCallId: "t4", toolName: "action_roll", success: false, result: {} as GMToolResult["result"], contextForStory: "[ERROR: bad stat]" },
+      { toolCallId: "t5", toolName: "formula_roll", success: true, result: {} as GMToolResult["result"], hiddenFromPlayer: true, contextForStory: "[Roll: 1d20: [19] = **19**]" },
     ],
   });
   const parts = [userPart("> I leap the gap"), part];

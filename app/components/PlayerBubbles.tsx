@@ -281,7 +281,7 @@ export default function PlayerBubbles({
     isNetworked ? floorLockedOutIds ?? [] : couchLockedOut,
   );
 
-  const refreshCouchFloor = useCallback(() => {
+  const refreshCouchFloor = useCallback(function refreshCouchFloor() {
     const now = Date.now();
     pruneLockouts(couchFloorRef.current, now);
     setCouchLockedOut(floorLockedOutList(couchFloorRef.current, now));

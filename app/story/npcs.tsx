@@ -120,7 +120,7 @@ export default function NPCsPage(props: NPCsPageProps) {
     attitude: "neutral",
   });
 
-  const npcs = storyData.npcs || [];
+  const npcs = useMemo(() => storyData.npcs ?? [], [storyData.npcs]);
 
   // Add new NPC
   const handleAddNPC = () => {
@@ -264,7 +264,7 @@ export default function NPCsPage(props: NPCsPageProps) {
               Characters
             </h2>
             <p className="text-xs text-ys-muted mt-1 ml-11">
-              Track NPCs you've encountered
+              Track NPCs you&apos;ve encountered
             </p>
           </div>
 
@@ -717,7 +717,7 @@ export default function NPCsPage(props: NPCsPageProps) {
                       Relationship
                     </h4>
                     <p className="text-sm text-ys-text italic">
-                      "{selectedNPC.relationship}"
+                      &quot;{selectedNPC.relationship}&quot;
                     </p>
                   </div>
                 )}

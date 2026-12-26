@@ -15,19 +15,17 @@ export default function LocalStoryList() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadStories();
+    let cancelled = false;
+    listLocalStories()
+      .then((items) => {
+        if (!cancelled) setStories(items);
+      })
+      .catch((error) => console.error("Failed to load local stories:", error))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, []);
-
-  const loadStories = async () => {
-    try {
-      const localStories = await listLocalStories();
-      setStories(localStories);
-    } catch (error) {
-      console.error("Failed to load local stories:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDelete = async (e: React.MouseEvent, storyId: string) => {
     e.stopPropagation();
@@ -38,7 +36,7 @@ export default function LocalStoryList() {
     ) {
       try {
         await deleteLocalStory(storyId);
-        await loadStories();
+        setStories((items) => items.filter((item) => item.id !== storyId));
       } catch (error) {
         console.error("Failed to delete story:", error);
       }

@@ -10,6 +10,26 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-26 — Stabilization pass: what needs a microphone, keys or a second device
+
+The desktop build was launched and settings, a dummy key, the library, a
+Designer save and the story menu were checked in it; the dice tray was checked
+in the browser with a faked model. These were not.
+
+- **Voice input stops on silence.** In a story, tap the microphone, speak, then
+  stay quiet. Recording should stop by itself a few seconds after you finish,
+  and not while you are still speaking. Check desktop and Android. A failure
+  looks like recording that stops at once, or never stops.
+- **Auto-narration after a turn.** With a TTS key and auto-play on, play two
+  turns in a row. Each new turn should be read once, including one that arrives
+  while the previous one is still being read.
+- **Designer chat with a real key.** Start a new adventure, chat until it edits
+  the draft, press Save, then send another message. The conversation should
+  still be there and the Designer should remember it.
+- **Online host seat.** Host a room with couch players already seated, join
+  from a second device, then switch the connection backend. The host should be
+  seated exactly once.
+
 ## 2026-10-26 — Randomness R1 to R5: the eval rerun and one played session
 
 Both spend the author's keys, so neither was run. The plan-only run

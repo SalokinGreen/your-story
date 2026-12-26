@@ -19,6 +19,7 @@
  */
 import { buildGMStagePrompt } from "../ai_staged";
 import type { ChatMessage } from "../chatMessage";
+import type { MessageToolCall } from "../chatMessage";
 import { chaosFactorTemperatureDelta, createAGMTState } from "../mythic";
 import type { StoryData } from "../structs";
 import { ensureStoryDataArrays } from "../storyDataDefaults";
@@ -205,11 +206,6 @@ export function scriptedResultFor(
   return NO_SCRIPT;
 }
 
-interface RawToolCall {
-  id?: string;
-  function?: { name?: string; arguments?: string };
-}
-
 /** One run of one case on one slot, billed to its own ledger turn. */
 export async function runGenerationOnce(
   fixture: GenerationFixture,
@@ -252,7 +248,7 @@ export async function runGenerationOnce(
     const data = result.data;
     const visible = extractVisibleText(data.content ?? "").trim();
     if (visible) proseParts.push(visible);
-    const toolCalls = (data.toolCalls ?? []) as RawToolCall[];
+    const toolCalls = (data.toolCalls ?? []) as MessageToolCall[];
     if (toolCalls.length === 0) break;
     history.push({
       role: "assistant",
@@ -265,7 +261,8 @@ export async function runGenerationOnce(
       calls.push(name);
       let args: Record<string, unknown> = {};
       try {
-        const parsed: unknown = JSON.parse(call.function?.arguments ?? "{}");
+        const raw = call.function?.arguments ?? "{}";
+        const parsed: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) args = parsed as Record<string, unknown>;
       } catch {
         // unreadable arguments: the rules see an empty call

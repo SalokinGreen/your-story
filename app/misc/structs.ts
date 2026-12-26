@@ -1,3 +1,5 @@
+import type { ToolCall } from "./toolExecutor";
+import type { GMToolResult } from "./gmExecutor";
 // Collection of the various structs used throughout the application
 
 import type { CampaignRecord } from "./campaign/types";
@@ -286,9 +288,9 @@ export interface ScenePart {
   choices?: Choice[];
   memoryEntries?: string[];
   commands?: string[]; // Legacy: XML commands
-  toolCalls?: any[]; // Tool calls made by AI (OpenAI/DeepSeek format)
+  toolCalls?: ToolCall[]; // Tool calls made by AI (OpenAI/DeepSeek format)
   toolResponses?: CommandResponse[]; // Execution results of tool calls
-  gmToolCalls?: any[]; // GM stage tool execution results (formula_roll results, etc.) - for backwards compat
+  gmToolCalls?: GMToolResult[]; // GM stage tool execution results (formula_roll results, etc.) - for backwards compat
   gmConversation?: GMConversationMessage[]; // NEW: Full GM conversation with proper tool_calls and tool messages
   gmStoryContext?: string; // GM stage context string passed to story stage
   gmThinking?: string[]; // GM stage "[GM]" reasoning text for UI display

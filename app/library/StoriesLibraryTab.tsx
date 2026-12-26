@@ -18,7 +18,7 @@ import {
   createLocalFolder,
 } from "@/app/misc/localFolderManager";
 import { getRelativeTime } from "@/app/misc/relativeTime";
-import { ALL_SCOPE, LibraryScope, scopeMatches } from "./libraryScope";
+import { ALL_SCOPE, LibraryScope, scopeKey, scopeMatches } from "./libraryScope";
 import { useBackHandler } from "@/app/misc/useBackHandler";
 
 type StorySortBy = "updated" | "created" | "name" | "chapter";
@@ -76,9 +76,11 @@ export default function StoriesLibraryTab({
 
   // Reopening the tab under a different folder resets the chip filter, so a
   // folder view never inherits the last flat-view selection.
-  useEffect(() => {
+  const [previousScope, setPreviousScope] = useState(scope);
+  if (scopeKey(previousScope) !== scopeKey(scope)) {
+    setPreviousScope(scope);
     setChipFolder(scope);
-  }, [scope]);
+  }
 
   useEffect(() => {
     if (!showMassMoveDropdown) return;

@@ -151,42 +151,21 @@ const FONT_SIZE_PRESETS = [
 export default function FontSettingsTab({
   addNotification,
 }: FontSettingsTabProps) {
-  const [fontSize, setFontSize] = useState(16);
-  const [fontFamily, setFontFamily] = useState(DEFAULT_READING_FONT);
-  const [lineHeight, setLineHeight] = useState(1.6);
-  const [paragraphSpacing, setParagraphSpacing] = useState(0.5);
-  const [theme, setTheme] = useState(DEFAULT_THEME_ID);
+  const [fontSize, setFontSize] = useState(() => parseInt(localStorage.getItem("storyFontSize") || "16", 10));
+  const [fontFamily, setFontFamily] = useState(() => localStorage.getItem("storyFontFamily") || DEFAULT_READING_FONT);
+  const [lineHeight, setLineHeight] = useState(() => parseFloat(localStorage.getItem("storyLineHeight") || "1.6"));
+  const [paragraphSpacing, setParagraphSpacing] = useState(() => parseFloat(localStorage.getItem("storyParagraphSpacing") || "0.5"));
+  const [theme, setTheme] = useState(() => localStorage.getItem("storyTheme") || DEFAULT_THEME_ID);
   const [customFonts, setCustomFonts] = useState<CustomFont[]>([]);
   const [isUploading, setIsUploading] = useState(false);
-  // False until the load effect below has read the saved settings. The apply
-  // effect waits for it: until then `theme` is the initial Ink, and applying
-  // it would overwrite the saved theme the bootstrap script already painted.
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Get current theme colors
   const currentTheme =
     THEME_PRESETS.find((t) => t.id === theme) || THEME_PRESETS[0];
 
-  // Load settings from localStorage and fonts from IndexedDB
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const savedFontSize = localStorage.getItem("storyFontSize");
-      const savedFontFamily = localStorage.getItem("storyFontFamily");
-      const savedLineHeight = localStorage.getItem("storyLineHeight");
-      const savedParagraphSpacing = localStorage.getItem(
-        "storyParagraphSpacing"
-      );
-      const savedTheme = localStorage.getItem("storyTheme");
-
-      if (savedFontSize) setFontSize(parseInt(savedFontSize, 10));
-      if (savedFontFamily) setFontFamily(savedFontFamily);
-      if (savedLineHeight) setLineHeight(parseFloat(savedLineHeight));
-      if (savedParagraphSpacing)
-        setParagraphSpacing(parseFloat(savedParagraphSpacing));
-      if (savedTheme) setTheme(savedTheme);
-      setSettingsLoaded(true);
-
       // Load custom fonts from IndexedDB
       getAllFonts()
         .then((fonts) => {
@@ -248,7 +227,6 @@ export default function FontSettingsTab({
 
   // Apply settings whenever they change
   useEffect(() => {
-    if (!settingsLoaded) return;
     applyFontSettings(
       fontSize,
       fontFamily,
@@ -262,7 +240,6 @@ export default function FontSettingsTab({
     lineHeight,
     paragraphSpacing,
     theme,
-    settingsLoaded,
     applyFontSettings,
   ]);
 

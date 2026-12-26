@@ -12,6 +12,7 @@
   PendingDirectorMove,
   StoryThread,
 } from "@/app/misc/structs";
+import type { ToolSchema } from "./toolSchemas";
 import { formatResponsesForAI } from "@/app/misc/commandResponses";
 import { getModelConfig } from "@/app/misc/ai_prices";
 import {
@@ -1853,7 +1854,7 @@ export function buildGMStagePrompt({
   // going only by the visible narration window. Advisory only - GM-facing,
   // never mentioned to the player.
   knowledgeNote?: string;
-}): { messages: ChatMessage[]; tools: any[] } {
+}): { messages: ChatMessage[]; tools: ToolSchema[] } {
   const lengthGuidance = getLengthGuidance(replyLength);
   const pacingFeedbackLine = pacingNote ? `\n${pacingNote}` : "";
   const observerNoteBlock = observerNote
@@ -2651,10 +2652,10 @@ Write immersive prose. The player should experience the story, not see game mech
     "acknowledge_director_move",
   ];
 
-  const gmTools = GM_TOOL_SCHEMAS.filter((t: any) =>
+  const gmTools = GM_TOOL_SCHEMAS.filter((t) =>
     legacyToolNames.includes(t.function.name),
   );
-  const stateTools = TOOL_SCHEMAS.filter((t: any) =>
+  const stateTools = TOOL_SCHEMAS.filter((t) =>
     stateToolNames.includes(t.function.name),
   );
   const toolsToUse = [...gmTools, ...stateTools];
@@ -2855,8 +2856,8 @@ Write immersive prose. The player should experience the story, not see game mech
 
   return {
     messages,
-    tools: toolsToUse.map((t: any) => ({
-      type: "function",
+    tools: toolsToUse.map((t) => ({
+      type: "function" as const,
       function: t.function,
     })),
   };

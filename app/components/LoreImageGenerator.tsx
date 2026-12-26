@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 import { useAPIKeys } from "@/app/misc/APIKeysContext";
 import { useNotification } from "@/app/misc/NotificationContext";
@@ -93,17 +93,10 @@ export default function LoreImageGenerator({
   const [isGenerating, setIsGenerating] = useState(false);
   const [showPromptEditor, setShowPromptEditor] = useState(false);
   const [prompt, setPrompt] = useState("");
-  const [imageProvider, setImageProvider] = useState<
-    "deepinfra" | "openrouter"
-  >("deepinfra");
-  const [imageModel, setImageModel] = useState<string>("Bria 3.2");
+  const [initialSettings] = useState(getSavedImageGenSettings);
+  const [imageProvider, setImageProvider] = useState(initialSettings.provider);
+  const [imageModel, setImageModel] = useState(initialSettings.model);
 
-  // Load saved settings on mount
-  useEffect(() => {
-    const saved = getSavedImageGenSettings();
-    setImageProvider(saved.provider);
-    setImageModel(saved.model);
-  }, []);
 
   // Save settings when they change
   const handleProviderChange = (newProvider: "deepinfra" | "openrouter") => {

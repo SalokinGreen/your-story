@@ -19,9 +19,9 @@ describe("getActiveObjectives", () => {
   it("includes only active, unfulfilled goals", () => {
     const storyData = baseStoryData({
       goals: [
-        { id: "q1", title: "Find the sword", active: true, fulfilled: false } as any,
-        { id: "q2", title: "Completed one", active: true, fulfilled: true } as any,
-        { id: "q3", title: "Inactive one", active: false, fulfilled: false } as any,
+        { id: "q1", title: "Find the sword", active: true, fulfilled: false, description: "", shortDescription: "" },
+        { id: "q2", title: "Completed one", active: true, fulfilled: true, description: "", shortDescription: "" },
+        { id: "q3", title: "Inactive one", active: false, fulfilled: false, description: "", shortDescription: "" },
       ],
     });
 
@@ -65,7 +65,7 @@ describe("getActiveObjectives", () => {
 
   it("combines active goals and threads together", () => {
     const storyData = baseStoryData({
-      goals: [{ id: "q1", title: "Goal A", active: true, fulfilled: false } as any],
+      goals: [{ id: "q1", title: "Goal A", active: true, fulfilled: false, description: "", shortDescription: "" }],
       threads: [
         {
           id: "t1",
