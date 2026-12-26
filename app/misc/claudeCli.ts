@@ -74,9 +74,9 @@ interface ToolDefinition {
   function?: { name?: string; description?: string; parameters?: unknown };
 }
 
-function toolNamesOf(tools: ToolDefinition[]): string[] {
+function toolNamesOf(tools: unknown[]): string[] {
   const names: string[] = [];
-  for (const tool of tools) {
+  for (const tool of tools as ToolDefinition[]) {
     const name = tool?.function?.name;
     if (name && !names.includes(name)) names.push(name);
   }
@@ -259,7 +259,7 @@ const PLAIN_PROTOCOL = [
  */
 export function renderCliPrompt(
   messages: ChatMessage[],
-  tools?: ToolDefinition[],
+  tools?: unknown[],
 ): { systemPrompt: string; prompt: string } {
   const usable = dropPrefills(messages);
 
@@ -295,7 +295,7 @@ export function renderCliPrompt(
 
   const sections = [...leadingSystem];
   const hasTools = !!tools && tools.length > 0;
-  if (hasTools) sections.push(renderTools(tools!));
+  if (hasTools) sections.push(renderTools(tools as ToolDefinition[]));
   if (stable.length > 0) {
     sections.push(
       ["## The session so far", "", ...stable.map((m) => renderBlock(m, toolNameById))].join("\n\n"),

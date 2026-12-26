@@ -15,19 +15,17 @@ export default function LocalAdventureList() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadAdventures();
+    let cancelled = false;
+    listLocalAdventures()
+      .then((items) => {
+        if (!cancelled) setAdventures(items);
+      })
+      .catch((error) => console.error("Failed to load local adventures:", error))
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => { cancelled = true; };
   }, []);
-
-  const loadAdventures = async () => {
-    try {
-      const localAdventures = await listLocalAdventures();
-      setAdventures(localAdventures);
-    } catch (error) {
-      console.error("Failed to load local adventures:", error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleDelete = async (e: React.MouseEvent, adventureId: string) => {
     e.stopPropagation();
@@ -38,7 +36,7 @@ export default function LocalAdventureList() {
     ) {
       try {
         await deleteLocalAdventure(adventureId);
-        await loadAdventures();
+        setAdventures((items) => items.filter((item) => item.id !== adventureId));
       } catch (error) {
         console.error("Failed to delete adventure:", error);
       }

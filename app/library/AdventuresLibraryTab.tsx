@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useNotification } from "@/app/misc/NotificationContext";
 import ConfirmDialog from "@/app/components/ConfirmDialog";
@@ -14,7 +14,7 @@ import {
 } from "@/app/misc/localAdventureManager";
 import { LocalFolder, createLocalFolder } from "@/app/misc/localFolderManager";
 import { getRelativeTime } from "@/app/misc/relativeTime";
-import { ALL_SCOPE, LibraryScope, scopeMatches } from "./libraryScope";
+import { ALL_SCOPE, LibraryScope, scopeKey, scopeMatches } from "./libraryScope";
 import { useBackHandler } from "@/app/misc/useBackHandler";
 
 type AdventureSortBy = "updated" | "title";
@@ -57,9 +57,11 @@ export default function AdventuresLibraryTab({
     confirmButtonClass?: string;
   }>({ isOpen: false, title: "", message: "", onConfirm: () => {} });
 
-  useEffect(() => {
+  const [previousScope, setPreviousScope] = useState(scope);
+  if (scopeKey(previousScope) !== scopeKey(scope)) {
+    setPreviousScope(scope);
     setChipFolder(scope);
-  }, [scope]);
+  }
 
   const activeScope = scope.kind === "all" ? chipFolder : scope;
 

@@ -318,8 +318,11 @@ that deletes either does not remove it from history.
   standalone build; anything that moves native configuration (`src-tauri/`,
   a Tauri or Capacitor plugin, the allowlist) gets `tauri build` and a launch.
 - **A UI change** gets the browser preview and a screenshot.
-- **Lint is debt, not a gate**: 587 problems on 2026-10-20 and no ratchet
-  yet. Do not add to it in the files you touch.
+- **Lint is debt, not a gate**: 163 problems (38 errors, 125 warnings) on
+  2026-12-26, down from 587 (no ratchet yet). The errors left are `any` and
+  `prefer-const` in `generation.ts`, `toolExecutor.ts`,
+  `generateImageCall.ts` and `app/story/page.tsx`. Add none in the files you
+  touch.
 - **Any run against a real model waits for the author to say go — flag it,
   don't run it.** The keys are the author's own, so a played turn, an eval
   against a provider or a long campaign run spends their money. Name it in
@@ -2021,7 +2024,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (262 files and 4,502 tests after recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (263 files and 4,504 tests on 2026-12-26 after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

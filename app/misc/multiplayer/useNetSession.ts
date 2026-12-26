@@ -33,6 +33,7 @@ interface UseNetSessionParams {
   // Guest-only: called when the host pushes a new authoritative state.
   onSnapshot: (storyData: StoryData) => void;
   // Host-only: called when a new guest announces itself.
+  onHostAttached?: (info: NetSessionInfo) => void;
   onGuestJoined: (info: GuestJoinedInfo) => void;
   // Host-only: called when a connected guest's link drops.
   onPeerLeft?: (localPlayerId: string) => void;
@@ -60,6 +61,7 @@ export function useNetSession({
   loading,
   onGuestAction,
   onSnapshot,
+  onHostAttached,
   onGuestJoined,
   onPeerLeft,
   onDiceThrowRequest,
@@ -93,6 +95,7 @@ export function useNetSession({
   // Synced in an effect, not during render, per React's rules on refs.
   const onGuestActionRef = useRef(onGuestAction);
   const onSnapshotRef = useRef(onSnapshot);
+  const onHostAttachedRef = useRef(onHostAttached);
   const onGuestJoinedRef = useRef(onGuestJoined);
   const onPeerLeftRef = useRef(onPeerLeft);
   const onDiceThrowRequestRef = useRef(onDiceThrowRequest);
@@ -114,6 +117,7 @@ export function useNetSession({
   useEffect(() => {
     onGuestActionRef.current = onGuestAction;
     onSnapshotRef.current = onSnapshot;
+    onHostAttachedRef.current = onHostAttached;
     onGuestJoinedRef.current = onGuestJoined;
     onPeerLeftRef.current = onPeerLeft;
     onDiceThrowRequestRef.current = onDiceThrowRequest;
@@ -128,6 +132,7 @@ export function useNetSession({
   }, [
     onGuestAction,
     onSnapshot,
+    onHostAttached,
     onGuestJoined,
     onPeerLeft,
     onDiceThrowRequest,
@@ -192,7 +197,9 @@ export function useNetSession({
       }
     });
     sessionRef.current = session;
-    setNetSession(session.info());
+    const info = session.info();
+    setNetSession(info);
+    if (info.role === "host") onHostAttachedRef.current?.(info);
     setPeers([]);
     setActivity({});
     setHostDisconnected(false);

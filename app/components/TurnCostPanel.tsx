@@ -24,7 +24,6 @@ import { StoryData } from "@/app/misc/structs";
 import { useAPIKeys } from "@/app/misc/APIKeysContext";
 import { pickProviderKeys } from "@/app/misc/sideModelCall";
 import {
-  TurnCostReport,
   TURN_COST_STAGE_LABELS,
   TURN_COST_UPDATED_EVENT,
   TURN_COST_INPUTS_CHANGED_EVENT,
@@ -34,7 +33,6 @@ import {
   resetTurnCostCalibration,
 } from "@/app/misc/turnCost";
 import {
-  TurnCostEstimate,
   estimateTurnCostFromSettings,
   describePredictedTier,
 } from "@/app/misc/turnCostEstimate";
@@ -63,26 +61,19 @@ export default function TurnCostPanel({
   storyData,
   defaultExpanded = false,
 }: TurnCostPanelProps) {
-  const [estimate, setEstimate] = useState<TurnCostEstimate | null>(null);
-  const [lastTurn, setLastTurn] = useState<TurnCostReport | null>(null);
   const [expanded, setExpanded] = useState(defaultExpanded);
-
-  // The keys decide which model the tier classifier is priced on (decision 124).
   const { keys } = useAPIKeys();
+  const [lastTurn, setLastTurn] = useState(getLatestTurnCostReport);
+  const readEstimate = useCallback(
+    () => estimateTurnCostFromSettings(storyData, pickProviderKeys(keys)),
+    [storyData, keys],
+  );
+  const [pricing, setPricing] = useState(() => ({ readEstimate, estimate: readEstimate() }));
   const refreshEstimate = useCallback(() => {
-    setEstimate(estimateTurnCostFromSettings(storyData, pickProviderKeys(keys)));
-  }, [storyData, keys]);
-
-  const refreshActuals = useCallback(() => {
-    setLastTurn(getLatestTurnCostReport());
-  }, []);
-
-  // Estimate is computed client-side only - it reads localStorage for every
-  // override, so it can't run during SSR.
-  useEffect(() => {
-    refreshEstimate();
-    refreshActuals();
-  }, [refreshEstimate, refreshActuals]);
+    setPricing({ readEstimate, estimate: readEstimate() });
+  }, [readEstimate]);
+  if (pricing.readEstimate !== readEstimate) refreshEstimate();
+  const { estimate } = pricing;
 
   useEffect(() => {
     const events = [
@@ -99,7 +90,7 @@ export default function TurnCostPanel({
 
   useEffect(() => {
     const onCostUpdate = () => {
-      refreshActuals();
+      setLastTurn(getLatestTurnCostReport());
       // A finished turn re-calibrates the estimator, so the prediction moves
       // too - refresh both rather than letting them drift apart on screen.
       refreshEstimate();
@@ -107,7 +98,7 @@ export default function TurnCostPanel({
     window.addEventListener(TURN_COST_UPDATED_EVENT, onCostUpdate);
     return () =>
       window.removeEventListener(TURN_COST_UPDATED_EVENT, onCostUpdate);
-  }, [refreshActuals, refreshEstimate]);
+  }, [refreshEstimate]);
 
   const predictedTier = useMemo(
     () => (estimate ? describePredictedTier(storyData) : null),

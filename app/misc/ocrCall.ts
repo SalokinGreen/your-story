@@ -22,9 +22,16 @@ export interface OCRProcessRequestBody {
   mistralKey?: string;
 }
 
+/** One page of Mistral's OCR answer (only what is read here is named). */
+export interface MistralOcrPage {
+  index?: number;
+  markdown?: string;
+  [key: string]: unknown;
+}
+
 export interface OCRProcessSuccess {
   success: true;
-  pages: any[];
+  pages: MistralOcrPage[];
   totalPages: number;
   markdown: string;
   model: string;
@@ -67,7 +74,12 @@ export async function processOCR(
     isPDF = mimeType === "application/pdf" || !!fileName?.toLowerCase().endsWith(".pdf");
   }
 
-  const ocrRequest: any = {
+  const ocrRequest: {
+    model: string;
+    include_image_base64: boolean;
+    document?: { type: string; document_url?: string; image_url?: string };
+    pages?: number[];
+  } = {
     model: "mistral-ocr-latest",
     include_image_base64: includeImages,
   };
@@ -104,7 +116,7 @@ export async function processOCR(
   const totalPages = ocrResult.usage_info?.pages_processed || ocrResult.pages?.length || 1;
 
   const combinedMarkdown = ocrResult.pages
-    .map((page: any, index: number) => {
+    .map((page: MistralOcrPage, index: number) => {
       const pageNum = page.index || index + 1;
       return `<!-- Page ${pageNum} -->\n${page.markdown}`;
     })

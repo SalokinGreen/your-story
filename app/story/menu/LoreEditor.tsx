@@ -130,9 +130,13 @@ export default function LoreEditor({
     setEditLore({});
   };
 
-  const updateLore = (index: number, field: keyof StoryLore, value: any) => {
+  const updateLore = <K extends keyof StoryLore>(
+    index: number,
+    field: K,
+    value: StoryLore[K],
+  ) => {
     const updated = [...localLore];
-    (updated[index] as any)[field] = value;
+    updated[index][field] = value;
     // Mark as needing re-embedding if content or title changed
     if (field === "content" || field === "title") {
       updated[index].embedded = false;
@@ -205,9 +209,9 @@ export default function LoreEditor({
     try {
       await updateLibraryNote(item.libraryNoteId, storyLoreToLibraryNoteFields(item));
       addNotification(`Pushed "${item.title}" to your library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error pushing note to library:", e);
-      addNotification(`Failed to push to library: ${e.message}`, "failure");
+      addNotification(`Failed to push to library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setLibrarySyncBusy((prev) => {
         const next = { ...prev };
@@ -233,9 +237,9 @@ export default function LoreEditor({
       setLocalLore(updated);
       onUpdate(updated);
       addNotification(`Pulled latest "${note.title}" from your library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error pulling note from library:", e);
-      addNotification(`Failed to pull from library: ${e.message}`, "failure");
+      addNotification(`Failed to pull from library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setLibrarySyncBusy((prev) => {
         const next = { ...prev };
@@ -256,9 +260,9 @@ export default function LoreEditor({
       setLocalLore(updated);
       onUpdate(updated);
       addNotification(`Saved "${item.title}" to your notes library`, "success");
-    } catch (e: any) {
+    } catch (e) {
       console.error("Error saving note to library:", e);
-      addNotification(`Failed to save to library: ${e.message}`, "failure");
+      addNotification(`Failed to save to library: ${e instanceof Error ? e.message : String(e)}`, "failure");
     } finally {
       setLibrarySyncBusy((prev) => {
         const next = { ...prev };

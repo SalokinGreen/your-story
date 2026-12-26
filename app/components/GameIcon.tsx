@@ -36,23 +36,16 @@ export const GameIcon: React.FC<GameIconProps> = ({
   color,
   alt,
 }) => {
-  const [svgContent, setSvgContent] = useState<string | null>(null);
-  const [error, setError] = useState(false);
+  const path = name && isGameIcon(name) ? getGameIconPath(name) : null;
+  const [loaded, setLoaded] = useState<{ path: string; svg: string } | null>(null);
+  const svgContent = loaded && loaded.path === path ? loaded.svg : null;
 
   useEffect(() => {
-    if (!name || !isGameIcon(name)) {
-      setError(true);
-      return;
-    }
-
-    const path = getGameIconPath(name);
-    if (!path) {
-      setError(true);
-      return;
-    }
+    if (!path) return;
+    const controller = new AbortController();
 
     // Fetch the SVG content
-    fetch(path)
+    fetch(path, { signal: controller.signal })
       .then((res) => {
         if (!res.ok) throw new Error("Failed to load icon");
         return res.text();
@@ -64,7 +57,7 @@ export const GameIcon: React.FC<GameIconProps> = ({
         // 1. Remove the black background rectangle (first path with no fill or fill="#000")
         // 2. Change fill="#fff" to fill="currentColor"
 
-        let modifiedSvg = svg
+        const modifiedSvg = svg
           // Remove the black background rectangle (matches "M0 0h512v512H0z" pattern)
           .replace(/<path[^>]*d="M0 0h512v512H0z"[^>]*\/?>/g, "")
           // Also try alternate background patterns
@@ -77,13 +70,13 @@ export const GameIcon: React.FC<GameIconProps> = ({
           .replace(/fill="#000"/g, 'fill="currentColor"')
           .replace(/fill="black"/g, 'fill="currentColor"');
 
-        setSvgContent(modifiedSvg);
-        setError(false);
+        if (!controller.signal.aborted) setLoaded({ path, svg: modifiedSvg });
       })
       .catch(() => {
-        setError(true);
+        if (!controller.signal.aborted) setLoaded(null);
       });
-  }, [name]);
+    return () => controller.abort();
+  }, [path]);
 
   // Compute styles
   const computedStyle: React.CSSProperties = {
@@ -98,7 +91,7 @@ export const GameIcon: React.FC<GameIconProps> = ({
   };
 
   // Error/loading fallback - show a simple circle
-  if (error || !svgContent) {
+  if (!svgContent) {
     return (
       <span
         className={className}

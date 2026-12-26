@@ -42,7 +42,7 @@ export async function transcribeAudio(
   mistralFormData.append("file", audioFile, "recording.webm");
   mistralFormData.append("model", "voxtral-mini-latest");
 
-  let transcriptionResult: any;
+  let transcriptionResult: { text?: string; language?: string } | undefined;
   try {
     const providerFetch = getProviderFetch();
     const response = await providerFetch(
@@ -71,9 +71,10 @@ export async function transcribeAudio(
     }
 
     transcriptionResult = await response.json();
-  } catch (mistralError: any) {
+  } catch (mistralError) {
     console.error("Mistral STT API error:", mistralError);
-    return { error: mistralError.message || "Failed to transcribe audio", status: 500 };
+    const message = mistralError instanceof Error ? mistralError.message : "";
+    return { error: message || "Failed to transcribe audio", status: 500 };
   }
 
   const transcript = transcriptionResult?.text || "";

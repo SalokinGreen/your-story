@@ -8,7 +8,8 @@
  * game designer, with a live inspector beside it for hand edits.
  */
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { useHydrated } from "../misc/useHydrated";
+import { Suspense, useCallback, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { DynamicIcon } from "@/app/components/DynamicIcon";
@@ -20,7 +21,6 @@ import { getAvailableModels } from "@/app/misc/ai_prices";
 import { useClaudeCliStatus } from "@/app/components/ClaudeSubscriptionPanel";
 import { isClaudeCliAvailablePlatform, isClaudeCliModel } from "@/app/misc/claudeCliModels";
 import {
-  DEFAULT_REASONING_EFFORT,
   REASONING_EFFORTS,
   ReasoningEffort,
   isReasoningEffort,
@@ -30,7 +30,7 @@ import {
   getDesignerReasoningEffort,
   setDesignerReasoningEffort,
 } from "@/app/misc/designerSettings";
-import { CustomModel, getCustomModels } from "@/app/misc/user_settings";
+import { getCustomModels } from "@/app/misc/user_settings";
 import { LibraryNote } from "@/app/misc/localNotesLibraryManager";
 import { startAdventureLocally } from "@/app/misc/localStoryManager";
 import { draftToAdventure } from "@/app/misc/designer_executor";
@@ -63,33 +63,13 @@ function CreatorPage() {
   const [showImport, setShowImport] = useState(false);
   const [showAPIKeys, setShowAPIKeys] = useState(false);
 
-  // Persisted settings are read after mount - reading localStorage while
-  // rendering would make the server and client markup disagree.
-  const [model, setModel] = useState("");
-  // How hard the Designer's model thinks (decision 53); "none" until picked.
-  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(
-    DEFAULT_REASONING_EFFORT,
-  );
-  const [maxOutputTokens, setMaxOutputTokens] = useState(DEFAULT_MAX_OUTPUT);
-  const [customModels, setCustomModels] = useState<CustomModel[]>([]);
-
-  useEffect(() => {
-    const stored = {
-      customModels: getCustomModels(),
-      model: getDesignerModel(),
-      reasoningEffort: getDesignerReasoningEffort(),
-      maxOutput: parseInt(
-        localStorage.getItem("designerMaxOutput") || "",
-        10,
-      ),
-    };
-    setCustomModels(stored.customModels);
-    setModel(stored.model);
-    setReasoningEffort(stored.reasoningEffort);
-    if (Number.isFinite(stored.maxOutput)) {
-      setMaxOutputTokens(stored.maxOutput);
-    }
-  }, []);
+  const [model, setModel] = useState(getDesignerModel);
+  const [reasoningEffort, setReasoningEffort] = useState<ReasoningEffort>(getDesignerReasoningEffort);
+  const [maxOutputTokens, setMaxOutputTokens] = useState(() => {
+    const value = parseInt(localStorage.getItem("designerMaxOutput") || "", 10);
+    return Number.isFinite(value) ? value : DEFAULT_MAX_OUTPUT;
+  });
+  const [customModels] = useState(getCustomModels);
 
   // Everything is BYOK: a model is offered when its provider's key is saved
   // (or, for a Claude subscription model, when the CLI is signed in).
@@ -412,6 +392,13 @@ function CreatorPage() {
   );
 }
 
+// The page reads saved settings while it first renders, so it waits for the
+// browser. It is not keyed on ?edit=: the first save adds that parameter, and a
+// remount would drop the Designer's conversation.
+function CreatorRoute() {
+  return useHydrated() ? <CreatorPage /> : null;
+}
+
 export default function CreatorPageWrapper() {
   return (
     <Suspense
@@ -424,7 +411,7 @@ export default function CreatorPageWrapper() {
         </div>
       }
     >
-      <CreatorPage />
+      <CreatorRoute />
     </Suspense>
   );
 }

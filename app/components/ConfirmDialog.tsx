@@ -59,7 +59,7 @@ export default function ConfirmDialog({
         {/* Icon & Title */}
         <div className="flex items-center gap-3 mb-4">
           <DynamicIcon
-            name={icon as any}
+            name={icon}
             className="w-10 h-10 text-ys-text"
           />
           <h3 className="text-xl font-bold text-ys-text">

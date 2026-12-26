@@ -19,6 +19,8 @@
 import { getModelConfig, AIModelConfig } from "@/app/misc/ai_prices";
 import { logger } from "@/app/misc/logger";
 import { CustomModel } from "@/app/misc/user_settings";
+import type { ReasoningDetail } from "@/app/misc/structs";
+import type { MessageToolCall } from "@/app/misc/chatMessage";
 import {
   extractFallbackToolCalls,
   stripLeakedToolCallMarkup,
@@ -49,8 +51,8 @@ export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
   content: string;
   reasoning?: string;
-  reasoning_details?: any[];
-  tool_calls?: any[];
+  reasoning_details?: ReasoningDetail[];
+  tool_calls?: MessageToolCall[];
   tool_call_id?: string;
   /**
    * The last message of a prefix the caller keeps byte-identical across the
@@ -66,7 +68,8 @@ export interface ChatMessage {
 
 export interface GenerateRequestBody {
   messages: ChatMessage[];
-  tools?: any[];
+  // Passed through to the provider; only Google's filter looks inside.
+  tools?: unknown[];
   // Caller-forced tool_choice (e.g. the M2 roll-invariant gate's retry
   // round, generation.ts). "required" forces a call. "auto" is an explicit
   // choice (a system's turn-end reminder, decision 183): the model may decline
@@ -96,6 +99,42 @@ export interface GenerateRequestBody {
   cacheKey?: string;
 }
 
+/** One message as it is put on the wire; providers add their own fields. */
+type RequestMessage = Record<string, unknown> & {
+  role: ChatMessage["role"];
+  content: string | ReturnType<typeof withCacheBreakpoint>;
+  tool_calls?: MessageToolCall[];
+  reasoning?: string;
+  reasoning_details?: ReasoningDetail[];
+};
+
+/** The request JSON. Provider-specific levers are added as they apply. */
+type ProviderRequestBody = Record<string, unknown> & {
+  model: string;
+  messages: RequestMessage[];
+  max_tokens: number;
+};
+
+/** The parts of a streamed chunk that are read. */
+interface StreamChunk {
+  choices?: {
+    delta?: {
+      content?: unknown;
+      reasoning?: string;
+      reasoning_content?: string;
+      reasoning_details?: ReasoningDetail[];
+      tool_calls?: {
+        index?: number;
+        id?: string;
+        function?: { name?: string; arguments?: string };
+        extra_content?: MessageToolCall["extra_content"];
+      }[];
+    };
+    finish_reason?: string;
+  }[];
+  usage?: AIResponse["usage"];
+}
+
 interface AIResponse {
   id: string;
   object: string;
@@ -109,8 +148,8 @@ interface AIResponse {
       reasoning?: string;
       // DeepSeek's native API returns chain-of-thought here, not `reasoning`.
       reasoning_content?: string;
-      reasoning_details?: any[];
-      tool_calls?: any[];
+      reasoning_details?: ReasoningDetail[];
+      tool_calls?: MessageToolCall[];
     };
     finish_reason: string;
   }[];
@@ -160,8 +199,8 @@ export function readCacheUsage(
 export interface GenerateSuccess {
   content: string;
   reasoning: string;
-  reasoning_details: any[];
-  toolCalls: any[];
+  reasoning_details: ReasoningDetail[];
+  toolCalls: MessageToolCall[];
   /**
    * Why the model stopped (`stop`, `length`, ...), when the provider said. The
    * Observer's rewrite reads it: a reply cut off by the token limit is not a
@@ -262,12 +301,29 @@ export const GOOGLE_ESSENTIAL_TOOLS = new Set([
  * holding the JSON object instead (the campaign executor parses it back,
  * gmExecutor.ts). The shared tool list is not touched: this builds a copy.
  */
-export function googleSafeToolSchema(tool: any): any {
+/** The little of a tool definition that the Google filter reads. */
+export interface ProviderTool {
+  type?: string;
+  function: {
+    name: string;
+    description?: string;
+    parameters?: { type?: string; properties?: object; required?: string[] };
+  };
+}
+
+function isProviderTool<T>(tool: T): tool is T & ProviderTool {
+  const fn = (tool as { function?: { name?: unknown } } | null | undefined)?.function;
+  return typeof fn?.name === "string" && !!fn.name;
+}
+
+export function googleSafeToolSchema<T extends ProviderTool>(tool: T): T {
   const props = tool?.function?.parameters?.properties;
   if (!props || typeof props !== "object") return tool;
   let changed = false;
   const nextProps: Record<string, unknown> = {};
-  for (const [key, schema] of Object.entries(props as Record<string, any>)) {
+  for (const [key, schema] of Object.entries(
+    props as Record<string, { type?: string; description?: string; properties?: object }>,
+  )) {
     const emptyObject =
       schema?.type === "object" &&
       (!schema.properties || Object.keys(schema.properties).length === 0);
@@ -293,10 +349,11 @@ export function googleSafeToolSchema(tool: any): any {
   };
 }
 
-export function filterToolsForGoogle(tools: any[]): any[] {
+export function filterToolsForGoogle<T>(tools: T[]): (T & ProviderTool)[] {
   return tools
-    .filter((t) => t?.function?.name && GOOGLE_ESSENTIAL_TOOLS.has(t.function.name))
-    .map(googleSafeToolSchema);
+    .filter(isProviderTool)
+    .filter((t) => GOOGLE_ESSENTIAL_TOOLS.has(t.function.name))
+    .map((t) => googleSafeToolSchema(t));
 }
 
 /**
@@ -341,7 +398,7 @@ function normalizeMistralToolCallIds(messages: ChatMessage[]): ChatMessage[] {
   return messages.map((msg) => {
     const newMsg = { ...msg };
     if (newMsg.tool_calls) {
-      newMsg.tool_calls = newMsg.tool_calls.map((tc: any) => ({
+      newMsg.tool_calls = newMsg.tool_calls.map((tc) => ({
         ...tc,
         id: idMap.get(tc.id) || tc.id,
       }));
@@ -505,7 +562,7 @@ function openRouterBilledUsd(usage: unknown): number | undefined {
  * fallback-to-lower-tier logic (app/misc/reasoningTiers.ts), not this.
  */
 function applyReasoningEffort(
-  requestBody: any,
+  requestBody: ProviderRequestBody,
   provider: Provider,
   reasoningEffort?: string,
   isClaude = false,
@@ -952,7 +1009,7 @@ function buildRequestMessages(
   hasTools: boolean,
   hasPrefill: boolean,
   config: Pick<AIModelConfig, "provider" | "model">,
-): any[] {
+): RequestMessage[] {
   const isClaude = isAnthropicViaOpenRouter(config);
   const thinksAlways = alwaysThinks(config, provider);
 
@@ -1041,7 +1098,7 @@ function buildRequestMessages(
   }
 
   return processedMessages.map((m, index) => {
-    const msg: any = {
+    const msg: RequestMessage = {
       role: m.role,
       content: m.content !== undefined ? m.content : "",
     };
@@ -1066,9 +1123,9 @@ function buildRequestMessages(
     }
     if (m.tool_calls) {
       msg.tool_calls = m.tool_calls
-        .filter((tc: any) => tc && tc.function && tc.function.name)
-        .map((tc: any) => {
-          const mapped: any = {
+        .filter((tc) => tc && tc.function && tc.function.name)
+        .map((tc) => {
+          const mapped: MessageToolCall = {
             id: tc.id,
             type: tc.type || "function",
             function: {
@@ -1090,7 +1147,7 @@ function buildRequestMessages(
           if (!mapped.extra_content && m.reasoning_details && isGemini) {
             const details = m.reasoning_details;
             const matchingDetail = details.find(
-              (d: any) =>
+              (d) =>
                 d.id === tc.id ||
                 (d.type === "reasoning.encrypted" && details.length === 1),
             );
@@ -1157,7 +1214,7 @@ function buildRequestMessages(
     }
 
     if (cacheIndexes.has(index)) {
-      msg.content = withCacheBreakpoint(msg.content, cacheIndexes.get(index));
+      msg.content = withCacheBreakpoint(m.content, cacheIndexes.get(index));
     }
     return msg;
   });
@@ -1272,7 +1329,7 @@ async function requestNonStreaming(
     const isClaude = isAnthropicViaOpenRouter(config);
 
     const thinksAlways = reasoningCannotBeTurnedOff(config, provider);
-    const requestBody: any = {
+    const requestBody: ProviderRequestBody = {
       model: config.model,
       messages: buildRequestMessages(messages, provider, hasTools, hasPrefill, config),
       max_tokens: requestThinks(config, provider, body.reasoningEffort)
@@ -1375,10 +1432,11 @@ async function requestNonStreaming(
         ...(reportedCost !== undefined && { estimatedCost: reportedCost }),
       },
     };
-  } catch (error: any) {
+  } catch (error) {
     if (signal?.aborted) throw abortErrorFor(signal);
-    logger.error("Generation API error", { error: error.message });
-    return { error: error.message || "Internal server error", status: 500 };
+    const message = error instanceof Error ? error.message : undefined;
+    logger.error("Generation API error", { error: message });
+    return { error: message || "Internal server error", status: 500 };
   }
 }
 
@@ -1482,7 +1540,7 @@ export function generateStream(
         const isClaude = isAnthropicViaOpenRouter(config);
 
         const thinksAlways = reasoningCannotBeTurnedOff(config, provider);
-        const requestBody: any = {
+        const requestBody: ProviderRequestBody = {
           model: config.model,
           messages: buildRequestMessages(messages, provider, hasTools, hasPrefill, config),
           max_tokens: requestThinks(config, provider, body.reasoningEffort)
@@ -1568,7 +1626,9 @@ export function generateStream(
         const decoder = new TextDecoder();
         let buffer = "";
         let fullContent = "";
-        let toolCalls: any[] = [];
+        let toolCalls: (MessageToolCall & {
+          function: { name: string; arguments: string };
+        })[] = [];
         let promptTokens = 0;
         let completionTokens = 0;
         // Tracks the most recent finish_reason seen across chunks. "length"
@@ -1584,7 +1644,7 @@ export function generateStream(
         let streamComplete = false;
         let finishSeen = false;
 
-        const processChunk = (parsed: any) => {
+        const processChunk = (parsed: StreamChunk) => {
           const delta = parsed.choices?.[0]?.delta;
           const finishReason = parsed.choices?.[0]?.finish_reason;
           if (finishReason) lastFinishReason = finishReason;
@@ -1789,12 +1849,13 @@ export function generateStream(
         });
 
         controller.close();
-      } catch (error: any) {
+      } catch (error) {
         // Already errored with an AbortError by onAbort; whatever the fetch
         // threw on the way out ("Request cancelled" from Tauri) is not news.
         if (signal?.aborted) return;
-        logger.error("Generation stream error", { error: error.message });
-        emit({ type: "error", error: error.message || "Internal server error" });
+        const message = error instanceof Error ? error.message : undefined;
+        logger.error("Generation stream error", { error: message });
+        emit({ type: "error", error: message || "Internal server error" });
         controller.close();
       } finally {
         signal?.removeEventListener("abort", onAbort);

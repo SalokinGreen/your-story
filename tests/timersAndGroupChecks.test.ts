@@ -3,7 +3,7 @@ import { StoryData, CountdownTimer } from "../app/misc/structs";
 
 // Mock the rpgSystems module functions
 const mockCheckSuccess = (
-  _system: any,
+  _system: unknown,
   _roll: number,
   _statValue: number,
   _dc: number

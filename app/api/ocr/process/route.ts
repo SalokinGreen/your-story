@@ -17,10 +17,10 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error) {
     console.error("OCR process error:", error);
     return NextResponse.json(
-      { error: error.message || "OCR processing failed" },
+      { error: (error instanceof Error && error.message) || "OCR processing failed" },
       { status: 500 },
     );
   }

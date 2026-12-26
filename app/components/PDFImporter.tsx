@@ -279,8 +279,9 @@ async function fetchWithRetry(
 
     try {
       return await ocrFetch(path, body, controller.signal);
-    } catch (error: any) {
-      if (error.name === "AbortError") {
+    } catch (error) {
+      // The desktop HTTP plugin can reject with something that isn't an Error.
+      if ((error as { name?: unknown } | null)?.name === "AbortError") {
         // Only aborts fired by our own timeout timer are retryable; any
         // other AbortError came from outside (user cancelled) and must
         // propagate immediately.
@@ -289,7 +290,7 @@ async function fetchWithRetry(
         }
         lastError = new Error(`Request timed out after ${timeoutMs / 1000}s`);
       } else {
-        lastError = error;
+        lastError = error as Error;
       }
 
       // Wait before retry (exponential backoff)
@@ -1391,7 +1392,7 @@ export default function PDFImporter({
   }, []);
 
   // Use a saved import
-  const useSavedImport = useCallback(
+  const loadSavedImport = useCallback(
     (imp: SavedPDFImport) => {
       onImportComplete({
         lore: imp.lore,
@@ -1567,9 +1568,9 @@ export default function PDFImporter({
           ),
         );
         addNotification(`Chunk ${chunkIndex + 1} retry successful!`, "success");
-      } catch (err: any) {
+      } catch (err) {
         const message = sanitizeErrorMessage(
-          err?.message || "",
+          (err as { message?: string } | null)?.message || "",
           "Unknown error",
         );
         setChunkStatuses((prev) =>
@@ -2220,14 +2221,14 @@ export default function PDFImporter({
               pageStart: range.pageStart,
               pageEnd: range.pageEnd,
             };
-          } catch (err: any) {
+          } catch (err) {
             const message = sanitizeErrorMessage(
-              err?.message || "",
+              (err as { message?: string } | null)?.message || "",
               "Unknown error",
             );
             console.error(
               `Pages ${range.pageStart}-${range.pageEnd} summarization error:`,
-              err?.message || err,
+              (err as { message?: string } | null)?.message || err,
             );
             setChunkStatuses((prev) =>
               prev.map((cs) =>
@@ -2818,10 +2819,10 @@ export default function PDFImporter({
         closeModal();
         resetState();
       }, 1500);
-    } catch (error: any) {
+    } catch (error) {
       console.error("PDF import error:", error);
       const message = sanitizeErrorMessage(
-        error?.message || "",
+        (error as { message?: string } | null)?.message || "",
         "Import failed",
       );
       setStep("error");
@@ -3141,7 +3142,7 @@ export default function PDFImporter({
     setEstimatedCost((prev) => prev - estimateOCRCostUSD(filePages));
   };
 
-  const resetState = () => {
+  function resetState() {
     setStep("idle");
     setProgress(0);
     setStatusMessage("");
@@ -3163,7 +3164,7 @@ export default function PDFImporter({
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-  };
+  }
 
   const getStepIcon = () => {
     switch (step) {
@@ -4189,7 +4190,7 @@ export default function PDFImporter({
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            useSavedImport(imp);
+                                            loadSavedImport(imp);
                                           }}
                                           className="flex-1 px-3 py-2 text-sm rounded-lg transition-colors flex items-center justify-center gap-1.5 bg-ys-success/15 text-ys-success border border-ys-success/40 hover:bg-ys-success/25"
                                         >

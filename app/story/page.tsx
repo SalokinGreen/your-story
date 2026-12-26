@@ -98,6 +98,7 @@ import { getActiveTurnId } from "../misc/turnCost";
 import { getImage } from "../misc/imageStore";
 import Story from "./story";
 import LorePage from "./lore";
+import { toggleJournalGoal } from "../misc/journalGoals";
 import GoalsPage from "./goals";
 import NPCsPage from "./npcs";
 import MenuPage, { type MenuNavTarget } from "./menu";
@@ -433,13 +434,9 @@ function StoryPageContent() {
     setPendingNoteOpen({ kind, id });
     setCurrentState(kind === "lore" ? StoryState.LORE : StoryState.NPCS);
   };
-  useEffect(() => {
-    if (pendingNoteOpen) setPendingNoteOpen(null);
-    // Only clear in response to a state change - LorePage/NPCsPage already
-    // captured pendingNoteOpen via their lazy initial-selection state by the
-    // time this effect runs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentState]);
+  if (pendingNoteOpen && currentState !== (pendingNoteOpen.kind === "lore" ? StoryState.LORE : StoryState.NPCS)) {
+    setPendingNoteOpen(null);
+  }
   // Real, JS-measured viewport height in px - see useViewportHeight for why
   // CSS units alone (`dvh`/`vh`) aren't reliable enough here.
   const viewportHeight = useViewportHeight();
@@ -909,6 +906,29 @@ function StoryPageContent() {
       // available for the picker to show.
       setProfilePickerConnecting(false);
     },
+    // The host never sends itself a guest join event.
+    onHostAttached: (netSession) => {
+      setStoryData((prev) => {
+        if (!prev) return prev;
+        const existingPlayers = prev.multiplayer?.couchPlayers ?? [];
+        if (existingPlayers.some((p) => p.id === netSession.myLocalPlayerId)) {
+          return prev;
+        }
+        const hostPlayer: CouchPlayer = {
+          id: netSession.myLocalPlayerId,
+          name: netSession.displayName,
+          color: netSession.color,
+        };
+        return {
+          ...prev,
+          multiplayer: {
+            ...prev.multiplayer,
+            enabled: true,
+            couchPlayers: [...existingPlayers, hostPlayer],
+          },
+        };
+      });
+    },
     onGuestJoined: (info) => {
       setStoryData((prev) => {
         if (!prev) return prev;
@@ -1045,33 +1065,6 @@ function StoryPageContent() {
     }
   };
 
-  // Give the host their own bubble too (Discord-call parity - guests get
-  // one automatically via onGuestJoined above; the host doesn't send itself
-  // a presence_join, so it needs adding explicitly, once, on room creation.
-  useEffect(() => {
-    if (!netSession || netSession.role !== "host") return;
-    setStoryData((prev) => {
-      if (!prev) return prev;
-      const existingPlayers = prev.multiplayer?.couchPlayers ?? [];
-      if (existingPlayers.some((p) => p.id === netSession.myLocalPlayerId)) {
-        return prev;
-      }
-      const hostPlayer: CouchPlayer = {
-        id: netSession.myLocalPlayerId,
-        name: netSession.displayName,
-        color: netSession.color,
-      };
-      return {
-        ...prev,
-        multiplayer: {
-          ...prev.multiplayer,
-          enabled: true,
-          couchPlayers: [...existingPlayers, hostPlayer],
-        },
-      };
-    });
-  }, [netSession]);
-
   // Decision 29: subscription models are not used during online play, so a
   // slot set to one runs on its default for as long as the session lasts.
   // Say so once when the session starts. useNetSession's effect (declared
@@ -1172,7 +1165,7 @@ function StoryPageContent() {
   }, [netPeers, netSession]);
 
   const [pendingChoice, setPendingChoice] = useState<number | null>(null);
-  const [loadingStory, setLoadingStory] = useState(true);
+  const [loadingStory, setLoadingStory] = useState(!!storyId);
   // Deep-link auto-host: opens the Menu tab's Story Editor straight to the
   // Online Play section once the room has been created (see the
   // hostName/join query-param effect below).
@@ -1200,9 +1193,8 @@ function StoryPageContent() {
   });
 
   // NPC Reaction notifications (social media style)
-  const [pendingNPCReactions, setPendingNPCReactions] = useState<NPCReaction[]>(
-    [],
-  );
+  const reactionSequence = useRef(0);
+  const [pendingNPCReactions, setPendingNPCReactions] = useState<(NPCReaction & { toastId: number })[]>([]);
 
   // Story part navigation
   const [viewingPartIndex, setViewingPartIndex] = useState<number | null>(null);
@@ -1229,9 +1221,9 @@ function StoryPageContent() {
   // shown while netSession is active (online co-op) - see render below.
   const [showOOCChat, setShowOOCChat] = useState(false);
   const [oocLastSeenCount, setOOCLastSeenCount] = useState(0);
-  useEffect(() => {
-    if (showOOCChat) setOOCLastSeenCount(oocMessages.length);
-  }, [showOOCChat, oocMessages.length]);
+  if (showOOCChat && oocLastSeenCount !== oocMessages.length) {
+    setOOCLastSeenCount(oocMessages.length);
+  }
 
   // Android back, when no dialog or sheet is open: off the story page (Lore,
   // NPCs, Goals...) goes to the story, on it leaves to the Library
@@ -1389,12 +1381,11 @@ function StoryPageContent() {
   useEffect(() => {
     if (!storyId) {
       addNotification("No story ID provided", "failure");
-      setLoadingStory(false);
       return;
     }
 
     // Skip re-fetching if we've already loaded this story (prevents reload on tab focus)
-    if (hasLoadedStoryRef.current === storyId && storyData) {
+    if (hasLoadedStoryRef.current === storyId && storyDataRef.current) {
       console.log(
         "Story already loaded, skipping re-fetch (tab focus protection)",
       );
@@ -2817,7 +2808,11 @@ function StoryPageContent() {
                 .filter((r): r is NPCReaction => r !== undefined);
 
               if (newReactions.length > 0) {
-                setPendingNPCReactions((prev) => [...prev, ...newReactions]);
+                const toasts = newReactions.map((reaction) => ({
+                  ...reaction,
+                  toastId: reactionSequence.current++,
+                }));
+                setPendingNPCReactions((prev) => [...prev, ...toasts]);
                 if (!partialPart.npcReactions) {
                   partialPart.npcReactions = [];
                 }
@@ -3379,7 +3374,11 @@ function StoryPageContent() {
                 .filter((r): r is NPCReaction => r !== undefined);
 
               if (newReactions.length > 0) {
-                setPendingNPCReactions((prev) => [...prev, ...newReactions]);
+                const toasts = newReactions.map((reaction) => ({
+                  ...reaction,
+                  toastId: reactionSequence.current++,
+                }));
+                setPendingNPCReactions((prev) => [...prev, ...toasts]);
 
                 if (!partialPart.npcReactions) {
                   partialPart.npcReactions = [];
@@ -5375,7 +5374,12 @@ function StoryPageContent() {
             }
           />
         )}
-        {currentState === StoryState.GOALS && <GoalsPage {...storyData} />}
+        {currentState === StoryState.GOALS && (
+          <GoalsPage
+            {...storyData}
+            onToggleGoal={(id) => patchCurrentStory((current) => toggleJournalGoal(current, id))}
+          />
+        )}
         {currentState === StoryState.LOGS && <LogViewer />}
         {currentState === StoryState.CONTEXT && (
           <ContextViewer storyData={storyData} />
@@ -5551,8 +5555,8 @@ function StoryPageContent() {
       {/* NPC Reaction Notifications (social media style) */}
       <NPCReactionContainer
         reactions={pendingNPCReactions}
-        onDismissReaction={(index) => {
-          setPendingNPCReactions((prev) => prev.filter((_, i) => i !== index));
+        onDismissReaction={(id) => {
+          setPendingNPCReactions((prev) => prev.filter((item) => item.toastId !== id));
         }}
       />
     </div>

@@ -5,6 +5,7 @@
  * than the stale turn-start snapshot. See executeGetGameState in gmExecutor.ts.
  */
 
+import type { GMGetGameStateResult } from "@/app/misc/gmExecutor";
 import { describe, it, expect } from "vitest";
 import { executeGMTools } from "@/app/misc/gmExecutor";
 import { StoryData } from "@/app/misc/structs";
@@ -46,7 +47,7 @@ describe("get_game_state tool", () => {
     );
 
     expect(result.results[0].success).toBe(true);
-    const res = result.results[0].result as any;
+    const res = result.results[0].result as GMGetGameStateResult;
     expect(res.type).toBe("get_game_state");
     expect(res.hasActiveState).toBe(false);
     expect(res.sections).toEqual([]);
@@ -75,7 +76,7 @@ describe("get_game_state tool", () => {
       storyData
     );
 
-    const res = result.results[0].result as any;
+    const res = result.results[0].result as GMGetGameStateResult;
     expect(res.hasActiveState).toBe(true);
     expect(res.sections).toContain("challenge");
     expect(result.storyContext).toContain("Scaling the Cliff");
@@ -119,7 +120,7 @@ describe("get_game_state tool", () => {
       storyData
     );
 
-    const res = result.results[0].result as any;
+    const res = result.results[0].result as GMGetGameStateResult;
     expect(res.sections).toContain("combat");
     const ctx = result.storyContext;
     expect(ctx).toContain("Round 3");
@@ -160,7 +161,7 @@ describe("get_game_state tool", () => {
       storyData
     );
 
-    const res = result.results[0].result as any;
+    const res = result.results[0].result as GMGetGameStateResult;
     expect(res.sections).toEqual(["timers"]);
     expect(result.storyContext).toContain("Ritual Completion");
     expect(result.storyContext).toContain("2/6");

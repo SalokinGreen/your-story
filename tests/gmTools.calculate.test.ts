@@ -7,6 +7,7 @@
  * through this second, unguarded path.
  */
 
+import type { GMCalculateResult } from "@/app/misc/gmExecutor";
 import { describe, it, expect } from "vitest";
 import { executeGMTools } from "@/app/misc/gmExecutor";
 import { StoryData } from "@/app/misc/structs";
@@ -50,7 +51,7 @@ describe("calculate tool dice bound", () => {
     const result = await executeGMTools([toolCall], storyData);
 
     expect(result.results[0].success).toBe(true);
-    const calcResult = result.results[0].result as any;
+    const calcResult = result.results[0].result as GMCalculateResult;
     expect(calcResult.result).toBeGreaterThanOrEqual(52); // 50 + 2*1
     expect(calcResult.result).toBeLessThanOrEqual(62); // 50 + 2*6
   });

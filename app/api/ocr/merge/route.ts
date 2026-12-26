@@ -14,10 +14,10 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json(result);
-  } catch (error: any) {
+  } catch (error) {
     console.error("OCR merge error:", error);
     return NextResponse.json(
-      { error: error.message || "Merge pass failed" },
+      { error: (error instanceof Error && error.message) || "Merge pass failed" },
       { status: 500 },
     );
   }

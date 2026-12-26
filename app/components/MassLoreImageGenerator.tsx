@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 import { useAPIKeys } from "@/app/misc/APIKeysContext";
 import { useNotification } from "@/app/misc/NotificationContext";
@@ -31,19 +31,12 @@ export default function MassLoreImageGenerator({
 
   const [isOpen, setIsOpen] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
-  const [imageProvider, setImageProvider] = useState<
-    "deepinfra" | "openrouter"
-  >("deepinfra");
-  const [imageModel, setImageModel] = useState<string>("Bria 3.2");
+  const [initialSettings] = useState(getSavedImageGenSettings);
+  const [imageProvider, setImageProvider] = useState(initialSettings.provider);
+  const [imageModel, setImageModel] = useState(initialSettings.model);
   const [progress, setProgress] = useState({ current: 0, total: 0 });
   const [currentLoreTitle, setCurrentLoreTitle] = useState("");
 
-  // Load saved settings on mount
-  useEffect(() => {
-    const saved = getSavedImageGenSettings();
-    setImageProvider(saved.provider);
-    setImageModel(saved.model);
-  }, []);
 
   // Count lore entries without images
   const loreWithoutImages = lore.filter((l) => !l.thumbnailUrl);
@@ -120,7 +113,7 @@ export default function MassLoreImageGenerator({
   };
 
   // Generate all images in batches of 5
-  const generateAll = useCallback(async () => {
+  const generateAll = async () => {
     // Validate API key for the selected provider
     if (imageProvider === "openrouter" && !apiKeys.openRouterKey) {
       addNotification(
@@ -216,17 +209,7 @@ export default function MassLoreImageGenerator({
         failCount > successCount ? "failure" : "warning",
       );
     }
-  }, [
-    count,
-    lore,
-    loreWithoutImages,
-    imageModel,
-    imageProvider,
-    apiKeys.openRouterKey,
-    apiKeys.deepinfraKey,
-    addNotification,
-    onLoreUpdate,
-  ]);
+  };
 
   if (count === 0) {
     return null; // Don't show if all lore has images

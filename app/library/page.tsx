@@ -91,33 +91,9 @@ export default function LibraryPage() {
   // Ref to track if we've already loaded data (prevents reload on tab focus)
   const hasLoadedLocalRef = useRef(false);
 
-  // Initial load: everything lives locally now, so this is instant.
-  useEffect(() => {
-    if (!hasLoadedLocalRef.current) {
-      loadLocalData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // A background sync writes straight to IndexedDB/localStorage and has no
-  // way to update this page's already-loaded state on its own - reload once
-  // a sync actually changes something, so newly-pulled-in stories/
-  // adventures/folders/notes from another device show up without requiring
-  // a manual page reload.
-  useEffect(() => {
-    function handleSyncCompleted() {
-      loadLocalData();
-      setNotesRefreshKey((k) => k + 1);
-    }
-    window.addEventListener(SYNC_COMPLETED_EVENT, handleSyncCompleted);
-    return () =>
-      window.removeEventListener(SYNC_COMPLETED_EVENT, handleSyncCompleted);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadLocalData = async () => {
+  const loadLocalData = useCallback(async () => {
     hasLoadedLocalRef.current = true;
-    setLoading(true);
+
 
     try {
       // Legacy structured tables become table notes before anything is
@@ -151,7 +127,30 @@ export default function LibraryPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [addNotification]);
+
+  // Initial load: everything lives locally now, so this is instant.
+  useEffect(() => {
+    if (!hasLoadedLocalRef.current) {
+      loadLocalData();
+    }
+  }, [loadLocalData]);
+
+  // A background sync writes straight to IndexedDB/localStorage and has no
+  // way to update this page's already-loaded state on its own - reload once
+  // a sync actually changes something, so newly-pulled-in stories/
+  // adventures/folders/notes from another device show up without requiring
+  // a manual page reload.
+  useEffect(() => {
+    function handleSyncCompleted() {
+      setLoading(true);
+      void loadLocalData();
+      setNotesRefreshKey((k) => k + 1);
+    }
+    window.addEventListener(SYNC_COMPLETED_EVENT, handleSyncCompleted);
+    return () =>
+      window.removeEventListener(SYNC_COMPLETED_EVENT, handleSyncCompleted);
+  }, [loadLocalData]);
 
   // Identity-stable so the notes tab's reporting effect doesn't refire on
   // every render of this page.

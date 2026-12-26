@@ -249,6 +249,13 @@ Trystero 0.26 (0.x minor — treat as breaking; multiplayer transports depend on
 
 ## 5. Lint debt
 
+> **Update 2026-12-26 (stabilization pass):** `npx eslint .` now reports 163
+> problems, 38 errors and 125 warnings. The errors are `any` (23) and
+> `prefer-const` (15) in `generation.ts`, `toolExecutor.ts`,
+> `generateImageCall.ts` and `app/story/page.tsx`. No React Hooks errors are
+> left. The tables below describe the older state.
+
+
 `npx eslint .` → **587 problems: 262 errors, 325 warnings**; 21 errors are
 autofixable.
 

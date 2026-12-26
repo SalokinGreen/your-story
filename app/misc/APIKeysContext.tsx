@@ -7,6 +7,7 @@ import React, {
   useEffect,
   useCallback,
 } from "react";
+import { useHydrated } from "./useHydrated";
 import { isStandalone } from "./standalone";
 import { openExternalUrl } from "./openExternal";
 import {
@@ -80,34 +81,32 @@ const LOCAL_KEYS = {
   oauthCodeVerifier: "openrouter_code_verifier",
 };
 
+function readKeys(): APIKeys {
+  if (typeof window === "undefined") return defaultKeys;
+  return {
+    openRouterKey: localStorage.getItem(LOCAL_KEYS.openRouterKey) || "",
+    deepseekKey: localStorage.getItem(LOCAL_KEYS.deepseekKey) || "",
+    googleKey: localStorage.getItem(LOCAL_KEYS.googleKey) || "",
+    mistralKey: localStorage.getItem(LOCAL_KEYS.mistralKey) || "",
+    deepinfraKey: localStorage.getItem(LOCAL_KEYS.deepinfraKey) || "",
+    zaiKey: localStorage.getItem(LOCAL_KEYS.zaiKey) || "",
+    falKey: localStorage.getItem(LOCAL_KEYS.falKey) || "",
+    cartesiaKey: localStorage.getItem(LOCAL_KEYS.cartesiaKey) || "",
+    elevenlabsKey: localStorage.getItem(LOCAL_KEYS.elevenlabsKey) || "",
+  };
+}
+
 export function APIKeysProvider({ children }: { children: React.ReactNode }) {
-  const [keys, setKeys] = useState<APIKeys>(defaultKeys);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const isLoaded = useHydrated();
+  const [storedKeys, setKeys] = useState(readKeys);
+  const keys = isLoaded ? storedKeys : defaultKeys;
   const [isConnectingOpenRouter, setIsConnectingOpenRouter] = useState(false);
   const [awaitingOpenRouterCode, setAwaitingOpenRouterCode] = useState(false);
 
   // Load keys from localStorage
   const loadKeys = useCallback(async () => {
-    const localKeys: APIKeys = {
-      openRouterKey: localStorage.getItem(LOCAL_KEYS.openRouterKey) || "",
-      deepseekKey: localStorage.getItem(LOCAL_KEYS.deepseekKey) || "",
-      googleKey: localStorage.getItem(LOCAL_KEYS.googleKey) || "",
-      mistralKey: localStorage.getItem(LOCAL_KEYS.mistralKey) || "",
-      deepinfraKey: localStorage.getItem(LOCAL_KEYS.deepinfraKey) || "",
-      zaiKey: localStorage.getItem(LOCAL_KEYS.zaiKey) || "",
-      falKey: localStorage.getItem(LOCAL_KEYS.falKey) || "",
-      cartesiaKey: localStorage.getItem(LOCAL_KEYS.cartesiaKey) || "",
-      elevenlabsKey: localStorage.getItem(LOCAL_KEYS.elevenlabsKey) || "",
-    };
-
-    setKeys(localKeys);
-    setIsLoaded(true);
+    setKeys(readKeys());
   }, []);
-
-  // Load keys on mount
-  useEffect(() => {
-    loadKeys();
-  }, [loadKeys]);
 
   // Set a specific key
   const setKey = useCallback((provider: keyof APIKeys, key: string) => {

@@ -396,7 +396,7 @@ export default function NPCEditor({
                 )}
                 {npc.relationship && (
                   <p className="text-sm text-ys-text/80 italic">
-                    "{npc.relationship}"
+                    &quot;{npc.relationship}&quot;
                   </p>
                 )}
                 {npc.faction && (
