@@ -138,7 +138,9 @@ export function useDesignerSession({
   onError,
 }: UseDesignerSessionOptions) {
   const [draft, setDraft] = useState<AdventureDraft>(createEmptyDraft);
-  const [messages, setMessages] = useState<DesignerMessage[]>([]);
+  const [messages, setMessages] = useState<DesignerMessage[]>(() =>
+    adventureId ? [] : [{ id: newMessageId(), role: "assistant", content: getDesignerGreeting(draft) }],
+  );
   const [loading, setLoading] = useState(false);
   const [loadingAdventure, setLoadingAdventure] = useState(!!adventureId);
   const [savedId, setSavedId] = useState<string | undefined>(adventureId);
@@ -157,16 +159,7 @@ export function useDesignerSession({
   // Load an existing adventure for editing.
   useEffect(() => {
     let cancelled = false;
-    if (!adventureId) {
-      setMessages([
-        {
-          id: newMessageId(),
-          role: "assistant",
-          content: getDesignerGreeting(createEmptyDraft()),
-        },
-      ]);
-      return;
-    }
+    if (!adventureId) return;
     (async () => {
       try {
         const stored = await getLocalAdventure(adventureId);

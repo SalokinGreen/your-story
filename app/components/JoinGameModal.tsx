@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { DynamicIcon } from "./DynamicIcon";
 import { useNotification } from "@/app/misc/NotificationContext";
@@ -42,13 +42,12 @@ export default function JoinGameModal({
   // `initialBackend` often arrive a tick later (parsed from the URL in an
   // effect on mount) - so the useState initializers above miss them. Sync
   // reactively whenever the prefill values change.
-  useEffect(() => {
-    if (initialCode) setRoomCode(initialCode.toUpperCase());
-  }, [initialCode]);
-
-  useEffect(() => {
-    if (initialBackend) setBackend(initialBackend);
-  }, [initialBackend]);
+  const [prefill, setPrefill] = useState({ initialCode, initialBackend });
+  if (initialCode !== prefill.initialCode || initialBackend !== prefill.initialBackend) {
+    setPrefill({ initialCode, initialBackend });
+    if (initialCode && initialCode !== prefill.initialCode) setRoomCode(initialCode.toUpperCase());
+    if (initialBackend && initialBackend !== prefill.initialBackend) setBackend(initialBackend);
+  }
 
   useBackHandler(isOpen, onClose);
 

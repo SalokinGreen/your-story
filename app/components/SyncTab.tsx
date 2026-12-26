@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 import {
   SyncBucket,
@@ -69,14 +69,14 @@ function summarizeResults(results: SyncResult[]): {
 }
 
 export default function SyncTab({ addNotification }: SyncTabProps) {
-  const [configured, setConfigured] = useState(false);
-  const [syncKey, setSyncKeyState] = useState<string | null>(null);
+  const configured = isSyncConfigured();
+  const [syncKey, setSyncKeyState] = useState<string | null>(getSyncKey);
   const [revealed, setRevealed] = useState(false);
   const [linkInput, setLinkInput] = useState("");
   const [syncing, setSyncing] = useState(false);
   const [lastSynced, setLastSynced] = useState<
     Partial<Record<SyncBucket, string>>
-  >({});
+  >(getLastSyncedTimes);
   const [lastResults, setLastResults] = useState<SyncResult[] | null>(null);
   // In-app confirmation for the destructive key actions. Previously these
   // used window.confirm(), which silently returns false (so the button does
@@ -87,11 +87,6 @@ export default function SyncTab({ addNotification }: SyncTabProps) {
     null | "regenerate" | "forget"
   >(null);
 
-  useEffect(() => {
-    setConfigured(isSyncConfigured());
-    setSyncKeyState(getSyncKey());
-    setLastSynced(getLastSyncedTimes());
-  }, []);
 
   const performGenerate = () => {
     const key = generateSyncKey();

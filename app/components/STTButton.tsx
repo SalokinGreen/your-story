@@ -1,10 +1,15 @@
 "use client";
 
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useSyncExternalStore } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 import { useNotification } from "../misc/NotificationContext";
 import { useAPIKeys } from "../misc/APIKeysContext";
 import { sttFetch } from "../misc/sttFetch";
+
+// Browser capabilities are fixed for the lifetime of this document.
+const subscribeSupport = () => () => {};
+const supportsRecording = () =>
+  window.isSecureContext && typeof navigator.mediaDevices?.getUserMedia === "function";
 
 interface STTButtonProps {
   onTranscript: (text: string) => void;
@@ -25,7 +30,7 @@ export default function STTButton({
   silenceTimeout = 3000,
 }: STTButtonProps) {
   const [state, setState] = useState<RecordingState>("idle");
-  const [isSupported, setIsSupported] = useState(true);
+  const isSupported = useSyncExternalStore(subscribeSupport, supportsRecording, () => true);
   const { addNotification } = useNotification();
   const { keys } = useAPIKeys();
 
@@ -70,18 +75,29 @@ export default function STTButton({
     return cleanup;
   }, [cleanup]);
 
-  // Detect whether voice input is actually usable in this context (secure
-  // context + browser support). navigator.mediaDevices is undefined on
-  // insecure (non-HTTPS, non-localhost) origins and in some unsupported
-  // browsers/webviews, which would otherwise throw when clicked.
-  useEffect(() => {
-    const supported =
-      typeof window !== "undefined" &&
-      window.isSecureContext &&
-      typeof navigator !== "undefined" &&
-      !!navigator.mediaDevices &&
-      typeof navigator.mediaDevices.getUserMedia === "function";
-    setIsSupported(supported);
+  const stopRecording = useCallback(() => {
+    if (silenceTimerRef.current) {
+      clearTimeout(silenceTimerRef.current);
+      silenceTimerRef.current = null;
+    }
+    if (animationFrameRef.current) {
+      cancelAnimationFrame(animationFrameRef.current);
+      animationFrameRef.current = null;
+    }
+    if (
+      mediaRecorderRef.current &&
+      mediaRecorderRef.current.state === "recording"
+    ) {
+      mediaRecorderRef.current.stop();
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    if (audioContextRef.current) {
+      audioContextRef.current.close();
+      audioContextRef.current = null;
+    }
   }, []);
 
   // Check for silence and auto-stop
@@ -94,7 +110,7 @@ export default function STTButton({
     let lastSoundTime = Date.now();
 
     const checkAudio = () => {
-      if (state !== "recording" || !analyserRef.current) return;
+      if (mediaRecorderRef.current?.state !== "recording" || analyserRef.current !== analyser) return;
 
       analyser.getByteFrequencyData(dataArray);
 
@@ -115,7 +131,7 @@ export default function STTButton({
     };
 
     checkAudio();
-  }, [state, silenceTimeout]);
+  }, [stopRecording, silenceTimeout]);
 
   const sendAudioToAPI = async (audioBlob: Blob) => {
     setState("processing");
@@ -145,8 +161,8 @@ export default function STTButton({
       } else {
         throw new Error("No transcript received");
       }
-    } catch (error: any) {
-      const message = error.message || "Transcription failed";
+    } catch (error) {
+      const message = error instanceof Error && error.message || "Transcription failed";
       addNotification(message, "failure");
       onError?.(message);
     } finally {
@@ -209,8 +225,8 @@ export default function STTButton({
         }
       };
 
-      mediaRecorder.onerror = (event: any) => {
-        console.error("MediaRecorder error:", event.error);
+      mediaRecorder.onerror = (event) => {
+        console.error("MediaRecorder error:", "error" in event ? event.error : event);
         addNotification("Recording error", "failure");
         cleanup();
         setState("idle");
@@ -222,16 +238,16 @@ export default function STTButton({
 
       // Start silence detection
       startSilenceDetection();
-    } catch (error: any) {
+    } catch (error) {
       console.error("Failed to start recording:", error);
 
       let message: string;
-      if (error.name === "NotAllowedError") {
+      if (error instanceof Error && error.name === "NotAllowedError") {
         message = "Microphone access denied";
-      } else if (error.name === "NotFoundError") {
+      } else if (error instanceof Error && error.name === "NotFoundError") {
         message = "No microphone found";
       } else {
-        message = error.message || "Failed to start recording";
+        message = error instanceof Error && error.message || "Failed to start recording";
       }
 
       addNotification(message, "failure");
@@ -240,31 +256,6 @@ export default function STTButton({
       setState("idle");
     }
   };
-
-  const stopRecording = useCallback(() => {
-    if (silenceTimerRef.current) {
-      clearTimeout(silenceTimerRef.current);
-      silenceTimerRef.current = null;
-    }
-    if (animationFrameRef.current) {
-      cancelAnimationFrame(animationFrameRef.current);
-      animationFrameRef.current = null;
-    }
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state === "recording"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((track) => track.stop());
-      streamRef.current = null;
-    }
-    if (audioContextRef.current) {
-      audioContextRef.current.close();
-      audioContextRef.current = null;
-    }
-  }, []);
 
   const handleClick = () => {
     if (disabled || !isSupported) return;

@@ -114,6 +114,25 @@ type MenuTab =
   | "mythic"
   | "story";
 
+const SectionHeading = ({
+  tab,
+}: {
+  tab: { id: MenuTab; label: string; icon: string };
+}) => (
+  <div className="flex items-center gap-2.5 mb-4 sm:mb-5">
+    <span className="p-1.5 rounded-lg bg-ys-accent/10 ring-1 ring-ys-accent/20">
+      <DynamicIcon name={tab.icon} className="w-4 h-4 text-ys-accent" />
+    </span>
+    <h4 className="text-base sm:text-lg font-bold text-ys-text">
+      {tab.label}
+    </h4>
+  </div>
+);
+
+function makeLocalStoryId() {
+  return `local_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
 export default function MenuPage({
   storyDbId,
   sourceAdventureId,
@@ -149,60 +168,11 @@ export default function MenuPage({
   const [jumpToNewSave, setJumpToNewSave] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
+  const [showSettings, setShowSettings] = useState(!!autoOpenSection);
   const [showAPIKeysModal, setShowAPIKeysModal] = useState(false);
   const [editingNotes, setEditingNotes] = useState(false);
   const [playerNotes, setPlayerNotes] = useState(storyData.player_notes || "");
   const [chaptersOpen, setChaptersOpen] = useState(false);
-
-  // Auto-open the Story Editor once on mount when arriving via a deep link
-  // (e.g. "Host" from the Library, which wants to land straight on Online
-  // Play instead of making the user find it).
-  const autoOpenAppliedRef = useRef(false);
-  useEffect(() => {
-    if (autoOpenSection && !autoOpenAppliedRef.current) {
-      autoOpenAppliedRef.current = true;
-      setShowSettings(true);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // Track scroll position in the Story Editor content pane to highlight the
-  // matching sidebar item as the user scrolls through the categories
-  useEffect(() => {
-    if (!showSettings) return;
-    const container = contentScrollRef.current;
-    if (!container) return;
-
-    container.scrollTop = 0;
-
-    if (autoOpenSection) {
-      requestAnimationFrame(() => scrollToSection(autoOpenSection));
-    } else {
-      setActiveTab("basic");
-    }
-
-    const handleScroll = () => {
-      const containerTop = container.getBoundingClientRect().top;
-      // The active section is the last one whose top has scrolled up to
-      // (or past) the top of the content pane, walking top to bottom.
-      let currentId: MenuTab | null = null;
-      for (const tab of sections) {
-        const el = sectionRefs.current[tab.id];
-        if (!el) continue;
-        if (el.getBoundingClientRect().top - containerTop <= 24) {
-          currentId = tab.id;
-        } else {
-          break;
-        }
-      }
-      setActiveTab(currentId ?? getSection("basic").id);
-    };
-
-    container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [showSettings]);
 
   // Settings form state
   const [settingsForm, setSettingsForm] = useState<BasicSettingsForm>({
@@ -221,7 +191,7 @@ export default function MenuPage({
   // Advanced editing states
   const [editingLore, setEditingLore] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<MenuTab>("basic");
+  const [activeTab, setActiveTab] = useState<MenuTab>(autoOpenSection ?? "basic");
 
   // Story Editor sections, in the order they're stacked in the scrolling content pane
   const sections: { id: MenuTab; label: string; icon: string }[] = [
@@ -253,20 +223,40 @@ export default function MenuPage({
     });
   };
 
-  const SectionHeading = ({
-    tab,
-  }: {
-    tab: { id: MenuTab; label: string; icon: string };
-  }) => (
-    <div className="flex items-center gap-2.5 mb-4 sm:mb-5">
-      <span className="p-1.5 rounded-lg bg-ys-accent/10 ring-1 ring-ys-accent/20">
-        <DynamicIcon name={tab.icon} className="w-4 h-4 text-ys-accent" />
-      </span>
-      <h4 className="text-base sm:text-lg font-bold text-ys-text">
-        {tab.label}
-      </h4>
-    </div>
-  );
+  // Track scroll position in the Story Editor content pane to highlight the
+  // matching sidebar item as the user scrolls through the categories
+  useEffect(() => {
+    if (!showSettings) return;
+    const container = contentScrollRef.current;
+    if (!container) return;
+
+    container.scrollTop = 0;
+
+    if (autoOpenSection) {
+      requestAnimationFrame(() => scrollToSection(autoOpenSection));
+    }
+
+    const handleScroll = () => {
+      const containerTop = container.getBoundingClientRect().top;
+      // The active section is the last one whose top has scrolled up to
+      // (or past) the top of the content pane, walking top to bottom.
+      let currentId: MenuTab | null = null;
+      for (const tab of sections) {
+        const el = sectionRefs.current[tab.id];
+        if (!el) continue;
+        if (el.getBoundingClientRect().top - containerTop <= 24) {
+          currentId = tab.id;
+        } else {
+          break;
+        }
+      }
+      setActiveTab(currentId ?? getSection("basic").id);
+    };
+
+    container.addEventListener("scroll", handleScroll, { passive: true });
+    return () => container.removeEventListener("scroll", handleScroll);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showSettings]);
 
   const [multiplayerEnabled, setMultiplayerEnabled] = useState<boolean>(
     !!storyData.multiplayer?.enabled,
@@ -343,9 +333,7 @@ export default function MenuPage({
       };
 
       const { saveLocalStory } = await import("../misc/localStoryManager");
-      const newLocalId = `local_${Date.now()}_${Math.random()
-        .toString(36)
-        .substr(2, 9)}`;
+      const newLocalId = makeLocalStoryId();
       await saveLocalStory(newLocalId, copyData);
 
       addNotification(`Saved as "${copyName}"`, "success");
@@ -380,9 +368,7 @@ export default function MenuPage({
 
   const handleStorySpinOff = async (seed: StoryData) => {
     const { saveLocalStory } = await import("../misc/localStoryManager");
-    const newLocalId = `local_${Date.now()}_${Math.random()
-      .toString(36)
-      .substr(2, 9)}`;
+    const newLocalId = makeLocalStoryId();
     await saveLocalStory(newLocalId, seed);
     router.push(`/story?storyId=${newLocalId}`);
   };
@@ -432,15 +418,16 @@ export default function MenuPage({
   const handleExportStory = async () => {
     setExporting(true);
     try {
+      const exportedAt = new Date();
       const exportData = {
         story_name: storyData.story_name,
         player_name: storyData.player_name,
-        exported_at: new Date().toISOString(),
+        exported_at: exportedAt.toISOString(),
         data: storyData,
       };
 
       const { location } = await saveFile(
-        `${storyData.story_name.replace(/[^a-z0-9]/gi, "_")}_${Date.now()}.json`,
+        `${storyData.story_name.replace(/[^a-z0-9]/gi, "_")}_${exportedAt.getTime()}.json`,
         JSON.stringify(exportData, null, 2),
         "application/json",
       );
@@ -648,7 +635,10 @@ export default function MenuPage({
         <h3 className={SECTION_LABEL}>Story</h3>
         <button
           type="button"
-          onClick={() => setShowSettings(true)}
+          onClick={() => {
+            setActiveTab(autoOpenSection ?? "basic");
+            setShowSettings(true);
+          }}
           className={ROW}
         >
           <DynamicIcon name="Settings" className="w-4 h-4 shrink-0 text-ys-muted" />
@@ -1088,8 +1078,8 @@ export default function MenuPage({
                           Enable Multiplayer (Hot-seat)
                         </label>
                         <p className="text-xs text-ys-muted">
-                          Collect multiple player actions (as "&gt; Name:
-                          action") before generating.
+                          Collect multiple player actions (as &quot;&gt; Name:
+                          action&quot;) before generating.
                         </p>
                       </div>
                       <label className="relative inline-flex items-center cursor-pointer">

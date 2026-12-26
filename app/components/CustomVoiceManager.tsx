@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 
 interface CustomVoiceManagerProps {
@@ -18,26 +18,22 @@ const VOICE_ID_HINTS: Record<string, string> = {
     "ElevenLabs voice IDs are ~20-character IDs from your voice library",
 };
 
+export function readCustomVoices(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem("ttsCustomVoices") || "[]");
+    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 export default function CustomVoiceManager({
   onVoicesChange,
   addNotification,
   ttsModel = "elevenlabs",
 }: CustomVoiceManagerProps) {
-  const [customVoices, setCustomVoices] = useState<string[]>([]);
+  const [customVoices, setCustomVoices] = useState(readCustomVoices);
   const [newVoiceInput, setNewVoiceInput] = useState("");
-
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("ttsCustomVoices");
-      if (saved) {
-        try {
-          setCustomVoices(JSON.parse(saved));
-        } catch {
-          setCustomVoices([]);
-        }
-      }
-    }
-  }, []);
 
   const saveCustomVoices = (voices: string[]) => {
     if (typeof window !== "undefined") {

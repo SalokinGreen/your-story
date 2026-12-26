@@ -149,28 +149,53 @@ export default function NotesLibraryTab({
   });
 
   useEffect(() => {
-    loadData();
-  }, []);
+    let cancelled = false;
+    async function loadData() {
+      try {
+        // Random tables live in the notes library now, as `type: "table"`
+        // notes. Anything still sitting in the old tables store is moved over
+        // before the list is read, so the migration is invisible to the user -
+        // they just find their tables among their notes.
+        const migrated = await migrateTablesLibraryToNotes();
+        const notesList = await listLibraryNotes();
+        if (cancelled) return;
+        setNotes(notesList);
+        if (migrated > 0) {
+          addNotification(
+            `Moved ${migrated} table${migrated === 1 ? "" : "s"} into your notes`,
+            "success",
+          );
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error("Error loading notes library:", error);
+        addNotification(`Failed to load notes library: ${message}`, "failure");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void loadData();
+    return () => { cancelled = true; };
+  }, [addNotification]);
 
   useEffect(() => {
     onCountsChange?.(countNotesByFolder(notes));
   }, [notes, onCountsChange]);
 
-  const propScopeKey = scopeKey(scope);
-  useEffect(() => {
+  const [previousScope, setPreviousScope] = useState(scope);
+  if (scopeKey(previousScope) !== scopeKey(scope)) {
+    setPreviousScope(scope);
     setChipFolder(scope);
-    // Keyed on the scope's identity rather than the object itself - scopes are
-    // literals, so a parent re-render would otherwise look like a scope change
-    // and wipe the chip selection out from under the user.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [propScopeKey]);
+  }
 
   // Narrowing the list should start it from the top again, not leave the user
   // scrolled past a page boundary of a list they no longer see.
   const activeScopeKey = scopeKey(activeScope);
-  useEffect(() => {
+  const [pageFilter, setPageFilter] = useState({ search, activeScopeKey });
+  if (search !== pageFilter.search || activeScopeKey !== pageFilter.activeScopeKey) {
+    setPageFilter({ search, activeScopeKey });
     setVisibleCount(PAGE_SIZE);
-  }, [search, activeScopeKey]);
+  }
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -184,31 +209,6 @@ export default function NotesLibraryTab({
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [showMassMoveDropdown]);
-
-  const loadData = async () => {
-    setLoading(true);
-    try {
-      // Random tables live in the notes library now, as `type: "table"`
-      // notes. Anything still sitting in the old tables store is moved over
-      // before the list is read, so the migration is invisible to the user -
-      // they just find their tables among their notes.
-      const migrated = await migrateTablesLibraryToNotes();
-      const notesList = await listLibraryNotes();
-      setNotes(notesList);
-      if (migrated > 0) {
-        addNotification(
-          `Moved ${migrated} table${migrated === 1 ? "" : "s"} into your notes`,
-          "success",
-        );
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error("Error loading notes library:", error);
-      addNotification(`Failed to load notes library: ${message}`, "failure");
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // ============================================
   // Note CRUD

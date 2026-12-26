@@ -1,10 +1,13 @@
 "use client";
 
 import { StoryData, StoryThread } from "../misc/structs";
+import { journalGoals } from "../misc/journalGoals";
 import { useState } from "react";
 import { DynamicIcon } from "../components/DynamicIcon";
 
-export default function GoalsPage(storyData: StoryData) {
+export default function GoalsPage(storyData: StoryData & {
+  onToggleGoal: (id: string) => void;
+}) {
   const [expandedGoalId, setExpandedGoalId] = useState<string | null>(null);
   const [expandedThreadId, setExpandedThreadId] = useState<string | null>(null);
 
@@ -38,18 +41,15 @@ export default function GoalsPage(storyData: StoryData) {
     );
   }
 
-  const activeGoals = storyData.goals?.filter((g) => g.active) || [];
-  const inactiveGoals = storyData.goals?.filter((g) => !g.active) || [];
+  const goals = journalGoals(storyData.goals);
+  const activeGoals = goals.filter((g) => g.active);
+  const inactiveGoals = goals.filter((g) => !g.active);
   const completedGoals = activeGoals.filter((g) => g.fulfilled);
   const ongoingGoals = activeGoals.filter((g) => !g.fulfilled);
 
   const toggleGoalActive = (goalId: string) => {
-    const goal = storyData.goals?.find((g) => g.id === goalId);
-    if (goal) {
-      goal.active = !goal.active;
-      // Force re-render by updating state
-      setExpandedGoalId(null);
-    }
+    storyData.onToggleGoal(goalId);
+    setExpandedGoalId(null);
   };
 
   const toggleExpanded = (goalId: string) => {
@@ -75,13 +75,9 @@ export default function GoalsPage(storyData: StoryData) {
               </h3>
               <div className="space-y-3">
                 {ongoingGoals.map((goal) => {
-                  if (!goal.id) {
-                    console.error("Goal missing id:", goal);
-                    goal.id = `goal-${Math.random()}`; // Fallback ID
-                  }
                   return (
                     <div
-                      key={goal.id || `goal-${goal.title}-${Math.random()}`}
+                      key={goal.id}
                       className="flex flex-col gap-3 p-4 rounded-xl border border-ys-accent/30 bg-ys-accent/[0.06] backdrop-blur-md transition-all card-interactive hover:shadow-[0_4px_16px_color-mix(in_srgb,var(--ys-accent)_15%,transparent)]"
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -142,15 +138,9 @@ export default function GoalsPage(storyData: StoryData) {
               </h3>
               <div className="space-y-3">
                 {completedGoals.map((goal) => {
-                  if (!goal.id) {
-                    console.error("Goal missing id:", goal);
-                  }
                   return (
                     <div
-                      key={
-                        goal.id ||
-                        `goal-completed-${goal.title}-${Math.random()}`
-                      }
+                      key={goal.id}
                       className="flex flex-col gap-3 p-4 rounded-xl border border-ys-success/30 bg-ys-success/[0.06] backdrop-blur-md transition-all card-interactive hover:shadow-[0_4px_16px_color-mix(in_srgb,var(--ys-success)_15%,transparent)]"
                     >
                       <div className="flex items-start justify-between gap-3">
@@ -215,15 +205,9 @@ export default function GoalsPage(storyData: StoryData) {
               </h3>
               <div className="space-y-3">
                 {inactiveGoals.map((goal) => {
-                  if (!goal.id) {
-                    console.error("Goal missing id:", goal);
-                  }
                   return (
                     <div
-                      key={
-                        goal.id ||
-                        `goal-inactive-${goal.title}-${Math.random()}`
-                      }
+                      key={goal.id}
                       className="flex flex-col gap-3 p-4 rounded-xl border border-ys-border bg-ys-surface backdrop-blur-md opacity-70 transition-all card-interactive hover:shadow-[0_4px_12px_color-mix(in_srgb,var(--ys-accent)_8%,transparent)]"
                     >
                       <div className="flex items-start justify-between gap-3">

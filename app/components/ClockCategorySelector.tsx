@@ -47,11 +47,7 @@ export function ClockCategorySelector({
   const itemSpacing = 68; // Pixels between items
 
   // Sync local index with prop when closed
-  useEffect(() => {
-    if (!isOpen) {
-      setLocalIndex(currentIndex);
-    }
-  }, [currentIndex, isOpen]);
+  if (!isOpen && localIndex !== currentIndex) setLocalIndex(currentIndex);
 
   // Smoothly animate the offset back to 0 (with momentum support)
   useEffect(() => {

@@ -190,6 +190,13 @@ export default function DiceThrowModal({
   const [settledFaces, setSettledFaces] = useState<number[][] | null>(null);
 
   // Android back is the Skip button: a null answer (decision 133).
+  const [previousRequest, setPreviousRequest] = useState(request);
+  if (request !== previousRequest) {
+    setPreviousRequest(request);
+    setSettledFaces(null);
+    setPhase("loading");
+  }
+
   useBackHandler(!!request, () => onResolve(null));
 
   // One colour per pool, stable for as long as this request is on screen.
@@ -244,7 +251,6 @@ export default function DiceThrowModal({
     if (!request) return;
 
     const token = ++requestTokenRef.current;
-    setSettledFaces(null);
 
     if (
       request.groups.length === 0 ||
@@ -258,7 +264,6 @@ export default function DiceThrowModal({
       return;
     }
 
-    setPhase("loading");
     rollPromiseRef.current = null;
     getDiceBox()
       .then(async (diceBox) => {

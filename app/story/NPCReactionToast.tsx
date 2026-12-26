@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useEffectEvent } from "react";
 import { NPCReaction } from "../misc/structs";
 import { StoredPortrait } from "../components/StoryImage";
 
@@ -16,31 +16,19 @@ export default function NPCReactionToast({
   const [isExiting, setIsExiting] = useState(false);
   const [progress, setProgress] = useState(100);
 
-  // Auto-dismiss after 4 seconds with progress
+  const dismiss = useEffectEvent(onDismiss);
   useEffect(() => {
-    const duration = 4000;
-    const interval = 50;
-    const step = (interval / duration) * 100;
-
-    const timer = setInterval(() => {
-      setProgress((prev) => {
-        if (prev <= 0) {
-          handleDismiss();
-          return 0;
-        }
-        return prev - step;
-      });
-    }, interval);
-
-    return () => clearInterval(timer);
-  }, []);
-
-  const handleDismiss = () => {
-    setIsExiting(true);
-    setTimeout(() => {
-      onDismiss();
-    }, 300);
-  };
+    if (isExiting) {
+      const timeout = setTimeout(() => dismiss(), 300);
+      return () => clearTimeout(timeout);
+    }
+    const timer = setInterval(() => setProgress((prev) => Math.max(0, prev - 1.25)), 50);
+    const timeout = setTimeout(() => setIsExiting(true), 4000);
+    return () => {
+      clearInterval(timer);
+      clearTimeout(timeout);
+    };
+  }, [isExiting]);
 
   return (
     <div
@@ -61,7 +49,7 @@ export default function NPCReactionToast({
         }
         hover:bg-ys-text/10
       `}
-      onClick={handleDismiss}
+      onClick={() => setIsExiting(true)}
       style={{
         animation: isExiting ? "" : "slideInRight 0.3s ease-out",
       }}
@@ -126,8 +114,8 @@ export default function NPCReactionToast({
 
 // Container for multiple NPC reactions
 interface NPCReactionContainerProps {
-  reactions: NPCReaction[];
-  onDismissReaction: (index: number) => void;
+  reactions: (NPCReaction & { toastId: number })[];
+  onDismissReaction: (id: number) => void;
 }
 
 export function NPCReactionContainer({
@@ -138,11 +126,11 @@ export function NPCReactionContainer({
 
   return (
     <div className="fixed bottom-20 right-4 z-50 flex flex-col-reverse gap-3 pointer-events-none">
-      {reactions.map((reaction, index) => (
+      {reactions.map((reaction) => (
         <NPCReactionToast
-          key={`${reaction.npcId}-${index}-${Date.now()}`}
+          key={reaction.toastId}
           reaction={reaction}
-          onDismiss={() => onDismissReaction(index)}
+          onDismiss={() => onDismissReaction(reaction.toastId)}
         />
       ))}
       <style jsx global>{`

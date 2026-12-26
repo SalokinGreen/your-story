@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useMemo, useRef } from "react";
 import {
   StoryData,
   MemoryEntry,
@@ -33,9 +33,6 @@ import {
   getEffectiveNarrationModelKey,
   getEffectiveTiers,
   MAX_TIER3_CALLS_PER_SCENE,
-  NARRATION_MODEL_KEY,
-  REASONING_TIERS,
-  SCENE_BASELINE_TIER,
 } from "../misc/reasoningTiers";
 
 interface ContextViewerProps {
@@ -325,20 +322,6 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
   const { addNotification } = useNotification();
   const { ref: panelRef, height: panelHeight } =
     useFitToViewport<HTMLDivElement>();
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
-  const [choicesMessages, setChoicesMessages] = useState<ChatMessage[]>([]);
-  const [estimatedTokens, setEstimatedTokens] = useState(0);
-  const [gmModelConfig, setGmModelConfig] = useState(
-    getModelConfig(REASONING_TIERS[SCENE_BASELINE_TIER].modelKey),
-  );
-  const [narrationModelKey, setNarrationModelKey] = useState<string>(
-    NARRATION_MODEL_KEY,
-  );
-  const [tierPreview, setTierPreview] = useState<{
-    tier: number;
-    label: string;
-    ambiguous: boolean;
-  } | null>(null);
   const [showRawJSON, setShowRawJSON] = useState(false);
   const [showInfo, setShowInfo] = useState(false);
   const [showLayers, setShowLayers] = useState(true);
@@ -368,7 +351,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
     }
   };
 
-  useEffect(() => {
+  const { messages, choicesMessages, estimatedTokens, gmModelConfig, narrationModelKey, tierPreview } = useMemo(() => {
     // Match the real generation pipeline's setting source (see page.tsx's
     // handleCustomInput): the "Memory Size" slider persists here, not via a
     // model preset - the old aiPreset/aiModelTools scheme this viewer used
@@ -407,21 +390,11 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
 
     const gmModel = String(resolved.modelKey);
     const gmConfig = getModelConfig(gmModel);
-    setGmModelConfig(gmConfig);
-    setNarrationModelKey(String(getEffectiveNarrationModelKey()));
-    setTierPreview({
+    const tierPreview = {
       tier: resolved.tier,
       label: describeTier(resolved),
       ambiguous,
-    });
-
-    console.log("🔍 Context Viewer Debug:", {
-      modelName: gmConfig.name,
-      maxTokens: gmConfig.maxTokens,
-      sceneParts: storyData.scene.parts.length,
-      memoryEntries: storyData.memory.length,
-      loreEntries: storyData.lore.filter((l) => l.on !== false).length,
-    });
+    };
 
     // Mirror generateStoryTurn's carry-forward logic (generation.ts) exactly,
     // so the previewed prompt below actually shows the "## OBSERVER
@@ -466,7 +439,6 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
       drawer: storyData.sessionZeroActive ? undefined : "preview",
     });
     const contextMessages = gmPrompt.messages;
-    setMessages(contextMessages);
 
     // Estimate tokens (rough approximation: 1 token ≈ 4 characters)
     const totalChars = contextMessages.reduce(
@@ -474,7 +446,6 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
       0,
     );
     const estimatedTokenCount = Math.ceil(totalChars / 4);
-    setEstimatedTokens(estimatedTokenCount);
 
     // Choices stage preview (runs alongside the GM stage in the real
     // pipeline to draft the player's next options). Uses the most recent
@@ -484,6 +455,7 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
     const lastAssistantPart = [...storyData.scene.parts]
       .reverse()
       .find((p) => !p.user);
+    let choicesMessages: ChatMessage[];
     try {
       const choicesPrompt = buildChoicesPrompt({
         storyData,
@@ -491,28 +463,19 @@ export default function ContextViewer({ storyData }: ContextViewerProps) {
           lastAssistantPart?.content ||
           "(preview - no narration generated yet)",
       });
-      setChoicesMessages(choicesPrompt.messages);
+      choicesMessages = choicesPrompt.messages;
     } catch {
-      setChoicesMessages([]);
+      choicesMessages = [];
     }
 
-    console.log("📊 Context Statistics:", {
-      totalMessages: contextMessages.length,
-      totalChars,
+    return {
+      messages: contextMessages,
+      choicesMessages,
       estimatedTokens: estimatedTokenCount,
-      utilizationPercent:
-        ((estimatedTokenCount / gmConfig.maxTokens) * 100).toFixed(1) + "%",
-      availableSceneParts: storyData.scene.parts.length,
-      messagesBreakdown: contextMessages.map((msg, i) => ({
-        index: i,
-        role: msg.role,
-        chars: msg.content.length,
-        tokens: Math.ceil(msg.content.length / 4),
-        preview:
-          msg.content.substring(0, 100) +
-          (msg.content.length > 100 ? "..." : ""),
-      })),
-    });
+      gmModelConfig: gmConfig,
+      narrationModelKey: String(getEffectiveNarrationModelKey()),
+      tierPreview,
+    };
   }, [storyData]);
 
   const formatRole = (role: ChatMessage["role"]) => {

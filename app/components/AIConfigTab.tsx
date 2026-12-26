@@ -374,7 +374,6 @@ export default function AIConfigTab() {
     return "";
   });
 
-  const [isLoadingSettings, setIsLoadingSettings] = useState(false);
   const [hasLoadedSettings, setHasLoadedSettings] = useState(() => {
     // Check if we've already loaded settings this session
     if (typeof window !== "undefined") {
@@ -382,6 +381,8 @@ export default function AIConfigTab() {
     }
     return false;
   });
+
+  const [isLoadingSettings, setIsLoadingSettings] = useState(!hasLoadedSettings);
 
   // Recent reasoning-tier calls, for cost-tuning visibility (replaces the old
   // per-model coin-cost estimate UI). Sourced from the existing session log
@@ -411,7 +412,6 @@ export default function AIConfigTab() {
   // Load settings from local storage (AI config) - only once per session
   useEffect(() => {
     if (!hasLoadedSettings) {
-      setIsLoadingSettings(true);
       getUserSettings()
         .then((settings) => {
           if (settings?.ai_config) {
@@ -453,6 +453,7 @@ export default function AIConfigTab() {
   useEffect(() => {
     if (typeof window !== "undefined" && hasLoadedSettings) {
       localStorage.setItem("customMaxContext", customMaxContext.toString());
+      localStorage.setItem("customMaxOutput", customMaxOutput.toString());
       // Every GM round resends this whole budget, so it's the biggest single
       // lever on a turn's cost - let the cost panel above re-price itself.
       notifyTurnCostInputsChanged();
@@ -468,24 +469,7 @@ export default function AIConfigTab() {
       }, 1000); // Debounce 1 second
       return () => clearTimeout(timeoutId);
     }
-  }, [customMaxContext, hasLoadedSettings]);
-
-  useEffect(() => {
-    if (typeof window !== "undefined" && hasLoadedSettings) {
-      localStorage.setItem("customMaxOutput", customMaxOutput.toString());
-      const timeoutId = setTimeout(() => {
-        const aiConfig: AIConfig = {
-          currentPreset: "auto",
-          customMaxContext:
-            customMaxContext !== 36000 ? customMaxContext : undefined,
-          customMaxOutput:
-            customMaxOutput !== 8000 ? customMaxOutput : undefined,
-        };
-        updateUserSettings({ ai_config: aiConfig });
-      }, 1000); // Debounce 1 second
-      return () => clearTimeout(timeoutId);
-    }
-  }, [customMaxOutput, hasLoadedSettings]);
+  }, [customMaxContext, customMaxOutput, hasLoadedSettings]);
 
   if (isLoadingSettings) {
     return (

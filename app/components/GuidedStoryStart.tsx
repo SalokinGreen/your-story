@@ -1,5 +1,6 @@
 "use client";
 
+import { useHydrated } from "../misc/useHydrated";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { StaticIcon } from "./StaticIcon";
@@ -127,13 +128,15 @@ type WizardStep = "count" | "player" | "ready";
  */
 export default function GuidedStoryStart() {
   const router = useRouter();
-  // Shareable invite link (?join=CODE[&provider=BACKEND]). Read from the URL in
-  // an effect rather than via useSearchParams so the statically-prerendered
-  // home page doesn't need a Suspense boundary / client bailout.
-  const [inviteCode, setInviteCode] = useState<string | undefined>(undefined);
-  const [inviteBackend, setInviteBackend] = useState<MPBackend | undefined>(
-    undefined,
-  );
+  // Capture the initial URL once, but open the dialog only after hydration.
+  const hydrated = useHydrated();
+  const [invite] = useState(() => {
+    const params = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
+    const code = params.get("join") || undefined;
+    const raw = params.get("provider") ?? params.get("backend");
+    const backends: MPBackend[] = ["torrent", "nostr", "mqtt", "peerjs"];
+    return { code, backend: code ? backends.find((value) => value === raw) : undefined };
+  });
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<WizardStep>("count");
   const [playerIndex, setPlayerIndex] = useState(0);
@@ -144,7 +147,7 @@ export default function GuidedStoryStart() {
   );
   const [attachedLore, setAttachedLore] = useState<StoryLore[]>([]);
   const [diceMode, setDiceMode] = useState<DiceMode>("ai");
-  const [showJoinGameModal, setShowJoinGameModal] = useState(false);
+  const [showJoinGameModal, setShowJoinGameModal] = useState(!!invite.code);
   // "Play Online" path: you set up only your own profile and host a room others
   // join over the internet (they build their own profiles on join), rather than
   // seating a fixed couch party up front.
@@ -171,22 +174,6 @@ export default function GuidedStoryStart() {
       return () => clearTimeout(timer);
     }
   }, [open, step, playerIndex]);
-
-  // Parse a shareable invite link once on mount and, if present, open the join
-  // modal prefilled so a fresh visitor lands straight on the join screen.
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get("join");
-    if (!code) return;
-    const VALID_BACKENDS: MPBackend[] = ["torrent", "nostr", "mqtt", "peerjs"];
-    const raw = params.get("provider") ?? params.get("backend") ?? undefined;
-    setInviteCode(code);
-    setInviteBackend(
-      VALID_BACKENDS.includes(raw as MPBackend) ? (raw as MPBackend) : undefined,
-    );
-    setShowJoinGameModal(true);
-  }, []);
 
   const openWizard = () => {
     setStep("count");
@@ -371,10 +358,10 @@ export default function GuidedStoryStart() {
       </div>
 
       <JoinGameModal
-        isOpen={showJoinGameModal}
+        isOpen={hydrated && showJoinGameModal}
         onClose={() => setShowJoinGameModal(false)}
-        initialCode={inviteCode}
-        initialBackend={inviteBackend}
+        initialCode={invite.code}
+        initialBackend={invite.backend}
       />
 
       {/* Setup wizard modal */}

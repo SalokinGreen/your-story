@@ -1,8 +1,9 @@
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 import path from "path";
 
 export default defineConfig({
   test: {
+    exclude: [...configDefaults.exclude, ".claude/worktrees/**"],
     environment: "node",
     setupFiles: ["./tests/setup.ts"],
     // Several sessions build and test on this machine at once, and a few

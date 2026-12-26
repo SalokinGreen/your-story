@@ -1391,7 +1391,7 @@ export default function PDFImporter({
   }, []);
 
   // Use a saved import
-  const useSavedImport = useCallback(
+  const loadSavedImport = useCallback(
     (imp: SavedPDFImport) => {
       onImportComplete({
         lore: imp.lore,
@@ -3141,7 +3141,7 @@ export default function PDFImporter({
     setEstimatedCost((prev) => prev - estimateOCRCostUSD(filePages));
   };
 
-  const resetState = () => {
+  function resetState() {
     setStep("idle");
     setProgress(0);
     setStatusMessage("");
@@ -3163,7 +3163,7 @@ export default function PDFImporter({
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-  };
+  }
 
   const getStepIcon = () => {
     switch (step) {
@@ -4189,7 +4189,7 @@ export default function PDFImporter({
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            useSavedImport(imp);
+                                            loadSavedImport(imp);
                                           }}
                                           className="flex-1 px-3 py-2 text-sm rounded-lg transition-colors flex items-center justify-center gap-1.5 bg-ys-success/15 text-ys-success border border-ys-success/40 hover:bg-ys-success/25"
                                         >

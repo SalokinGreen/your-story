@@ -11,13 +11,10 @@ export default function LogViewer() {
   const { ref: panelRef, height: panelHeight } =
     useFitToViewport<HTMLDivElement>();
   const { addNotification } = useNotification();
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [logs, setLogs] = useState<LogEntry[]>(() => logger.getLogs());
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Initial load
-    setLogs(logger.getLogs());
-
     // Listen for updates
     const handleUpdate = () => {
       setLogs(logger.getLogs());

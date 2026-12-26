@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { DynamicIcon } from "@/app/components/DynamicIcon";
 import { IconPicker } from "@/app/components/IconPicker";
 import { LocalFolder } from "@/app/misc/localFolderManager";
@@ -33,11 +33,13 @@ export default function FolderActionSheet({
   const [icon, setIcon] = useState(folder.icon);
   const [color, setColor] = useState(folder.color);
 
-  useEffect(() => {
+  const [editingId, setEditingId] = useState(folder.id);
+  if (editingId !== folder.id) {
+    setEditingId(folder.id);
     setName(folder.name);
     setIcon(folder.icon);
     setColor(folder.color);
-  }, [folder]);
+  }
 
   const dirty =
     name.trim() !== folder.name || icon !== folder.icon || color !== folder.color;
