@@ -21,6 +21,8 @@ const isStandaloneBuild = process.env.NEXT_PUBLIC_STANDALONE === "true";
 const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_APP_VERSION: appVersion },
   turbopack: {},
+  // `next dev` would otherwise write an AGENTS.md into the repository.
+  agentRules: false,
   allowedDevOrigins: ["10.0.0.198"],
   ...(isStandaloneBuild
     ? {
