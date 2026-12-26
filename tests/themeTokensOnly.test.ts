@@ -59,6 +59,7 @@ const TOKENISED_TSX: string[] = [
   "app/story/StoryHeader.tsx",
   "app/story/StoryMenuSheet.tsx",
   "app/story/NPCReactionToast.tsx",
+  "app/story/RecentFaces.tsx",
   "app/components/CombatDisplay.tsx",
   "app/components/SyncIndicator.tsx",
   "app/components/NetStatusBadge.tsx",

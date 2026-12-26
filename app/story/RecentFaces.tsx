@@ -1,5 +1,7 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { DynamicIcon } from "../components/DynamicIcon";
 import { useStoredImage } from "../components/StoryImage";
+import { useBackHandler } from "../misc/useBackHandler";
 import { faceWindow, readWindow, type RecentFace } from "../misc/recentFaces";
 
 const positions = ["Above narration", "Above reply", "Beside narration", "Hide"];
@@ -14,7 +16,10 @@ export function useCastPreferences() {
     }
   });
   const [size, setSize] = useState(readWindow);
+  // Moving the row remounts it, so the new one takes focus back.
+  const refocus = useRef(false);
   function change(position: number, turns: number) {
+    refocus.current = position !== placement;
     setPlacement(position);
     setSize(faceWindow(turns));
     try {
@@ -24,7 +29,13 @@ export function useCastPreferences() {
       /* Session-only when device storage is disabled. */
     }
   }
-  return { placement, size, change };
+  // True once after a move.
+  function takeRefocus() {
+    const due = refocus.current;
+    refocus.current = false;
+    return due;
+  }
+  return { placement, size, change, takeRefocus };
 }
 
 function Picture({ face, large = false }: { face: RecentFace; large?: boolean }) {
@@ -50,33 +61,55 @@ function Picture({ face, large = false }: { face: RecentFace; large?: boolean })
           onError={() => setFailed((old) => [...old, src])}
         />
       ) : (
-        face.symbol || Array.from(face.label)[0]
+        face.symbol ? (
+          <DynamicIcon name={face.symbol} className={large ? "size-16" : "size-6"} />
+        ) : (
+          Array.from(face.label)[0]
+        )
       )}
     </span>
   );
 }
 
-export function RecentFaces({
+type PanelProps = ReturnType<typeof useCastPreferences> & {
+  faces: RecentFace[];
+  typing: boolean;
+  repair?: (id: string) => void;
+};
+
+// Empty means nothing on screen, and the panel's viewer state goes with it.
+export function RecentFaces(props: PanelProps) {
+  return props.faces.length ? <CastPanel {...props} /> : null;
+}
+
+function CastPanel({
   faces,
   placement,
   size,
   change,
   typing,
   repair,
-}: ReturnType<typeof useCastPreferences> & {
-  faces: RecentFace[];
-  typing: boolean;
-  repair?: (id: string) => void;
-}) {
+  takeRefocus,
+}: PanelProps) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const opener = useRef<HTMLButtonElement>(null);
   const [selected, select] = useState<RecentFace>();
+  const [isOpen, setOpen] = useState(false);
+  // Escape, the backdrop, Close and Android back all end in the dialog's own
+  // close event, which is what clears the state.
+  useBackHandler(isOpen, () => dialog.current?.close());
+  useEffect(() => {
+    if (takeRefocus()) opener.current?.focus();
+    // On mount only: the row has just arrived in its new place.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const side = placement === 2;
   const collapsed = placement === 3 || (placement === 1 && typing);
   function open(face?: RecentFace) {
     select(face);
+    setOpen(true);
     dialog.current?.showModal();
   }
-  if (!faces.length) return null;
   const tiles = faces.map((face) => (
     <button
       type="button"
@@ -98,6 +131,7 @@ export function RecentFaces({
       }
     >
       <button
+        ref={opener}
         type="button"
         className="block min-h-9 w-full px-3 text-left text-xs font-semibold text-ys-accent"
         aria-haspopup="dialog"
@@ -118,12 +152,13 @@ export function RecentFaces({
       )}
       <dialog
         ref={dialog}
+        onClose={() => setOpen(false)}
         aria-label={selected?.label ?? "Recently mentioned"}
         onClick={(e) => {
           if (e.target === e.currentTarget) dialog.current?.close();
         }}
         onKeyDown={(e) => e.stopPropagation()}
-        className="fixed inset-x-0 bottom-0 top-auto mx-auto max-h-[85dvh] w-full max-w-sm overflow-auto rounded-t-2xl bg-ys-surface text-ys-text backdrop:bg-black/50 md:inset-0 md:m-auto md:rounded-2xl"
+        className="fixed inset-x-0 bottom-0 top-auto mx-auto max-h-[85dvh] w-full max-w-sm overflow-auto rounded-t-2xl bg-ys-surface text-ys-text backdrop:bg-ys-bg/80 md:inset-0 md:m-auto md:rounded-2xl"
       >
         <div className="space-y-3 p-4">
           <div className="flex items-center justify-between gap-2">

@@ -67,8 +67,10 @@ interface StoryProps {
   // Local story id (see localStoryManager.ts) - scopes the persistent TTS
   // audio cache (ttsAudioCache.ts) to this story. Omitted only for the
   // handful of placeholder/setup flows that never render TTSControls.
-  viewingPartIndex?: number | null;
   storyId?: string;
+  // The turn picked with the feed's back/forward arrows; the recently
+  // mentioned row ends there.
+  viewingPartIndex?: number | null;
   storyText: string;
   choices: Choices;
   input: Record<string, boolean>;
@@ -1157,7 +1159,10 @@ export default function Story({
       faces={atLiveEdge ? currentPortraits(faces, storyData) : faces}
       typing={typing}
       repair={atLiveEdge && netSession?.role !== "guest" && onOpenNote
-        ? id => onOpenNote("npc", id) : undefined}
+        ? id => {
+          // A deleted NPC has no sheet to open.
+          if (storyData.npcs?.some(n => n.id === id)) onOpenNote("npc", id);
+        } : undefined}
     />
   );
 

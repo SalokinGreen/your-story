@@ -1,6 +1,6 @@
 "use client";
 
-// Settings -> Images (docs/image-generation-design.md Â§6, decisions 54-57, 61):
+// Settings -> Images (docs/image-generation-design.md §6, decisions 54-57, 61):
 // the switch for the GM's pictures, the per-scene cap, the provider, and the
 // model for each kind of picture. The fal key is on the API Keys tab and is
 // never synced (decision 58); the per-story art style, the space used and
