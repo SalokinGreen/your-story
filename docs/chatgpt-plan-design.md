@@ -1,7 +1,9 @@
 # Playing on your ChatGPT plan inside the app (design)
 
-**Status:** proposal, 2026-12-26 (decision 267 asked for this design). The
-test script is built (section 6); nothing in the app is. No code until the author says so.
+**Status:** accepted 2026-12-26 (decision 269). The test script is built
+(section 6); nothing in the app is. Plan:
+[chatgpt-plan-implementation-plan.md](chatgpt-plan-implementation-plan.md),
+which has Rust make the requests, so no token reaches the webview.
 
 ## 1. What was asked
 
