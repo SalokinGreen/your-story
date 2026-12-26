@@ -494,5 +494,5 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 
 | # | question | decision |
 |---|---|---|
-| 266 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
-| 267 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |
+| 271 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
+| 272 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |

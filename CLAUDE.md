@@ -1543,7 +1543,7 @@ guest sees "Picture on the host's screen" (decision 60; guests are PR I2).
   any call (no Web Locks, no automatic work). `withPortraitLock` keeps manual,
   automatic and GM portraits of one person from overlapping. Restart forgets
   a story's attempts (`forgetPortraitAttempts`).
-- **Built-in portraits** (decisions 266–267, `docs/starter-portraits-plan.md`):
+- **Built-in portraits** (decisions 271–272, `docs/starter-portraits-plan.md`):
   `public/portraits/<character id>.webp` (512×620), listed in
   `app/misc/systems/portraits.ts`. A starter's NPCs carry the path in
   `custom_symbol_url`, its pre-made heroes in `Preset.portrait`, copied to

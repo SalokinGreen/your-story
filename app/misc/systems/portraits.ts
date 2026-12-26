@@ -1,4 +1,4 @@
-// The portraits shipped with the built-in starters (decisions 266-267): static
+// The portraits shipped with the built-in starters (decisions 271-272): static
 // files in public/portraits/, so they work offline in the native apps. Only the
 // path is ever stored on a story.
 import type { BuiltinAdventure } from "./types";

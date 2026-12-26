@@ -1,5 +1,5 @@
 // Stories started before the starters had portraits gain them on load
-// (decision 266). Apart from portraits.ts so the systems can import that one
+// (decision 271). Apart from portraits.ts so the systems can import that one
 // without a cycle.
 import type { StoryData } from "../structs";
 import { BUILTIN_SYSTEMS } from "./index";

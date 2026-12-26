@@ -1,6 +1,6 @@
 # Built-in portraits for the four starters: plan
 
-2026-12-26. Approved by the author (decisions 266, 267); built. The author approved the
+2026-12-26. Approved by the author (decisions 271, 272); built. The author approved the
 64 pictures made first, all kept ("Approve all 64"), and then the last three
 ("Add all three"). All 67 are in. Master `a3a48230`.
 
@@ -63,7 +63,7 @@ portraits today, so nothing changes there.
    every file has a character.
 3. NPCs and heroes, then loading old stories and the GM refusal, with tests.
 4. `engine-review`, the standalone build, screenshots at desktop and phone
-   width, `docs/decisions.md` (from 266) and `CLAUDE.md`.
+   width, `docs/decisions.md` (from 271) and `CLAUDE.md`.
 5. Not covered: a look in a built desktop or Android app unless you ask for it
    (it would go in `docs/pending_tests.md` otherwise).
 
