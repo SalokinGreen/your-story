@@ -42,20 +42,23 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
 
   const next = queue[0];
   const timed = notifications.find((item) => (item.duration ?? 0) > 0);
+  // Expiry has its own effect: a message joining the queue must not restart
+  // the time already running on the one being shown.
   useEffect(() => {
-    if (timed?.duration) {
-      const timer = setTimeout(() => removeNotification(timed.id), timed.duration);
-      return () => clearTimeout(timer);
-    }
-    if (!next) return;
-    // Appending to the queue must not restart this timer or schedule duplicates.
+    if (!timed?.duration) return;
+    const timer = setTimeout(() => removeNotification(timed.id), timed.duration);
+    return () => clearTimeout(timer);
+  }, [timed, removeNotification]);
+
+  useEffect(() => {
+    if (timed || !next) return;
     const timer = setTimeout(() => {
       const notification = { ...next, id: Math.random().toString(36).slice(2, 9) };
       setNotifications((prev) => [...prev, notification]);
       setQueue((prev) => prev.slice(1));
     }, 300);
     return () => clearTimeout(timer);
-  }, [next, timed, removeNotification]);
+  }, [next, timed]);
 
   const addNotification = useCallback(
     (message: string, type: NotificationType, duration = 4000) => {
