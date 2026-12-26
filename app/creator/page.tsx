@@ -392,9 +392,11 @@ function CreatorPage() {
   );
 }
 
+// The page reads saved settings while it first renders, so it waits for the
+// browser. It is not keyed on ?edit=: the first save adds that parameter, and a
+// remount would drop the Designer's conversation.
 function CreatorRoute() {
-  const edit = useSearchParams().get("edit");
-  return useHydrated() ? <CreatorPage key={edit} /> : null;
+  return useHydrated() ? <CreatorPage /> : null;
 }
 
 export default function CreatorPageWrapper() {

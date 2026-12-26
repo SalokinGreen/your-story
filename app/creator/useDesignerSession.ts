@@ -149,6 +149,8 @@ export function useDesignerSession({
   /** Provider-format transcript, including tool calls/results. */
   const historyRef = useRef<ChatMessage[]>([]);
   const abortRef = useRef<AbortController | null>(null);
+  /** The id the first save of a new adventure was given here. */
+  const createdIdRef = useRef<string | null>(null);
   /** Mirrors `draft` so the tool loop reads current state without re-rendering. */
   const draftRef = useRef<AdventureDraft>(draft);
 
@@ -159,7 +161,9 @@ export function useDesignerSession({
   // Load an existing adventure for editing.
   useEffect(() => {
     let cancelled = false;
-    if (!adventureId) return;
+    // The first save puts its own id in the URL. That is the adventure already
+    // on screen, so reloading it would throw the conversation away.
+    if (!adventureId || adventureId === createdIdRef.current) return;
     (async () => {
       try {
         const stored = await getLocalAdventure(adventureId);
@@ -427,6 +431,7 @@ export function useDesignerSession({
       `local:${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
     try {
       await saveLocalAdventure(id, draftToAdventure(current));
+      if (!savedId) createdIdRef.current = id;
       setSavedId(id);
       setDirty(false);
       return id;
