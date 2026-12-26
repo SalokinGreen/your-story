@@ -8,6 +8,8 @@
 
 import { MYTHIC_TOOLS } from "@/app/misc/mythicTools";
 
+import type { ToolParamSchema } from "./toolValidation";
+
 export interface ToolSchema {
   type: "function";
   function: {
@@ -15,7 +17,7 @@ export interface ToolSchema {
     description: string;
     parameters: {
       type: "object";
-      properties: Record<string, any>;
+      properties: Record<string, ToolParamSchema>;
       required?: string[];
     };
   };

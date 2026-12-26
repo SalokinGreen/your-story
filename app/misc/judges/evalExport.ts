@@ -123,7 +123,8 @@ function fromStory(story: Partial<StoryData>, options: ExportOptions): ExportRes
     }
   }
 
-  const typed = (part.gmToolCalls ?? []).filter(
+  const saved: unknown[] = part.gmToolCalls ?? [];
+  const typed = saved.filter(
     (r): r is Record<string, unknown> =>
       isRecord(r) && typeof r.toolName === "string" && typeof r.toolCallId === "string",
   );
