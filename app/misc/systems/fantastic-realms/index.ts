@@ -27,6 +27,7 @@ import {
   FANTASTIC_REALMS_SHEET_TEMPLATE,
 } from "./sheet";
 import { buildWolfwillowCrossing } from "./starters/wolfwillow-crossing";
+import { withPortraits } from "../portraits";
 import { CROSSROADS_NOTE, CROSSROADS_SCOPE } from "./world/crossroads";
 import { FANTASTIC_REALMS_RESTS, REALM_NOTES, REALM_TABLE_NOTES } from "./world/realms";
 import { TABLE_NOTES } from "./world/tables";
@@ -85,7 +86,7 @@ export const FANTASTIC_REALMS: BuiltinSystem = {
       ...FANTASTIC_REALMS_RULES_NOTES,
       ...FANTASTIC_REALMS_WORLD_NOTES,
     ]),
-  ],
+  ].map(withPortraits),
   sheetTemplate: FANTASTIC_REALMS_SHEET_TEMPLATE,
   creationNoteId: "builtin:fantastic-realms:character-creation",
   creationSteps: FANTASTIC_REALMS_CREATION_STEPS,

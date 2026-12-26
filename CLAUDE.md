@@ -1543,6 +1543,17 @@ guest sees "Picture on the host's screen" (decision 60; guests are PR I2).
   any call (no Web Locks, no automatic work). `withPortraitLock` keeps manual,
   automatic and GM portraits of one person from overlapping. Restart forgets
   a story's attempts (`forgetPortraitAttempts`).
+- **Built-in portraits** (decisions 266–267, `docs/starter-portraits-plan.md`):
+  `public/portraits/<character id>.webp` (512×620), listed in
+  `app/misc/systems/portraits.ts`. A starter's NPCs carry the path in
+  `custom_symbol_url`, its pre-made heroes in `Preset.portrait`, copied to
+  `StoryData.playerPortraitUrl` when one is chosen; a portrait made in play
+  (`portraitImageId`, `playerPortraitImageId`) still wins everywhere, automatic
+  portraits skip anyone who has one, and `generate_image` refuses to repaint
+  one. Older stories gain them on load (`loadPortraits.ts`, same id and name,
+  nothing set is replaced). Only the path is stored; party phones show none.
+  `tests/systems.portraits.test.ts` holds the files, the list and the casts
+  together.
 - **Not built yet: reference pictures (S7).** `resolveReferencePictures` is the
   stub; it waits on the live fal checks in `docs/pending_tests.md`.
 
@@ -2024,7 +2035,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (263 files and 4,504 tests on 2026-12-26 after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

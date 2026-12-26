@@ -502,13 +502,13 @@ export default function NPCsPage(props: NPCsPageProps) {
                     <StoredPortrait
                       imageId={npc.portraitImageId}
                       alt={npc.name}
-                      className="w-10 h-10 rounded-lg object-cover border border-ys-border shrink-0"
+                      className="w-10 h-10 rounded-lg object-cover object-top border border-ys-border shrink-0"
                     >
                       {npc.custom_symbol_url ? (
                         <img
                           src={npc.custom_symbol_url}
                           alt={npc.name}
-                          className="w-10 h-10 rounded-lg object-cover border border-ys-border shrink-0"
+                          className="w-10 h-10 rounded-lg object-cover object-top border border-ys-border shrink-0"
                         />
                       ) : (
                         <div className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0 bg-ys-surface border border-ys-border">
@@ -591,13 +591,13 @@ export default function NPCsPage(props: NPCsPageProps) {
                           ?.portraitImageId ?? selectedNPC.portraitImageId
                       }
                       alt={selectedNPC.name}
-                      className="w-24 h-24 rounded-xl object-cover border border-ys-border shrink-0"
+                      className="w-24 h-24 rounded-xl object-cover object-top border border-ys-border shrink-0"
                     >
                       {selectedNPC.custom_symbol_url ? (
                         <img
                           src={selectedNPC.custom_symbol_url}
                           alt={selectedNPC.name}
-                          className="w-16 h-16 rounded-xl object-cover border border-ys-border shrink-0"
+                          className="w-16 h-16 rounded-xl object-cover object-top border border-ys-border shrink-0"
                         />
                       ) : (
                         <div className="w-16 h-16 rounded-xl flex items-center justify-center shrink-0 bg-ys-surface border border-ys-border">

@@ -87,6 +87,7 @@ import {
   type RollOutcome,
 } from "./metersAndTracks";
 import { resolveSystem } from "./systems/resolve";
+import { isBuiltinPortrait } from "./systems/portraits";
 import { executeCampaign, makeId } from "./campaign/executor";
 import {
   applyTurnEvents,
@@ -3827,11 +3828,18 @@ function executeGenerateImage(
     if (isPortraitBeingPainted(npc.id)) {
       return refuse(`${npc.name}'s portrait is already being painted.`);
     }
+    // A shipped portrait is one too: the player may repaint it, the GM not.
+    if (isBuiltinPortrait(npc.custom_symbol_url)) {
+      return refuse(`${npc.name} already has a portrait.`);
+    }
     npcIndex = npcs.indexOf(npc);
     target = { kind: "npc", npcId: npc.id };
     featuring.push(npc.id);
   } else if (subject === "player") {
-    if (hasPicture(storyData.playerPortraitImageId)) {
+    if (
+      hasPicture(storyData.playerPortraitImageId) ||
+      isBuiltinPortrait(storyData.playerPortraitUrl)
+    ) {
       return refuse("the player character already has a portrait.");
     }
     target = { kind: "player" };
