@@ -2378,7 +2378,7 @@ describe("DEFAULT_OBSERVER_SETTINGS / settingsFor", () => {
 
   it("merges a partial override with that type's defaults", () => {
     const merged = settingsFor(
-      { player_agency: { enabled: false } } as any,
+      { player_agency: { enabled: false } } as ObserverSettings,
       "player_agency",
     );
     expect(merged.enabled).toBe(false);
@@ -2388,7 +2388,7 @@ describe("DEFAULT_OBSERVER_SETTINGS / settingsFor", () => {
   });
 
   it("does not let an override for one type leak into another", () => {
-    const settings = { response_length: { enabled: false } } as any;
+    const settings = { response_length: { enabled: false } } as ObserverSettings;
     expect(settingsFor(settings, "response_length").enabled).toBe(false);
     expect(settingsFor(settings, "player_agency").enabled).toBe(true);
     expect(settingsFor(settings, "outcome_narration_mismatch").enabled).toBe(true);
@@ -2401,7 +2401,7 @@ describe("DEFAULT_OBSERVER_SETTINGS / settingsFor", () => {
       response_length: { enabled: false },
       player_agency: { enabled: false },
       outcome_narration_mismatch: { enabled: false },
-    } as any;
+    } as ObserverSettings;
     for (const type of ["missing_oracle_or_table", "missing_scene_increment"] as const) {
       expect(FLAG_ONLY_FLAG_TYPES.has(type)).toBe(true);
       expect(settingsFor(stored, type).triggersReset).toBe(false);

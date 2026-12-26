@@ -41,7 +41,12 @@ function mockJsonFetchOnce(responseBody: unknown) {
   return fetchMock;
 }
 
-function capturedBody(fetchMock: ReturnType<typeof vi.fn>): any {
+interface SentBody {
+  messages: { role: string; [key: string]: unknown }[];
+  [key: string]: unknown;
+}
+
+function capturedBody(fetchMock: ReturnType<typeof vi.fn>): SentBody {
   const call = fetchMock.mock.calls[0];
   const init = call[1] as RequestInit;
   return JSON.parse(init.body as string);
@@ -252,7 +257,7 @@ describe("reasoning response parsing (streaming)", () => {
   async function collectEvents(stream: ReadableStream<Uint8Array>) {
     const reader = stream.getReader();
     const decoder = new TextDecoder();
-    const events: any[] = [];
+    const events: { type: string; [key: string]: unknown }[] = [];
     let buffer = "";
     while (true) {
       const { done, value } = await reader.read();
@@ -385,7 +390,7 @@ describe("reasoning field forwarding on outgoing messages (buildRequestMessages)
     });
 
     const body = capturedBody(fetchMock);
-    const assistantMsg = body.messages.find((m: { role: string }) => m.role === "assistant");
+    const assistantMsg = body.messages.find((m: { role: string }) => m.role === "assistant")!;
     expect(assistantMsg.reasoning).toBe("The player chose north.");
     expect(assistantMsg.reasoning_details).toEqual([
       { type: "reasoning.text", text: "north" },
@@ -412,7 +417,7 @@ describe("reasoning field forwarding on outgoing messages (buildRequestMessages)
 
     const assistantMsg = capturedBody(fetchMock).messages.find(
       (m: { role: string }) => m.role === "assistant",
-    );
+    )!;
     expect(assistantMsg.reasoning).toBeUndefined();
     expect(assistantMsg.reasoning_details).toBeUndefined();
   });
@@ -434,7 +439,7 @@ describe("reasoning field forwarding on outgoing messages (buildRequestMessages)
     });
 
     const body = capturedBody(fetchMock);
-    const assistantMsg = body.messages.find((m: any) => m.role === "assistant");
+    const assistantMsg = body.messages.find((m) => m.role === "assistant")!;
     expect(assistantMsg.reasoning).toBeUndefined();
   });
 });
@@ -481,7 +486,7 @@ describe("DeepSeek thinking-mode reasoning_content round-trip", () => {
 
     const assistantMsg = capturedBody(fetchMock).messages.find(
       (m: { role: string }) => m.role === "assistant",
-    );
+    )!;
     expect(assistantMsg.reasoning_content).toBe(
       "Locked door, opposed roll against the lock.",
     );
@@ -508,7 +513,7 @@ describe("DeepSeek thinking-mode reasoning_content round-trip", () => {
 
     const assistantMsg = capturedBody(fetchMock).messages.find(
       (m: { role: string }) => m.role === "assistant",
-    );
+    )!;
     expect(assistantMsg.reasoning_content).toBe("");
   });
 
@@ -528,7 +533,7 @@ describe("DeepSeek thinking-mode reasoning_content round-trip", () => {
 
     const assistantMsg = capturedBody(fetchMock).messages.find(
       (m: { role: string }) => m.role === "assistant",
-    );
+    )!;
     expect(assistantMsg.reasoning_content).toBeUndefined();
   });
 
@@ -565,7 +570,7 @@ describe("DeepSeek thinking-mode reasoning_content round-trip", () => {
 
     const assistantMsg = capturedBody(fetchMock).messages.find(
       (m: { role: string }) => m.role === "assistant",
-    );
+    )!;
     expect(assistantMsg.reasoning_content).toBeUndefined();
     expect(assistantMsg.reasoning).toBe(
       "Locked door, opposed roll against the lock.",

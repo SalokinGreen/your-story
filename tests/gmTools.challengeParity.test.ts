@@ -12,6 +12,7 @@
  *   the whole resolution, so the roll and the verdict were split apart.
  */
 
+import type { GMChallengeResultRecord } from "@/app/misc/gmExecutor";
 import { describe, it, expect } from "vitest";
 import { executeGMTools } from "@/app/misc/gmExecutor";
 import { StoryData, SceneChallenge } from "@/app/misc/structs";
@@ -90,12 +91,12 @@ describe("start_challenge: asymmetric thresholds", () => {
     });
 
     const result = await executeGMTools([toolCall], storyData);
-    const checkResult = result.results[0].result as any;
+    const checkResult = result.results[0].result as GMChallengeResultRecord;
 
-    expect(checkResult.challengeProgress.successes).toBe(3);
-    expect(checkResult.challengeProgress.required).toBe(3);
-    expect(checkResult.challengeProgress.completed).toBe(true);
-    expect(checkResult.challengeProgress.won).toBe(true);
+    expect(checkResult.challengeProgress!.successes).toBe(3);
+    expect(checkResult.challengeProgress!.required).toBe(3);
+    expect(checkResult.challengeProgress!.completed).toBe(true);
+    expect(checkResult.challengeProgress!.won).toBe(true);
   });
 
   it("loses at the declared max_failures, independent of required_successes", async () => {
@@ -113,12 +114,12 @@ describe("start_challenge: asymmetric thresholds", () => {
     });
 
     const result = await executeGMTools([toolCall], storyData);
-    const checkResult = result.results[0].result as any;
+    const checkResult = result.results[0].result as GMChallengeResultRecord;
 
-    expect(checkResult.challengeProgress.failures).toBe(5);
-    expect(checkResult.challengeProgress.maxFailures).toBe(5);
-    expect(checkResult.challengeProgress.completed).toBe(true);
-    expect(checkResult.challengeProgress.won).toBe(false);
+    expect(checkResult.challengeProgress!.failures).toBe(5);
+    expect(checkResult.challengeProgress!.maxFailures).toBe(5);
+    expect(checkResult.challengeProgress!.completed).toBe(true);
+    expect(checkResult.challengeProgress!.won).toBe(false);
   });
 
   it("falls back to the old rounds-derived majority for challenges started before this fix", async () => {
@@ -133,10 +134,10 @@ describe("start_challenge: asymmetric thresholds", () => {
     });
 
     const result = await executeGMTools([toolCall], storyData);
-    const checkResult = result.results[0].result as any;
+    const checkResult = result.results[0].result as GMChallengeResultRecord;
 
     // floor(5/2)+1 = 3, same as the pre-fix behavior
-    expect(checkResult.challengeProgress.required).toBe(3);
+    expect(checkResult.challengeProgress!.required).toBe(3);
   });
 });
 
@@ -211,11 +212,11 @@ describe("record_challenge_result: rolling is a separate step", () => {
     });
 
     const result = await executeGMTools([toolCall], storyData);
-    const record = result.results[0].result as any;
+    const record = result.results[0].result as GMChallengeResultRecord;
 
     expect(record.type).toBe("record_challenge_result");
     expect(record.outcome).toBe("success");
-    expect(record.challengeProgress.successes).toBe(1);
+    expect(record.challengeProgress!.successes).toBe(1);
     // No dice notation in the context - it reports a verdict, not a roll.
     expect(result.storyContext).not.toMatch(/\dd\d/);
   });
@@ -232,11 +233,11 @@ describe("record_challenge_result: rolling is a separate step", () => {
     });
 
     const result = await executeGMTools([toolCall], storyData);
-    const record = result.results[0].result as any;
+    const record = result.results[0].result as GMChallengeResultRecord;
 
-    expect(record.challengeProgress.failures).toBe(1);
-    expect(record.dc).toBeUndefined();
-    expect(record.reverseDC).toBeUndefined();
+    expect(record.challengeProgress!.failures).toBe(1);
+    expect(record).not.toHaveProperty("dc");
+    expect(record).not.toHaveProperty("reverseDC");
     expect(result.storyContext).not.toContain("DC");
   });
 
