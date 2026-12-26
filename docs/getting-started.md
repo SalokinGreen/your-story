@@ -1,6 +1,6 @@
 # Developing Endless Adventure
 
-Use Node.js 24 LTS and npm. From a fresh checkout run
+Use Node.js 20.9 or newer (CI builds on 22) and npm. From a fresh checkout run
 
 ```sh
 git clone https://github.com/SalokinGreen/your-story.git
@@ -21,7 +21,7 @@ The browser stores keys locally and saves stories in IndexedDB. Use the same bro
 
 A local web checkout needs no environment file. If you change public configuration in `.env.local`, restart Next.js. Keep provider secrets out of public variables.
 
-- `NEXT_PUBLIC_SITE_URL` configures the public site URL.
+- `NEXT_PUBLIC_SITE_URL` sets the `HTTP-Referer` sent to OpenRouter.
 - `NEXT_PUBLIC_SYNC_API_URL` enables [optional sync](../sync-worker/README.md).
 - `NEXT_PUBLIC_STANDALONE` selects the standalone build path. Leave it unset for normal web development.
 
