@@ -33,6 +33,13 @@
     },
     "allow-claude-cli-status",
     "allow-claude-cli-run",
-    "allow-claude-cli-cancel"
+    "allow-claude-cli-cancel",
+    "allow-chatgpt-status",
+    "allow-chatgpt-sign-in",
+    "allow-chatgpt-cancel-sign-in",
+    "allow-chatgpt-sign-out",
+    "allow-chatgpt-models",
+    "allow-chatgpt-request",
+    "allow-chatgpt-cancel"
   ]
 }

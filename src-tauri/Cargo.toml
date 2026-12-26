@@ -46,8 +46,15 @@ which = "8"
 axum = { version = "0.8", default-features = false, features = ["ws", "http1", "tokio", "query"] }
 local-ip-address = "0.6"
 rand = "0.10"
+# Sign in with ChatGPT (src/chatgpt_plan.rs): the requests to OpenAI are made
+# here so no token reaches the webview; PKCE needs SHA-256 and base64url.
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls-native-roots"] }
+sha2 = "0.10"
+base64 = "0.22"
 
 [dev-dependencies]
+# The fake OpenAI in chatgpt_plan.rs's tests.
+axum = { version = "0.8", default-features = false, features = ["form", "json", "http1", "tokio"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 tower = { version = "0.5", features = ["util"] }
 tokio-tungstenite = "0.29"
