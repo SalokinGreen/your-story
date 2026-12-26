@@ -1519,6 +1519,27 @@ guest sees "Picture on the host's screen" (decision 60; guests are PR I2).
   path (`generateImageCall.ts`, `plainPrompt`). `imageProvider.ts` picks the
   provider and, by job, the model (decision 61). Settings: `imageSettings.ts`
   (synced), the Images tab, and the Story Editor's Pictures block.
+- **Recently mentioned faces** (decisions 263–265,
+  `docs/recent-faces-plan.md`). The story screen shows one face per NPC named
+  in the last N completed narration turns (3 by default, 1–10), ending at the
+  turn being read: above the narration, above the reply box, beside it, or
+  hidden (`app/story/RecentFaces.tsx`; position and window are device-local,
+  `cast.position` / `cast.window`). `recentFaces.ts` builds it from
+  `ScenePart.publicMentions`, a snapshot of the visible names taken when a
+  turn is committed: only a primary name links to an NPC (an alias stays a
+  text tile with no identity), and the portrait is the one of that moment
+  (the live edge shows the current one). A save from before the snapshot
+  shows nothing until its next turn.
+  **Automatic portraits** (`portraitQueue.ts`) are off until the player turns
+  them on (`cast.automaticPortraits`, never synced). They run only from a
+  committed turn (`commitNarration` in `page.tsx`), in solo play outside
+  session zero, for a face whose prose gave a literal hair, eye, beard or skin
+  trait; the provider is sent that trait and nothing else. At most 2 attempts
+  per scene (the setting allows 1), nobody is ever tried twice automatically,
+  and the reservation is written to localStorage and the story is saved before
+  any call (no Web Locks, no automatic work). `withPortraitLock` keeps manual,
+  automatic and GM portraits of one person from overlapping. Restart forgets
+  a story's attempts (`forgetPortraitAttempts`).
 - **Not built yet: reference pictures (S7).** `resolveReferencePictures` is the
   stub; it waits on the live fal checks in `docs/pending_tests.md`.
 
@@ -2000,7 +2021,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (262 files and 4,502 tests after recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

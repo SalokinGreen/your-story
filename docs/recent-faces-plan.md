@@ -27,3 +27,23 @@ Share enqueueImageJob in app/misc/imageJobs.ts with handleMakeNpcPortrait. Track
 ## 4. Verify before handoff
 
 Add Vitest coverage in tests for the design example, empty turns, ambiguous aliases, legacy saves, spoilers, cap reset, repeated commits, provider failure, cancellation and concurrent manual work. Mock paid providers. Assert exact outbound fields and zero requests during history navigation or settings changes. Run targeted suites, type checking and lint on touched files. Record unavailable device checks in docs/pending_tests.md. Recheck decision numbers against the stabilization branch before merging.
+
+## Decisions made during implementation
+
+2026-12-26, in the finishing session (the choices below follow the plan's text where the first build did not).
+
+- **Never twice automatically.** The device journal is kept per story, not per scene: `attempted` is everyone ever tried, `scenes` counts attempts per scene. A failed or cancelled attempt stays tried; the manual button remains.
+- **Not in session zero.** Setup chat is not narration, so it starts no paid work.
+- **One painter per person** also covers the GM: `generate_image` refuses while a manual or automatic portrait of that NPC is in flight.
+- **Leaving the story** during painting no longer discards a paid picture: it is filed on the stored story after the same checks, as other pictures are.
+- **Edit and Undo revision** take a fresh mention snapshot of the newest turn only. Older turns keep matching the names already seen in them.
+- **Old saves show no row** until a new turn is committed, apart from names in a turn's NPC reactions. This is the plan's text-only fallback.
+
+
+After the engine review, same day:
+
+- **The reservation is also written into live state**, so the next save cannot drop it, and the new portrait id is put on the person before the provider is called. A picture that lands during the next turn is not lost or bought twice.
+- **A new turn returns the row to the live edge**, even if the reader had stepped back.
+- **Trait attribution is stricter.** Hedged or negated clauses are skipped, and "has" or "with" counts only when the name opens the clause. A missed trait costs a portrait; a wrong one would paint the wrong person.
+- **Restart forgets the attempts** for that story.
+- **Accepted:** `combat:<name>` scene keys never expire, so a second fight of the same name gets no new automatic portraits. It fails towards spending less.

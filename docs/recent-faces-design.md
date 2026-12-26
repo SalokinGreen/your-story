@@ -1,6 +1,6 @@
 # Recent faces during play
 
-Design for review • [Implementation plan](recent-faces-plan.md) • [Decisions 55, 263–265](decisions.md)
+Approved by the author • [Implementation plan](recent-faces-plan.md) • [Decisions 55, 263–265](decisions.md)
 
 When Elena comes back after two turns, the player should recognize her without opening the NPC list. Show one face per person, with the name the player just read. Call the group **Recently mentioned** because a person discussed in a letter might be miles away.
 
@@ -34,4 +34,4 @@ On each new completed turn prioritize newly mentioned people, then eligible peop
 
 ## Review
 
-The three placements, window range and default, NPC scope, consent and cap are proposals. Review alongside the implementation plan before authorizing a fresh build session. Stabilization stays separate.
+The author approved this design with its implementation plan ("Yes build it"). The three placements, the window range and default, NPC scope, consent and the cap are decisions 263–265; where the text above says "proposed", read "approved". Stabilization stays separate.

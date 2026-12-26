@@ -18,6 +18,13 @@ open and close the viewer using VoiceOver or TalkBack, and type with the
 software keyboard open. Check that focus returns to the opener, reply mode
 collapses to a count, and choices, dice and Send remain reachable at large
 text sizes. Keep automatic portraits disabled during this device check.
+Android back should close the viewer and leave you on the story.
+
+In the built desktop app with a fal key, turn on Automatically make missing
+portraits, play a turn that says "<name> has silver hair" about a person with
+no portrait, and leave for the Library while it paints. Expected: one charge,
+and the portrait is there when you reopen the story. No portrait, or a second
+charge on a later turn, is a failure. This spends your key.
 
 ## 2026-10-26 — Randomness R1 to R5: the eval rerun and one played session
 
