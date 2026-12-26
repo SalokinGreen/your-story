@@ -10,34 +10,19 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
-## 2026-12-26 — Playing on your ChatGPT plan (needs your sign-in)
+## 2026-12-26 — Playing on your ChatGPT plan (what is left)
 
-No request has reached OpenAI from the app: everything was tested against a
-fake of the desktop shell. These use your plan. In the built desktop app,
-Settings, AI, "Use your ChatGPT plan":
+Sign-in, the model list, session zero, five turns with rolls, Stop and
+sign-out passed on 2026-12-27 in the built app (results at the end of
+`docs/chatgpt-plan-implementation-plan.md`). Still to do, in the built app
+with a "(ChatGPT plan)" model chosen:
 
-1. Press **Continue with ChatGPT** and approve in the browser. Expected: the
-   browser says to return to the app, the card shows "Signed in" and a model
-   count, and the notice "You're using your ChatGPT plan" appears once. A
-   failure shows as a message in the card.
-2. Pick a "(ChatGPT plan)" model for Default and Advanced, then start a story
-   from a starter. Expected: session zero asks its questions, writes the sheet
-   and plan and starts. A message "OpenAI refused something this app sent ...
-   Field: X" means the tool list or prompt was refused; report the field.
-3. Play five turns with rolls. Expected: the dice come from the engine, tool
-   calls run, no error on the round after a roll, and the line "Using ChatGPT
-   plan · Manage usage" sits above the reply box.
-4. Note the cached tokens in each turn's details and how long a turn takes.
-   If cached tokens stay at 0, note how much of your plan's usage one turn
-   took.
-5. Press Stop mid-reply. Expected: it stops and nothing is saved.
-6. Sign out, then play. Expected: the slot falls back to another model (or
-   asks for one), never an error loop. If the card says OpenAI did not confirm
-   the sign-out, disconnect the app in ChatGPT's settings.
-7. With a plan model chosen, open a party table. Expected: a notice that the
-   plan is not used, and the turns run on another model.
-8. Wait more than an hour and play again. Expected: the turn works without
-   signing in again.
+1. Open a party table. Expected: a notice that the plan is not used, and the
+   turns run on another model.
+2. Wait more than an hour after signing in and play. Expected: the turn works
+   without signing in again.
+3. Look at Manage usage after an evening of play and note how much of the
+   plan it took.
 
 ## 2026-12-26 — Recent faces on physical phones
 

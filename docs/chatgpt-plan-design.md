@@ -153,15 +153,12 @@ small requests to `gpt-6.3-astra` and signed out. All eleven succeeded.
 
 The route can run the game master.
 
-Still open:
+Still open, after the live checks of 2026-12-27 (implementation plan, end):
 
-- **Caching.** Two requests seconds apart is a thin test. A game turn sends a
-  large prompt several times, so without caching the plan's limit will run out
-  much sooner. Measure it again with a real turn's prompt.
-- **Replaying reasoning between tool rounds.** The tool rounds returned no
-  reasoning item, so there was nothing to replay.
-- **A full-size turn:** the whole tool list, the real prompt and its speed.
-- **Another plan or model.** One account and one model were tested.
+- **Caching** was thin in real play: 16% of prompt tokens. A game turn sends a
+  large prompt several times, so the plan's limit will run out sooner than it
+  would with good caching.
+- **Another account or plan.** One was tested.
 
 Since the build (2026-12-26): the request is made in Rust
 (`src-tauri/src/chatgpt_plan.rs`), not in the webview, so the file table below

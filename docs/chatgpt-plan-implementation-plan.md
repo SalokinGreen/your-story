@@ -202,3 +202,19 @@ most files.
   skipped (the route takes no output cap).
 - Left as is: opening a party table or going online mid-turn can lose that
   turn, because the narration model is read at its start.
+
+## Live checks (2026-12-27, built app, the author's plan and go)
+
+GPT-6-Luna in both slots, *The Hollow Hour*, background helpers on the plan.
+
+| Check | Result |
+|---|---|
+| Sign-in and model list | Worked; nine models, with context windows and reasoning levels |
+| Session zero, quick | Questions, notes read, table roll, sheet, setup card, start |
+| Five turns with rolls | Engine dice, tool calls ran, no errors across tool rounds (seven reasoning items captured) |
+| Stop mid-reply | Stopped, nothing saved; the screen also showed "Error: signal is aborted without reason" |
+| Sign out, then reopen the story | Warning that the plan is not used; slots show the fallback |
+| Caching | 7 of 40 requests reported cached tokens: 145,792 of 912,827 prompt tokens (16%) |
+| Output | 6,124 tokens over the 40 requests |
+| Speed per turn | 18, 9, 9, 14 and 11 seconds |
+| Tokens in storage or logs | None found in the story or the debug log |
