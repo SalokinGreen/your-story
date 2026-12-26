@@ -484,3 +484,6 @@ The author: "I also am not happy with the oracle tables use, the GM should use t
 | 260 | "Names: LLMs reuse the same few (Elara, Kael). What should the engine do?" | **"Names only from tables (Recommended)."** A new named person or place takes a name the engine rolled from the setting's name tables; the engine flags one that wasn't. Rejected: offer, don't require; leave as today. |
 | 261 | "Should the engine check for surprises on its own schedule, OSR-style, even when the GM doesn't ask?" | **"Tripwires (Recommended)."** The engine rolls a chance of a random event when play crosses a line (a new scene, travel, time passing, a rest, a run of turns with no oracle) and hands the GM an event to work in. Rejected: every N turns; Mythic's own only. |
 | 262 | "You confirmed Flash at normal for Default. What about Advanced?" | **"Keep high (Recommended)."** As in decision 257. |
+| 263 | Where should portraits appear during play? | **"Let's try multiple positions."** Exact placements remain proposed. |
+| 264 | Who should appear? | **"Every body mentioned x turns ago."** Use a rolling window. Its default remains open. |
+| 265 | Should missing portraits be generated automatically? | **"And yes automatically"**. Consent controls and spending limits remain proposed. |
