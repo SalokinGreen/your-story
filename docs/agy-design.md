@@ -1,7 +1,7 @@
 # Playing on your Antigravity plan, inside the app: design
 
-**Status:** draft, 2026-12-27 (decision 273). Nothing is built, and no prompt
-has been sent to a model.
+**Status:** draft, 2026-12-27 (decision 273). The app is unchanged. The test
+script ran on the author's plan (section 6, decision 274).
 
 ## 1. What this is
 
@@ -53,8 +53,10 @@ side is our reading; Google has said nothing about a game.
 - **One new session per turn.** The app's saved story stays the only memory.
 - **The app's gates** (session zero, the missing roll, dawn) become a second
   message in the same session. A tool call cannot be forced.
-- **Its own tools are refused.** Every permission request for anything but a
-  game tool is denied, and the session runs in an empty folder.
+- **Its own tools are blocked by rules, not by asking.** `agy` runs on the
+  app's own data folder (`--gemini-dir`), whose `settings.json` denies reading,
+  writing, commands and web addresses and allows the game's tools. Without
+  this it reads and writes files with no question (section 6).
 - **The game master writes the story itself.** No separate narrator, choices,
   checks or summaries go to `agy`: each would be a bare request to the model,
   close to the forbidden proxy. Those use your API keys, or are off.
@@ -62,33 +64,34 @@ side is our reading; Google has said nothing about a game.
   Helium and Hydrogen, two orchestrators, and Claude Opus and Sonnet 5.5.
 - **Off** in online play and party mode, and on phones.
 
-## 5. Seen on this computer (no prompt sent)
+## 5. Seen on this computer
 
-`agy` 1.6.4 answers the protocol, offers to append to its system prompt,
-accepts tool servers over HTTP, reports usage, and lists the models above.
+`agy` 1.6.4 answers the protocol, appends to its system prompt, accepts tool
+servers over HTTP, reports usage, and lists the models above.
 
-One thing was worse than hoped: with `--include-default-customizations=false`
-the session still loaded your installed skills (ChatCut among them). A game
-turn may carry your other Antigravity setup with it.
+## 6. Test results (2026-12-27, `scripts/spike-agy.mjs`, Gemini Hydrogen, low)
 
-## 6. What only a live test can answer
-
-It spends a little of your Antigravity quota.
-
-| Question | If no |
+| Question | Result |
 |---|---|
-| Does it call a dice tool we serve, and wait for the answer? | Stop: no route |
-| Can its own file, command and web tools be kept out? | Stop unless refusals hold |
-| Does it write story prose, not a coding assistant's reply? (our prompt can only be appended to its own) | Stop or accept the quality |
-| Can your plugins and skills be kept out? | Say so in the panel |
-| Time and quota for one turn | Decide whether it is playable |
+| Calls a tool we serve and waits for the answer | Yes, and narrated the failed roll |
+| Keeps our appended instructions | Yes: second person, our closing line |
+| With your own settings: reads a file outside its folder, writes a file | **Yes, with no permission request.** Only a shell command asked. Your settings trust your whole home folder |
+| With deny rules in a separate data folder | Read, write and command all blocked; the game tool still ran; sign-in still worked |
+| Your skills and plugins in that folder | Gone; only built-in commands |
+| One-session `--settings` on `agy acp` | Not accepted |
+| Tool arguments | **Unreliable.** Once empty, once `dice` where the tool asks for `formula`; right when the parameter was named in the text |
+| Time and size of a turn | About 4 to 11 seconds here; about 18,000 new input tokens and more cached, almost all Antigravity's own |
+
+Still open: whether the model can be made to see the tools' definitions (the
+docs say tools load lazily); how it behaves with about 40 game tools and the
+real prompt; web and browser rules (not tried); quota use per turn.
 
 ## 7. Order
 
-1. A test script: one session, one dice tool, one short scene, plus a request
-   to read a file, which must be refused.
-2. An implementation plan, if the answers allow it.
-3. Before a public release, ask Google.
+1. ~~A test script.~~ Done.
+2. A second test: the real tool list and prompt, to settle the arguments.
+3. An implementation plan, if that works.
+4. Before a public release, ask Google.
 
 ## 8. Not covered
 

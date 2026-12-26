@@ -506,3 +506,4 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 | # | question | decision |
 |---|---|---|
 | 273 | With the ChatGPT route built, the author turned to Antigravity | **"now to agy".** [`agy-design.md`](agy-design.md): Antigravity runs its own loop over the game's tools, as its terms require; draft, nothing built. |
+| 274 | "Run the test script on your Antigravity plan?" | **"Run the test".** Results in [`agy-design.md`](agy-design.md) section 6: works, needs its own data folder with deny rules; tool arguments unreliable. |
