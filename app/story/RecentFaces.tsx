@@ -57,7 +57,7 @@ function Picture({ face, large = false }: { face: RecentFace; large?: boolean })
           src={src}
           alt=""
           referrerPolicy="no-referrer"
-          className="size-full object-cover"
+          className="size-full object-cover object-top"
           onError={() => setFailed((old) => [...old, src])}
         />
       ) : (

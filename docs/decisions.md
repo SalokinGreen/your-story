@@ -487,3 +487,12 @@ The author: "I also am not happy with the oracle tables use, the GM should use t
 | 263 | Where should portraits appear during play? | **"Let's try multiple positions."** The author approved the plan's answer: three positions (above the narration by default, above the reply box, beside the narration) and Hide, switched in place and remembered on the device. |
 | 264 | Who should appear? | **"Every body mentioned x turns ago."** Use a rolling window. Approved with the plan: completed narration turns, three by default, adjustable from one to ten, every clearly identified NPC, never cut off. |
 | 265 | Should missing portraits be generated automatically? | **"And yes automatically"**. Approved with the plan: off until the player turns it on with a provider and a notice about charges and the text sent; then no per-face confirmation, at most two attempts per scene (failures count), separate from the GM's pictures, and never a second automatic attempt for the same person. |
+
+### Built-in portraits for the starters (2026-12-26)
+
+Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author approved it with both recommendations ("Yes, build it").
+
+| # | question | decision |
+|---|---|---|
+| 271 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
+| 272 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |

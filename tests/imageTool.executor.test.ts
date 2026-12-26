@@ -266,3 +266,31 @@ describe("the per-scene cap", () => {
     expect(r.modifiedStoryData.imageState).toBeUndefined();
   });
 });
+
+describe("generate_image and shipped portraits", () => {
+  it("does not repaint a starter's built-in portrait", async () => {
+    const { ctx, enqueued } = context();
+    const sd = story({
+      npcs: [npc("n1", "Kessa", { custom_symbol_url: "/portraits/n1.webp" })],
+      playerPortraitUrl: "/portraits/h.webp",
+    });
+    for (const args of [
+      { subject: "npc", npc_id: "n1", description: "x" },
+      { subject: "player", description: "x" },
+    ]) {
+      const r = await run(sd, args, ctx);
+      expect(r.results[0].success).toBe(false);
+    }
+    expect(enqueued).toHaveLength(0);
+  });
+
+  it("still paints someone whose picture is not a shipped one", async () => {
+    const { ctx, enqueued } = context();
+    const sd = story({
+      npcs: [npc("n1", "Kessa", { custom_symbol_url: "https://example.test/a.png" })],
+    });
+    const r = await run(sd, { subject: "npc", npc_id: "n1", description: "x" }, ctx);
+    expect(r.results[0].success).toBe(true);
+    expect(enqueued).toHaveLength(1);
+  });
+});

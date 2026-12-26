@@ -60,6 +60,7 @@ import {
   addMissingBuiltinNotes,
   updateBuiltinNotes,
 } from "../misc/systems/builtinNotes";
+import { addBuiltinPortraits } from "../misc/systems/loadPortraits";
 import { migrateTimers } from "../misc/campaign/migrate";
 import {
   enqueueImageJob,
@@ -1435,6 +1436,9 @@ function StoryPageContent() {
         );
       }
 
+      // Stories started before the starters had portraits gain them.
+      addBuiltinPortraits(loadedStoryData);
+
       // Countdown timers become manual clocks (idempotent, keyed by the timer id).
       // Nothing is deleted; the timers stay beside the clocks.
       if (migrateTimers(loadedStoryData)) {
@@ -1530,6 +1534,8 @@ function StoryPageContent() {
         // nothing to restore from.
         try {
           undoStackRef.current = await getUndoStack(localStory.id);
+          // Or Undo would bring back a cast without its shipped portraits.
+          undoStackRef.current.forEach(addBuiltinPortraits);
         } catch (undoStackError) {
           console.error("Failed to load undo stack", undoStackError);
           undoStackRef.current = [];
@@ -1654,6 +1660,9 @@ function StoryPageContent() {
 
     const isCustom = preset.id === "custom";
     const updatedStoryData = { ...storyData };
+    updatedStoryData.playerPortraitUrl = preset.portrait;
+    // A painting left from before a Restart is of the previous hero.
+    if (preset.portrait) delete updatedStoryData.playerPortraitImageId;
 
     // Custom starts with no sheet: the GM builds it with the player in session
     // zero, from the adventure's template when it has one. A pre-made
@@ -5085,27 +5094,28 @@ function StoryPageContent() {
                     }`}
                   >
                     <div className="flex items-start gap-3 mb-2">
-                      <div
-                        className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                          preset.id === "custom"
-                            ? "bg-ys-accent/20"
-                            : "bg-ys-accent/20"
-                        }`}
-                      >
-                        <DynamicIcon
-                          name={preset.icon}
-                          className={`w-5 h-5 ${
-                            preset.id === "custom"
-                              ? "text-ys-accent"
-                              : "text-ys-accent"
-                          }`}
+                      {preset.portrait ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={preset.portrait}
+                          alt=""
+                          className="w-20 h-24 shrink-0 rounded-lg object-cover object-top border border-ys-border"
                         />
-                      </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-ys-accent/20">
+                          <DynamicIcon
+                            name={preset.icon}
+                            className="w-5 h-5 text-ys-accent"
+                          />
+                        </div>
+                      )}
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-ys-text text-sm">
                           {preset.name}
                         </h3>
-                        <p className="text-xs text-ys-muted line-clamp-2">
+                        <p
+                          className={`text-xs text-ys-muted ${preset.portrait ? "line-clamp-4" : "line-clamp-2"}`}
+                        >
                           {preset.description}
                         </p>
                       </div>

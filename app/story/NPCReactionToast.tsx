@@ -59,13 +59,13 @@ export default function NPCReactionToast({
         <StoredPortrait
           imageId={reaction.npcPortraitImageId}
           alt={reaction.npcName}
-          className="w-12 h-12 rounded-full object-cover ring-2 ring-ys-border"
+          className="w-12 h-12 rounded-full object-cover object-top ring-2 ring-ys-border"
         >
           {reaction.npcImage ? (
             <img
               src={reaction.npcImage}
               alt={reaction.npcName}
-              className="w-12 h-12 rounded-full object-cover ring-2 ring-ys-border"
+              className="w-12 h-12 rounded-full object-cover object-top ring-2 ring-ys-border"
             />
           ) : (
             <div className="w-12 h-12 rounded-full bg-ys-text/15 flex items-center justify-center ring-2 ring-ys-border">

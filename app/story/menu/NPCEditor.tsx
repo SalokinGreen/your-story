@@ -338,13 +338,13 @@ export default function NPCEditor({
                 <StoredPortrait
                   imageId={npc.portraitImageId}
                   alt={npc.name}
-                  className="w-12 h-12 rounded-lg object-cover border border-ys-accent/20"
+                  className="w-12 h-12 rounded-lg object-cover object-top border border-ys-accent/20"
                 >
                   {npc.custom_symbol_url ? (
                     <img
                       src={npc.custom_symbol_url}
                       alt={npc.name}
-                      className="w-12 h-12 rounded-lg object-cover border border-ys-accent/20"
+                      className="w-12 h-12 rounded-lg object-cover object-top border border-ys-accent/20"
                     />
                   ) : (
                     <div className="w-12 h-12 rounded-lg bg-ys-accent/10 border border-ys-accent/20 flex items-center justify-center">
