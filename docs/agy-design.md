@@ -1,6 +1,7 @@
 # Playing on your Antigravity plan, inside the app: design
 
-**Status:** draft, 2026-12-27 (decision 273). The app is unchanged. The test
+**Status:** accepted 2026-12-27 (decision 276); plan:
+[agy-implementation-plan.md](agy-implementation-plan.md) (decision 273). The app is unchanged. The test
 script ran twice on the author's plan (section 6, decisions 274 and 275).
 
 ## 1. What this is
