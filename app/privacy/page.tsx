@@ -88,7 +88,7 @@ export default function PrivacyPolicy() {
           </button>
           <h1 className="text-3xl font-bold text-ys-text mb-2">Privacy Policy</h1>
           <p className="text-ys-muted text-sm">
-            Last updated: October 24, 2026
+            Last updated: December 26, 2026
           </p>
         </div>
 
@@ -151,6 +151,18 @@ export default function PrivacyPolicy() {
                   DeepSeek, OpenRouter, Google, Mistral or DeepInfra, whichever
                   serves the model you picked. OpenRouter passes requests on to
                   the company hosting that model.
+                </Bullet>
+                <Bullet>
+                  <strong className="text-ys-text">
+                    Your ChatGPT plan (desktop app only)
+                  </strong>{" "}
+                  - if you sign in with ChatGPT and pick a ChatGPT plan model,
+                  the same story text goes to OpenAI under your account, with
+                  no API key, and OpenAI is asked not to store the request. The
+                  sign-in is kept in a file on your computer; it is never synced
+                  or shown to the app&apos;s screens, and signing out removes
+                  it. Background helpers (the checks, memory and summaries) use
+                  your plan only if you switch that on.
                 </Bullet>
                 <Bullet>
                   <strong className="text-ys-text">Optional features</strong>,
@@ -371,7 +383,8 @@ export default function PrivacyPolicy() {
               </Summary>
               <Summary>No account - we don&apos;t collect your email or name</Summary>
               <Summary>
-                AI requests go to the provider you choose, with your own key
+                AI requests go to the provider you choose, with your own key or
+                your own plan
               </Summary>
               <Summary>We don&apos;t train AI on your stories</Summary>
               <Summary>

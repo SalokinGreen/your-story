@@ -2,6 +2,10 @@
 // Desktop only: a phone cannot run the CLI (decision 10).
 #[cfg(desktop)]
 mod claude_cli;
+// Sign in with ChatGPT (docs/chatgpt-plan-design.md): the sign-in, the tokens
+// and the requests. Desktop only.
+#[cfg(desktop)]
+mod chatgpt_plan;
 // Party mode's LAN server (docs/party-mode-design.md §4.1). Desktop only: it
 // is the table, and phones are the players.
 #[cfg(desktop)]
@@ -20,6 +24,7 @@ pub fn run() {
   #[cfg(desktop)]
   let builder = builder
     .manage(claude_cli::CliProcesses::default())
+    .manage(chatgpt_plan::ChatGptPlan::default())
     .manage(party_server::PartyServer::default())
     // A full page load (a reload, or the webview navigating away) ends the
     // JavaScript that owns an open party table, so the LAN server stops with
@@ -38,6 +43,13 @@ pub fn run() {
       claude_cli::claude_cli_status,
       claude_cli::claude_cli_run,
       claude_cli::claude_cli_cancel,
+      chatgpt_plan::chatgpt_status,
+      chatgpt_plan::chatgpt_sign_in,
+      chatgpt_plan::chatgpt_cancel_sign_in,
+      chatgpt_plan::chatgpt_sign_out,
+      chatgpt_plan::chatgpt_models,
+      chatgpt_plan::chatgpt_request,
+      chatgpt_plan::chatgpt_cancel,
       party_server::party_start,
       party_server::party_send,
       party_server::party_kick,

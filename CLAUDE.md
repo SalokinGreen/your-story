@@ -572,6 +572,25 @@ always starts from a cleared environment (no `ANTHROPIC_*` or `CLAUDE_*`
 variable reaches it, `claude_cli.rs`'s `build_env` and its test) with the
 argument list built in Rust, never taken from the webview.
 
+**The player's ChatGPT plan is a second keyless route, desktop only**
+(decisions 267–270, `docs/chatgpt-plan-design.md` and its implementation
+plan), through OpenAI's "Sign in with ChatGPT" for open-source and local apps.
+Model keys are `chatgpt:<slug>` from OpenAI's own list (cached on the device,
+never in `AI_MODELS`; `getModelConfig` builds their config and never falls back
+to a catalog model). `providerFetch` sends them to `chatgptPlan.ts`, which
+translates Chat Completions to the Responses API (`store: false`, tools in one
+namespace, no temperature or output cap, so Response Length does not apply) and
+runs the request through Rust (`src-tauri/src/chatgpt_plan.rs`, `chatgpt_*`
+commands), which holds the sign-in file and adds the token: **no token ever
+reaches the webview, a log or sync, and nothing reads `~/.codex` or any other
+app's credentials.** A failed request stops the turn with its message and is
+never moved to a paid provider. The plan is off outside the desktop app, in
+online play and while a party table is open (plan usage may not be shared);
+a saved choice then falls back like a subscription model. Background helpers
+use it only when the player switches that on
+(`chatgptPlanHelpers`, `canHelpersUsePlanModel`). An ended sign-in keeps the
+choice and errors the turn, rather than silently moving to a paid model.
+
 **Every AI side call goes through `callSideModel()`** (`sideModelCall.ts`):
 it uses `providerFetch`, forwards all six provider keys, records the turn
 cost, and logs failures to the Debug Logs instead of swallowing them.
@@ -1894,8 +1913,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `android/app/src/main/AndroidManifest.xml` and `ios/App/App/Info.plist`, or
   it is refused without a prompt. Every host the
   desktop app calls must be in `src-tauri/capabilities/default.json`; the
-  opener plugin is scoped to `https://*`. The app's own Rust commands (only
-  the `claude_cli_*` ones so far) are named in `src-tauri/build.rs`'s app
+  opener plugin is scoped to `https://*`. The app's own Rust commands (the
+  `claude_cli_*`, `chatgpt_*` and `party_*` ones) are named in `src-tauri/build.rs`'s app
   manifest, so each needs an explicit `allow-*` permission in that file; a
   new command must be added in both places.
 - **Android keeps a turn alive** (decision 132, `docs/android-background-design.md`

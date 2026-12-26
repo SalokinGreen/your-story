@@ -21,6 +21,12 @@ import { getAvailableModels } from "@/app/misc/ai_prices";
 import { useClaudeCliStatus } from "@/app/components/ClaudeSubscriptionPanel";
 import { isClaudeCliAvailablePlatform, isClaudeCliModel } from "@/app/misc/claudeCliModels";
 import {
+  isChatGptPlanModel,
+  isChatGptPlanPlatform,
+  planModelSlug,
+} from "@/app/misc/chatgptPlanModels";
+import { useChatGptPlan } from "@/app/components/ChatGptPlanPanel";
+import {
   REASONING_EFFORTS,
   ReasoningEffort,
   isReasoningEffort,
@@ -53,6 +59,7 @@ function CreatorPage() {
   // The Claude subscription models need no key, only the desktop app's
   // signed-in `claude` CLI; getAvailableModels reads its cached status.
   const cliStatus = useClaudeCliStatus();
+  const planVersion = useChatGptPlan();
   const { addNotification } = useNotification();
 
   const editId = searchParams.get("edit") || undefined;
@@ -102,11 +109,21 @@ function CreatorPage() {
     ) {
       entries.push([model, model]);
     }
+    // The same for a plan model that cannot run right now (signed out, a
+    // lapsed sign-in): its own error says why.
+    if (
+      model &&
+      isChatGptPlanModel(model) &&
+      isChatGptPlanPlatform() &&
+      !entries.some(([key]) => key === model)
+    ) {
+      entries.push([model, `${planModelSlug(model)} (ChatGPT plan)`]);
+    }
     return entries;
     // cliStatus is not read here, but getAvailableModels reads the cached
     // copy of it, so a fresh status has to recompute the list.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiKeys, customModels, cliStatus, model]);
+  }, [apiKeys, customModels, cliStatus, planVersion, model]);
 
   const hasAnyKey = availableModels.length > 0;
   // Fall back to the first usable model when nothing is stored, or when the

@@ -10,6 +10,23 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-26 — Playing on your ChatGPT plan (what is left)
+
+Sign-in, the model list, session zero, five turns with rolls, Stop and
+sign-out passed on 2026-12-27 in the built app (results at the end of
+`docs/chatgpt-plan-implementation-plan.md`). Still to do, in the built app
+with a "(ChatGPT plan)" model chosen:
+
+1. Open a party table. Expected: a notice that the plan is not used, and the
+   turns run on another model.
+2. Wait more than an hour after signing in and play. Expected: the turn works
+   without signing in again.
+3. Look at Manage usage after an evening of play and note how much of the
+   plan it took.
+4. Press Stop mid-reply. Expected: it stops with no error message. It used to
+   show "Error: signal is aborted without reason"; the fix is tested against
+   the fake only.
+
 ## 2026-12-26 — Recent faces on physical phones
 
 Headless Chrome passed the isolated crowded layout checks at 320, 390 and

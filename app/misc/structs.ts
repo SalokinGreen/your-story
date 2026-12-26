@@ -222,7 +222,9 @@ export interface Chapter {
 // Reasoning detail object (from OpenRouter)
 // Used by Google Gemini 3 models for thought_signature
 export interface ReasoningDetail {
-  type: "reasoning.text" | "reasoning.summary" | "reasoning.encrypted";
+  type: "reasoning.text" | "reasoning.summary" | "reasoning.encrypted" | "chatgpt.reasoning";
+  /** "chatgpt.reasoning" only: the Responses item, replayed within its turn. */
+  item?: Record<string, unknown>;
   text?: string;
   summary?: string;
   data?: string;

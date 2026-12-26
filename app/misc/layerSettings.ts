@@ -11,6 +11,7 @@
  * (Settings UI) and generation.ts (actually applying the overrides).
  */
 
+import { subscriptionBlockReason, type FallbackReason } from "./reasoningTiers";
 import {
   AnyModelKey,
   DEFAULT_REASONING_EFFORT,
@@ -18,12 +19,14 @@ import {
   getEffectiveNarrationModelKey,
 } from "./reasoningTiers";
 import {
+  AI_MODELS,
   AIModelKey,
   hasKeyForModel,
   isKnownModelKey,
   resolveModelKeyAlias,
 } from "./ai_prices";
 import { canRunClaudeCliModel, claudeCliBlockReason, isClaudeCliModel } from "./claudeCliModels";
+import { canHelpersUsePlanModel, canRunPlanModel, isChatGptPlanModel } from "./chatgptPlanModels";
 import type { ProviderKeys } from "./sideModelCall";
 import {
   CompleteObserverSettings,
@@ -196,10 +199,8 @@ export function getRewriteConfirmModel(): {
 export function getLayerSubscriptionFallbacks(): {
   slot: string;
   modelKey: string;
-  reason: "device" | "online";
+  reason: FallbackReason | "helpersOff";
 }[] {
-  const reason = claudeCliBlockReason();
-  if (!reason) return [];
   const layers: [string, ModelEffortOverride | null][] = [
     ["Observer", getObserverModelOverride()],
     ["Memory Keeper", getMemoryKeeperModelOverride()],
@@ -210,8 +211,17 @@ export function getLayerSubscriptionFallbacks(): {
     ["Rewrite confirmation", getRewriteConfirmModelOverride()],
   ];
   return layers
-    .filter(([, o]) => o && isClaudeCliModel(o.modelKey))
-    .map(([slot, o]) => ({ slot, modelKey: o!.modelKey, reason }));
+    .flatMap(([slot, o]) => {
+      if (!o) return [];
+      const modelKey = String(o.modelKey);
+      if (isChatGptPlanModel(modelKey)) {
+        if (canHelpersUsePlanModel(modelKey)) return [];
+        const reason = canRunPlanModel(modelKey) ? ("helpersOff" as const) : subscriptionBlockReason(modelKey);
+        return [{ slot, modelKey, reason }];
+      }
+      const reason = isClaudeCliModel(modelKey) ? claudeCliBlockReason() : null;
+      return reason ? [{ slot, modelKey, reason }] : [];
+    });
 }
 
 // ============================================================
@@ -269,10 +279,32 @@ function unpinnedSideAgentModel(keys: ProviderKeys | undefined): string {
     return SIDE_AGENT_DEFAULT_MODEL_KEY;
   }
   const narration = String(getEffectiveNarrationModelKey());
-  if (!isClaudeCliModel(narration) && hasKeyForModel(narration, keys)) {
+  // A ChatGPT plan voice is followed only with the helpers switch on.
+  if (isChatGptPlanModel(narration)) {
+    if (canHelpersUsePlanModel(narration)) return narration;
+    // The player moved their voice to the plan but kept the helpers on their
+    // keys: any model they have a key for keeps the helpers running.
+    return firstKeyedModel(keys) ?? SIDE_AGENT_DEFAULT_MODEL_KEY;
+  } else if (!isClaudeCliModel(narration) && hasKeyForModel(narration, keys)) {
     return narration;
   }
   return SIDE_AGENT_DEFAULT_MODEL_KEY;
+}
+
+/** The first catalog model the player has a key for (never a subscription). */
+function firstKeyedModel(keys: ProviderKeys): string | undefined {
+  return Object.entries(AI_MODELS).find(
+    ([key, config]) => (config as { provider: string }).provider !== "claude-cli" && hasKeyForModel(key, keys),
+  )?.[0];
+}
+
+/**
+ * A subscription model this device cannot run (decisions 16 and 29), or a
+ * ChatGPT plan model while the helpers switch is off or the plan is blocked.
+ */
+function sideAgentCannotUse(modelKey: string): boolean {
+  if (isChatGptPlanModel(modelKey)) return !canHelpersUsePlanModel(modelKey);
+  return isClaudeCliModel(modelKey) && !canRunClaudeCliModel();
 }
 
 /**
@@ -307,7 +339,7 @@ export function resolveSideCallModel(
   }
   // Decisions 16 and 29: a subscription override this device cannot run (a
   // synced choice off the desktop) or may not run (online play is active).
-  if (isClaudeCliModel(override.modelKey) && !canRunClaudeCliModel()) {
+  if (sideAgentCannotUse(String(override.modelKey))) {
     return {
       model: unpinnedSideAgentModel(keys),
       reasoningEffort: SIDE_AGENT_DEFAULT_EFFORT,
@@ -334,11 +366,15 @@ export function resolveObserverRewriteModel(
   override: ModelEffortOverride | null,
   narrationModel: string,
   narrationEffort: ReasoningEffort,
+  keys?: ProviderKeys,
 ): { model: string; reasoningEffort: ReasoningEffort } {
-  if (!override) {
-    return { model: narrationModel, reasoningEffort: narrationEffort };
-  }
-  if (isClaudeCliModel(override.modelKey) && !canRunClaudeCliModel()) {
+  const followNarration = !override || sideAgentCannotUse(String(override.modelKey));
+  if (followNarration) {
+    // The rewrite is the Observer's call, so a plan voice needs the helpers
+    // switch like any other side agent.
+    if (sideAgentCannotUse(narrationModel) && isChatGptPlanModel(narrationModel)) {
+      return { model: unpinnedSideAgentModel(keys), reasoningEffort: SIDE_AGENT_DEFAULT_EFFORT };
+    }
     return { model: narrationModel, reasoningEffort: narrationEffort };
   }
   return { model: override.modelKey, reasoningEffort: override.reasoningEffort };

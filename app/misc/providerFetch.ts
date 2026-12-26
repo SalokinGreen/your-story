@@ -15,6 +15,8 @@
 import { isStandalone } from "./standalone";
 import { claudeCliFetch } from "./claudeCli";
 import { isClaudeCliAvailablePlatform, isClaudeCliModel } from "./claudeCliModels";
+import { chatgptPlanFetch } from "./chatgptPlan";
+import { isChatGptPlanModel, isChatGptPlanPlatform } from "./chatgptPlanModels";
 import {
   generateNonStreaming,
   generateStream,
@@ -37,6 +39,11 @@ export async function providerFetch(
   // because `tauri dev` is the desktop app without a standalone build. Off
   // the desktop the request falls through to providerCall, which answers
   // with a clear "desktop only" error.
+  // The player's ChatGPT plan, the same way: the desktop shell makes the
+  // request (chatgptPlan.ts). Checked first, for the same reason.
+  if (isChatGptPlanPlatform() && isChatGptPlanModel(body.model)) {
+    return chatgptPlanFetch(path, body, signal);
+  }
   if (isClaudeCliAvailablePlatform() && isClaudeCliModel(body.model)) {
     return claudeCliFetch(path, body, signal);
   }
