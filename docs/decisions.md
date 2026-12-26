@@ -491,3 +491,12 @@ The author: "I also am not happy with the oracle tables use, the GM should use t
 | 268 | The ChatGPT plan design: "May I build a small test that makes a few real requests on your ChatGPT plan?" | **"Run the test".** `scripts/spike-chatgpt-plan.mjs`; results in [`chatgpt-plan-design.md`](chatgpt-plan-design.md) section 6. |
 | 269 | "Should I write the implementation plan for ChatGPT inside the app?", told that writing it accepts the design and takes these unless said otherwise: a licence chosen by the author before this ships, and the route off in party mode | **"Write the plan".** [`chatgpt-plan-implementation-plan.md`](chatgpt-plan-implementation-plan.md); not yet approved to build. |
 | 270 | "May I build it? `docs/chatgpt-plan-implementation-plan.md`, five slices." | **"Build it"** (author). One branch, one PR; merging waits for the author (decision 5). The licence is still the author's to choose before a release. |
+
+### Built-in portraits for the starters (2026-12-26)
+
+Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author approved it with both recommendations ("Yes, build it").
+
+| # | question | decision |
+|---|---|---|
+| 271 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
+| 272 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |

@@ -51,6 +51,7 @@ import { ALPS_NOTE } from "./europe/alps";
 import { buildHollowHour } from "./hollowHour";
 import { buildGraveWatcher } from "./starters/grave-watcher";
 import { buildLastResort } from "./starters/last-resort";
+import { withPortraits } from "../portraits";
 import { EUROPE_TABLE_FAMILY_IDS } from "./starters/shared";
 import { KIND_NOTES } from "./kinds";
 import { REVENANT_NOTE } from "./kinds-more/revenant";
@@ -187,7 +188,7 @@ export const BLOOD_AND_BONE: BuiltinSystem = {
     buildHollowHour([...RULES_NOTES, ...EUROPE_PACK_NOTES]),
     buildGraveWatcher(RULES_NOTES),
     buildLastResort(RULES_NOTES),
-  ],
+  ].map(withPortraits),
   sheetTemplate: BLOOD_AND_BONE_SHEET_TEMPLATE,
   // Modern horror in the real world: places come from the map, names from a
   // modern list when no table answers.
