@@ -510,3 +510,9 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 | 275 | "Run a second test with the real game tools and prompt?" | **"Run it".** Results in [`agy-design.md`](agy-design.md) section 6: playable; strict mode on its own data folder; heavy token use per turn. |
 | 276 | "Should I write the implementation plan for Antigravity?" | **"Write the plan".** [`agy-implementation-plan.md`](agy-implementation-plan.md); not yet approved to build. |
 | 277 | "May I build it? `docs/agy-implementation-plan.md`, five slices." | **"Build it"** (author). One branch, one PR; merging waits for the author (decision 5). |
+
+### ElevenLabs only, on v4 (2026-12-27)
+
+| # | question | decision |
+|---|---|---|
+| 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |

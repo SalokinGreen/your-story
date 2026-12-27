@@ -39,7 +39,7 @@ describe("generateTTSAudioStream end-to-end", () => {
     vi.unstubAllGlobals();
   });
 
-  it("streams one frame per chunk for a long Cartesia request", async () => {
+  it("streams one frame per chunk for a long request", async () => {
     let callCount = 0;
     const fakeFetch = vi.fn(async () => {
       callCount += 1;
@@ -54,9 +54,9 @@ describe("generateTTSAudioStream end-to-end", () => {
 
     const result = await generateTTSAudioStream({
       text,
-      model: "cartesia",
-      voiceId: "a0e99841-438c-4a64-b679-ae501e7d6091",
-      cartesiaKey: "fake-key",
+      model: "eleven_v4_turbo",
+      voiceId: "eLDc7xhWxG2FElT3kUTj",
+      elevenlabsKey: "fake-key",
     });
 
     if ("error" in result) {
@@ -79,9 +79,9 @@ describe("generateTTSAudioStream end-to-end", () => {
 
     const result = await generateTTSAudioStream({
       text: "Hello world.",
-      model: "cartesia",
-      voiceId: "a0e99841-438c-4a64-b679-ae501e7d6091",
-      cartesiaKey: "bad-key",
+      model: "eleven_v4_turbo",
+      voiceId: "eLDc7xhWxG2FElT3kUTj",
+      elevenlabsKey: "bad-key",
     });
 
     expect("error" in result).toBe(true);

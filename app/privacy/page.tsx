@@ -176,7 +176,7 @@ export default function PrivacyPolicy() {
                 </Bullet>
                 <Bullet>
                   <strong className="text-ys-text">Optional features</strong>,
-                  only when you use them - voice narration goes to Cartesia or
+                  only when you use them - voice narration goes to
                   ElevenLabs, voice input and PDF import go to Mistral, and
                   image generation goes to OpenRouter or DeepInfra.
                 </Bullet>

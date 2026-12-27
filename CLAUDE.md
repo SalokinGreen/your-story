@@ -1890,7 +1890,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   phone; the card also never in couch, party or online play.
 - **AI is BYOK, always.** Keys live in the player's storage, read through
   `useAPIKeys()` (`APIKeysContext.tsx`): six LLM keys (OpenRouter, DeepSeek,
-  Google, Mistral, DeepInfra, Z.ai) plus Cartesia, ElevenLabs
+  Google, Mistral, DeepInfra, Z.ai) plus ElevenLabs (read-aloud, on the v4
+  models only, decision 278; `ttsVoices.ts` holds the voices and maps retired ones)
   and fal.ai (pictures in play; kept on the device, sent only to fal, never
   synced and not in `pickProviderKeys`, decision 58). **The Z.ai key is for Z.ai's general pay-as-you-go API only**
   (decision 18): `providerCall.ts` calls `ZAI_CHAT_COMPLETIONS_URL`
