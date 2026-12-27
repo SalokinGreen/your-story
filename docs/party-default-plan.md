@@ -83,3 +83,26 @@ stays in order, a failed call does not jam the queue); the plan-block tests in
 | Plan usage continues with guests at the table | live starts no later than the end of the turn they joined in; no new turn starts on a plan |
 | Two stories' tables cross over | the bridge queue |
 | Someone who wants no server | the switch, and Close the table |
+
+## Decisions made during implementation (2026-12-27)
+
+- **Live means a phone holds a seat**, connected or not (`seatKey`, shown to the
+  page as `onPhone`). Going by the connection would drop the table back to solo
+  every time a phone slept.
+- **`joining`** covers the gap between the first seat and the end of a running
+  turn. The page hides the couch bubbles during it.
+- **The plan flag is set in the runtime's own callback**, not in an effect, so
+  no turn can start on a subscription between the two.
+- **The late-stop race had two routes.** Besides the bridge queue, the runtime
+  no longer sends a second stop when a cancelled start finally returns.
+- **The table's controls are the lobby dialog**, opened from the header button.
+  The section inside the story menu's party page is gone.
+- **`PartySettingsSection.tsx`** holds the switch, on Settings → Game.
+- **`TextRow.tsx`** is the one text box, mic and Send for both phone screens.
+  `VoiceInput.tsx` keeps only the clip upload, as a hook.
+- **Every tab stays mounted and hidden**, which is what keeps typed text and
+  scroll positions, rather than lifting the draft above the tabs.
+- **While the GM writes, the remote keeps the draft** and disables Send, since
+  the PC's box is not there to receive it.
+- **Text on a player's colour is black or white by contrast**
+  (`textOnPlayerColor`, `palette.ts`). White fails on the amber and yellow.
