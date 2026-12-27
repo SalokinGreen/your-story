@@ -518,6 +518,12 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 | 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |
 | 279 | The phone remote, committed as work in progress on `claude/phone-remote`: "Want me to commit the phone-remote work … and merge the latest `master` into it?", then the author's own ask | **"Merge to main directly".** Merged without a PR, before any test on a phone. |
 
+### The GM's recall (2026-12-27)
+
+| # | question | decision |
+|---|---|---|
+| 280 | After an audit of the GM's tools found four broken connections: "Should I fix the four broken connections now?" | **"Fix all four … no new tools".** `read_notes` answers an NPC's name; wants and voices surface for the people in the scene; memory search ranks newest first; a freeform miss ticks clocks through `calculate`'s `player_check`. Chosen while building, not by the author: the explicit flag instead of guessing from the numbers, the narrator getting the voice (never the want or secret), and the people moving ahead of the secrets in the campaign brief. |
+
 ### Party mode on by default, and the phone screens (2026-12-27)
 
 The author: "We need to improve party mode on pc. It should be default on and the phone menu needs to look a lot better." Design: [`party-default-design.md`](party-default-design.md).

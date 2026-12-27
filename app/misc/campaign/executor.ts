@@ -90,7 +90,8 @@ function result(
 
 /**
  * Triggers an offered tool can fire (events.ts): scene (increment_scene), miss
- * (record_challenge_result, and the system's rolls) and manual always; rest
+ * (calculate with player_check, record_challenge_result, and the system's
+ * rolls) and manual always; rest
  * only from take_rest, session only from end_session, both system tools.
  */
 function fireableTriggersFor(story: StoryData): string[] {
