@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { Mic, AudioLines } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CHUNK, MAX_CLIP, clipExtension } from "../misc/party/voiceRelay";
 
 export function deliverVoice(data: string) {
@@ -8,22 +7,18 @@ export function deliverVoice(data: string) {
   return true;
 }
 
-export default function VoiceInput({ send, onText, disabled, field }: {
-  send: (json: string) => boolean;
-  onText: (text: string) => void;
-  disabled?: boolean;
-  field: string;
-}) {
+// Sends a recorded clip to the PC in pieces and waits for its words. Only the
+// clip's own answer is used; the id tells several text boxes apart.
+export function useVoiceClip(send: (json: string) => boolean, onText: (text: string) => void) {
   const [pending, setPending] = useState("");
   const [hint, setHint] = useState("");
-  const file = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!pending) return;
     const receive = (event: Event) => {
       const result = (event as CustomEvent).detail;
       if (result.id !== pending) return;
       setPending("");
-      setHint(result.error || "Review your words before sending.");
+      setHint(result.error || "Check your words before sending.");
       if (result.transcript) onText(result.transcript);
     };
     window.addEventListener("ea-transcript", receive);
@@ -33,14 +28,14 @@ export default function VoiceInput({ send, onText, disabled, field }: {
     if (!pending) return;
     const timer = setTimeout(() => {
       setPending("");
-      setHint("No response. Try keyboard dictation.");
+      setHint("No answer from the PC. Try your keyboard's mic.");
     }, 60000);
     return () => clearTimeout(timer);
   }, [pending]);
 
   async function upload(clip: File) {
     if (!clip.size || clip.size > MAX_CLIP || !clipExtension(clip.type)) {
-      setHint("Use a short audio clip under 3 MB, or dictate with your keyboard.");
+      setHint("Use a short audio clip under 3 MB, or your keyboard's mic.");
       return;
     }
     const id = Math.random().toString(36).slice(2);
@@ -61,24 +56,5 @@ export default function VoiceInput({ send, onText, disabled, field }: {
     }
   }
 
-  return <div className="space-y-2">
-    <div className="flex gap-2">
-      <button type="button" disabled={disabled || !!pending}
-        className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-ys-accent/15 font-semibold text-ys-accent disabled:opacity-40"
-        onClick={() => {
-          document.getElementById(field)?.focus();
-          setHint("Tap the microphone on your phone keyboard to dictate.");
-        }}><Mic size={19}/> Dictate</button>
-      <button type="button" disabled={disabled || !!pending} onClick={() => file.current?.click()}
-        className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-ys-border disabled:opacity-40">
-        <AudioLines size={19}/> {pending ? "Transcribing…" : "Voice clip"}
-      </button>
-    </div>
-    <input hidden ref={file} type="file" accept="audio/*" capture="user" onChange={e => {
-      const clip = e.target.files?.[0];
-      e.target.value = "";
-      if (clip) void upload(clip);
-    }}/>
-    <p role="status" className="text-xs text-ys-muted">{hint || "Voice clips go via the PC to Mistral for transcription."}</p>
-  </div>;
+  return { upload, busy: !!pending, hint, setHint };
 }

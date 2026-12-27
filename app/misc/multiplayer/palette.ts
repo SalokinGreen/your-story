@@ -1,3 +1,5 @@
+import { contrastRatio } from "../../story/themeTokens";
+
 // The player colours shared by couch co-op, online play and party mode, so a
 // player keeps the same colour choices wherever they join from.
 export const PLAYER_PALETTE = [
@@ -24,3 +26,9 @@ export const DEFAULT_JOIN_COLOR = PLAYER_PALETTE[0];
 /** A QR code is black on white on every theme, or phones cannot read it. */
 export const QR_BACKGROUND = "#ffffff";
 export const QR_FOREGROUND = "#000000";
+
+/** Black or white, whichever reads better as text filling a player's colour (the phone's header and spotlight button). */
+export function textOnPlayerColor(color: string): string {
+  const [black, white] = ["#000000", "#ffffff"];
+  return contrastRatio(black, color) >= contrastRatio(white, color) ? black : white;
+}

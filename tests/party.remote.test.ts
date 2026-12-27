@@ -58,4 +58,38 @@ describe("remote controls", () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it("tells the phone the story's title, the players and whether the GM is writing", () => {
+    const one: Record<string, unknown> = {
+      "[data-remote-title]": { dataset: { remoteTitle: "The Hollow Hour" } },
+      "[data-remote-busy]": {},
+    };
+    const many: Record<string, unknown[]> = {
+      "[data-remote-player]": [{ dataset: { remotePlayer: "Nik" } }, { dataset: { remotePlayer: "Sam" } }],
+    };
+    vi.stubGlobal("innerWidth", 900);
+    vi.stubGlobal("innerHeight", 600);
+    vi.stubGlobal("location", { pathname: "/story" });
+    vi.stubGlobal("localStorage", { getItem: () => null });
+    vi.stubGlobal("HTMLSelectElement", class {});
+    vi.stubGlobal("HTMLTextAreaElement", class {});
+    vi.stubGlobal("HTMLInputElement", class {});
+    vi.stubGlobal("document", {
+      activeElement: null,
+      querySelector: (q: string) => one[q] ?? null,
+      querySelectorAll: (q: string) => many[q] ?? [],
+    });
+    try {
+      const controls = createControls({ style: { transform: "" } } as HTMLElement, vi.fn());
+      expect(JSON.parse(controls.snapshot())).toMatchObject({
+        title: "The Hollow Hour", busy: true, players: ["Nik", "Sam"], party: false, ready: false,
+      });
+      delete one["[data-remote-title]"];
+      delete one["[data-remote-busy]"];
+      many["[data-remote-player]"] = [];
+      expect(JSON.parse(controls.snapshot())).toMatchObject({ title: "", busy: false, players: [] });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
