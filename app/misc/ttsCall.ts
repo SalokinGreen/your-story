@@ -5,60 +5,13 @@
  * Tauri/Capacitor build, via ttsFetch.ts).
  */
 
-import { TTSModelKey } from "@/app/misc/ai_prices";
+import type { TTSModelKey } from "@/app/misc/ai_prices";
 import { getBinaryProviderFetch } from "@/app/misc/platformFetch";
-
-// Cartesia TTS endpoint - see https://docs.cartesia.ai/api-reference/tts/bytes
-const CARTESIA_ENDPOINT = "https://api.cartesia.ai/tts/bytes";
-// The API version the request body below was written against: the bytes
-// reference (read 2026-10-21) lists 2026-08-14 as its only version, and every
-// field we send is valid in it. That version "drops fields that were already
-// deprecated" (https://docs.cartesia.ai/changelog/2026); its `voice` is the
-// voice ID as a plain string, or an object whose only required field is `id`
-// (embeddings are not accepted), so the string form is sent.
-export const CARTESIA_VERSION = "2026-08-14";
-// Cartesia's current model (https://docs.cartesia.ai/build-with-cartesia/tts-models/latest):
-// `sonic-3.6` follows the newest stable snapshot (`sonic-3.6-YYYY-MM-DD` pins
-// one), and is "fully backwards compatible with Sonic 3.5". Cartesia's
-// deprecation page lists the sonic-3 snapshot sonic-3-2025-10-27 for sunset on
-// 2026-10-20.
-// A Pro Voice Clone must be asked for with one of the models in its
-// `fine_tunes.public_model_id` (today the dated snapshots sonic-3.5-2026-05-04
-// and sonic-3.6-2026-08-27), or Cartesia answers 400 `voice_model_mismatch`
-// (https://docs.cartesia.ai/build-with-cartesia/capability-guides/clone-voices-pro).
-// This app takes any voice ID the player pastes and cannot know which model
-// the voice was trained on, so it sends the undated `sonic-3.6`.
-export const CARTESIA_MODEL_ID = "sonic-3.6";
+import { resolveTTSModel, resolveVoiceId } from "@/app/misc/ttsVoices";
 
 // ElevenLabs TTS endpoint - see
 // https://elevenlabs.io/docs/api-reference/text-to-speech/convert
 const ELEVENLABS_ENDPOINT_BASE = "https://api.elevenlabs.io/v1/text-to-speech";
-
-// A handful of well-known Cartesia library voice IDs as convenience defaults
-// - Cartesia's voice library is large, dynamic, and UUID-keyed by design
-// (see the /voices endpoint in their API docs), so most users will still
-// pick their own from https://play.cartesia.ai and add it as a custom voice.
-// Katie/Skylar/Jameson are commonly-cited featured voices as of writing;
-// swap them out if they ever stop resolving.
-export const CARTESIA_VOICES = {
-  "a0e99841-438c-4a64-b679-ae501e7d6091": "Barbershop Man",
-  "156fb8d2-335b-4950-9cb3-a2d33befec77": "Helpful Woman",
-  "f786b574-daa5-4673-aa0c-cbe3e8534c02": "Katie (American Female)",
-  "db6b0ed5-d5d3-463d-ae85-518a07d3c2b4": "Skylar (American Female)",
-  "a5136bf9-224c-4d76-b823-52bd5efcffcc": "Jameson (American Male)",
-} as const;
-
-// ElevenLabs' classic premade voices as convenience defaults - full library
-// at https://elevenlabs.io/app/voice-library, add more as custom voices.
-export const ELEVENLABS_VOICES = {
-  "21m00Tcm4TlvDq8ikWAM": "Rachel (Female)",
-  EXAVITQu4vr4xnSDxMaL: "Bella (Female)",
-  ErXwobaYiN019PkySvjV: "Antoni (Male)",
-  pNInz6obpgDQGcFmaJgB: "Adam (Male)",
-  TxGEqnHWrfWFTfGW9XjX: "Josh (Male)",
-  yoZ06aMxZJJ28mfd3POQ: "Sam (Male)",
-  AZnzlk1XvdvUeBnXmlld: "Domi (Female)",
-} as const;
 
 const MAX_TEXT_LENGTH = 10000;
 
@@ -169,7 +122,6 @@ export interface TTSRequestBody {
   text: string;
   voiceId?: string;
   model?: TTSModelKey;
-  cartesiaKey?: string;
   elevenlabsKey?: string;
 }
 
@@ -195,7 +147,7 @@ function frameChunk(buffer: ArrayBuffer): [Uint8Array, Uint8Array] {
   return [lengthPrefix, new Uint8Array(buffer)];
 }
 
-function toTTSError(err: unknown, providerLabel: string): TTSError {
+function toTTSError(err: unknown): TTSError {
   if (err instanceof Error) {
     if (err.message === "RATE_LIMIT") {
       return {
@@ -204,7 +156,7 @@ function toTTSError(err: unknown, providerLabel: string): TTSError {
       };
     }
     if (err.message === "AUTH_FAILED") {
-      return { error: `${providerLabel} authentication failed.`, status: 403 };
+      return { error: "ElevenLabs authentication failed.", status: 403 };
     }
   }
   throw err;
@@ -259,126 +211,60 @@ function splitTextIntoChunks(text: string, maxChunkSize: number): string[] {
   return chunks.filter((chunk) => chunk.length > 0);
 }
 
-const PROVIDER_KEY_NAMES: Record<
-  TTSModelKey,
-  { key: "cartesiaKey" | "elevenlabsKey"; label: string }
-> = {
-  cartesia: { key: "cartesiaKey", label: "Cartesia" },
-  elevenlabs: { key: "elevenlabsKey", label: "ElevenLabs" },
-};
-
-// Fetches one chunk of audio from the provider implied by `ttsModel` - both
-// Cartesia and ElevenLabs return raw audio bytes as the response body, so
-// this returns a plain ArrayBuffer either way.
+// Fetches one chunk of audio. ElevenLabs answers with raw MP3 bytes, so each
+// chunk is independently playable.
 async function fetchChunkAudio(
   ttsModel: TTSModelKey,
   chunk: string,
   voiceId: string,
   apiKey: string,
   providerFetch: ReturnType<typeof getBinaryProviderFetch>,
-): Promise<ArrayBuffer | null> {
-  if (ttsModel === "cartesia") {
-    const response = await providerFetch(CARTESIA_ENDPOINT, {
+): Promise<ArrayBuffer> {
+  const response = await providerFetch(
+    `${ELEVENLABS_ENDPOINT_BASE}/${voiceId}?output_format=mp3_44100_128`,
+    {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Cartesia-Version": CARTESIA_VERSION,
+        "xi-api-key": apiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model_id: CARTESIA_MODEL_ID,
-        transcript: chunk,
-        voice: voiceId,
-        language: "en",
-        generation_config: { volume: 1, speed: 1 },
-        // container stays "mp3" (not Cartesia's telephony-oriented raw
-        // pcm_f32le/8kHz example) so each chunk is independently decodable -
-        // we concatenate raw chunk bytes client-side and play the result as
-        // one Blob, which only works for self-delimited formats like MP3.
-        output_format: { container: "mp3", sample_rate: 44100, bit_rate: 128000 },
+        text: chunk,
+        model_id: ttsModel,
+        // The v4 models use these two settings only; style and speed are not
+        // available (https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4).
+        voice_settings: { stability: 0.5, similarity_boost: 0.75 },
       }),
-    });
+    },
+  );
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("Cartesia TTS error:", { status: response.status, error: errorText });
-      if (response.status === 429) throw new Error("RATE_LIMIT");
-      if (response.status === 401 || response.status === 403) throw new Error("AUTH_FAILED");
-      throw new Error(`Cartesia API error: ${response.status} - ${errorText}`);
-    }
-
-    return response.arrayBuffer();
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.error("ElevenLabs TTS error:", { status: response.status, error: errorText });
+    if (response.status === 429) throw new Error("RATE_LIMIT");
+    if (response.status === 401 || response.status === 403) throw new Error("AUTH_FAILED");
+    throw new Error(`ElevenLabs API error: ${response.status} - ${errorText}`);
   }
 
-  if (ttsModel === "elevenlabs") {
-    const response = await providerFetch(
-      `${ELEVENLABS_ENDPOINT_BASE}/${voiceId}?output_format=mp3_44100_128`,
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          text: chunk,
-          model_id: "eleven_flash_v2_5",
-          voice_settings: {
-            stability: 0.5,
-            similarity_boost: 0.75,
-            style: 0.0,
-            use_speaker_boost: true,
-          },
-        }),
-      },
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error("ElevenLabs TTS error:", { status: response.status, error: errorText });
-      if (response.status === 429) throw new Error("RATE_LIMIT");
-      if (response.status === 401 || response.status === 403) throw new Error("AUTH_FAILED");
-      throw new Error(`ElevenLabs API error: ${response.status} - ${errorText}`);
-    }
-
-    return response.arrayBuffer();
-  }
-
-  throw new Error(`Unsupported TTS model: ${ttsModel}`);
+  return response.arrayBuffer();
 }
 
 export async function generateTTSAudioStream(
   body: TTSRequestBody,
 ): Promise<TTSStreamResult | TTSError> {
-  const { text, voiceId = "21m00Tcm4TlvDq8ikWAM", model = "elevenlabs" } = body;
-
-  const ttsModel: TTSModelKey = model === "cartesia" ? "cartesia" : "elevenlabs";
-  const { key: apiKeyField, label: providerLabel } = PROVIDER_KEY_NAMES[ttsModel];
-  const apiKey = body[apiKeyField];
+  const { text, elevenlabsKey: apiKey } = body;
+  const ttsModel = resolveTTSModel(body.model);
+  const voiceId = resolveVoiceId(body.voiceId);
 
   if (!apiKey || typeof apiKey !== "string") {
     return {
-      error: `${providerLabel} API key is required. Please add your own key in Settings.`,
+      error: "ElevenLabs API key is required. Please add your own key in Settings.",
       status: 400,
     };
   }
 
   if (!text || typeof text !== "string" || text.trim().length === 0) {
     return { error: "Text content is required", status: 400 };
-  }
-
-  let finalVoiceId = voiceId;
-  if (ttsModel === "cartesia") {
-    // Any UUID is treated as a user-supplied custom Cartesia voice ID (from
-    // their voice library) and passed through as-is; anything else (e.g. a
-    // stale ElevenLabs voice ID left over from switching models) falls back
-    // to the bundled default.
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(voiceId)) {
-      finalVoiceId = "a0e99841-438c-4a64-b679-ae501e7d6091";
-    }
-  } else if (ttsModel === "elevenlabs") {
-    if (!/^[A-Za-z0-9]{15,25}$/.test(voiceId)) {
-      finalVoiceId = "21m00Tcm4TlvDq8ikWAM";
-    }
   }
 
   const truncatedText = text.slice(0, MAX_TEXT_LENGTH);
@@ -401,38 +287,30 @@ export async function generateTTSAudioStream(
   // each chunk's own promise instead of collapsing them with Promise.all -
   // this lets us hand chunk 0's audio to the client as soon as it's ready
   // rather than waiting for the slowest chunk.
-  const chunkPromises: Promise<ArrayBuffer | null>[] = chunks.map((chunk) =>
-    fetchChunkAudio(ttsModel, chunk, finalVoiceId, apiKey, providerFetch),
+  const chunkPromises: Promise<ArrayBuffer>[] = chunks.map((chunk) =>
+    fetchChunkAudio(ttsModel, chunk, voiceId, apiKey, providerFetch),
   );
 
   // Await only the first chunk out here, so a bad key/rate limit (which
   // will fail identically on every chunk) still surfaces as a normal JSON
   // error before any bytes are streamed to the client - matching the old
   // buffered behavior for the common failure case.
-  let firstBuffer: ArrayBuffer | null;
+  let firstBuffer: ArrayBuffer;
   try {
     firstBuffer = await chunkPromises[0];
   } catch (err: unknown) {
     console.error("Error processing chunk 1:", err);
-    return toTTSError(err, providerLabel);
-  }
-
-  if (firstBuffer === null && chunkPromises.length === 1) {
-    return { error: "No audio generated", status: 500 };
+    return toTTSError(err);
   }
 
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      if (firstBuffer) {
-        for (const part of frameChunk(firstBuffer)) controller.enqueue(part);
-      }
+      for (const part of frameChunk(firstBuffer)) controller.enqueue(part);
 
       for (let i = 1; i < chunkPromises.length; i++) {
         try {
           const buffer = await chunkPromises[i];
-          if (buffer) {
-            for (const part of frameChunk(buffer)) controller.enqueue(part);
-          }
+          for (const part of frameChunk(buffer)) controller.enqueue(part);
         } catch (err: unknown) {
           // A later chunk failing (e.g. a transient rate limit) can't be
           // turned into a JSON error anymore since streaming has already

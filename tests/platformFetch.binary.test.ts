@@ -29,16 +29,16 @@ describe("getBinaryProviderFetch in the Capacitor apps", () => {
       status: 200,
       headers: { "Content-Type": "audio/mpeg" },
       data: btoa(String.fromCharCode(...bytes)),
-      url: "https://api.cartesia.ai/tts/bytes",
+      url: "https://api.elevenlabs.io/v1/text-to-speech/v",
     });
-    const response = await getBinaryProviderFetch()("https://api.cartesia.ai/tts/bytes", {
+    const response = await getBinaryProviderFetch()("https://api.elevenlabs.io/v1/text-to-speech/v", {
       method: "POST",
       headers: { Authorization: "Bearer k", "Content-Type": "application/json" },
       body: JSON.stringify({ transcript: "Hello" }),
     });
     const sent = native.request.mock.calls[0][0];
     expect(sent).toMatchObject({
-      url: "https://api.cartesia.ai/tts/bytes",
+      url: "https://api.elevenlabs.io/v1/text-to-speech/v",
       method: "POST",
       responseType: "arraybuffer",
       data: '{"transcript":"Hello"}',

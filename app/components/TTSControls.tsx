@@ -12,7 +12,8 @@ import { useAPIKeys } from "../misc/APIKeysContext";
 import { DynamicIcon } from "./DynamicIcon";
 import { ttsFetch } from "../misc/ttsFetch";
 import { cleanTextForSpeech } from "../misc/ai";
-import { TTSModelKey } from "../misc/ai_prices";
+import type { TTSModelKey } from "../misc/ai_prices";
+import { resolveTTSModel, resolveVoiceId } from "../misc/ttsVoices";
 import { getCachedTTSAudio, saveCachedTTSAudio } from "../misc/ttsAudioCache";
 
 // Imperative handle a networked guest uses to feed the host's relayed audio
@@ -90,29 +91,15 @@ interface TTSControlsProps {
   storyId?: string;
 }
 
-const getSelectedVoice = (): string => {
-  if (typeof window === "undefined") return "21m00Tcm4TlvDq8ikWAM";
-  return localStorage.getItem("ttsLastVoice") || "21m00Tcm4TlvDq8ikWAM";
-};
+const getSelectedVoice = (): string =>
+  resolveVoiceId(
+    typeof window === "undefined" ? null : localStorage.getItem("ttsLastVoice"),
+  );
 
-const getSelectedModel = (): TTSModelKey => {
-  if (typeof window === "undefined") return "elevenlabs";
-  const model = localStorage.getItem("ttsModel");
-  if (model === "cartesia") return "cartesia";
-  return "elevenlabs";
-};
-
-const getProviderKeyForModel = (
-  model: TTSModelKey,
-): "cartesiaKey" | "elevenlabsKey" => {
-  if (model === "cartesia") return "cartesiaKey";
-  return "elevenlabsKey";
-};
-
-const PROVIDER_LABELS: Record<TTSModelKey, string> = {
-  cartesia: "Cartesia",
-  elevenlabs: "ElevenLabs",
-};
+const getSelectedModel = (): TTSModelKey =>
+  resolveTTSModel(
+    typeof window === "undefined" ? null : localStorage.getItem("ttsModel"),
+  );
 
 const getVolume = (): number => {
   if (typeof window === "undefined") return 1.0;
@@ -804,11 +791,10 @@ export default function TTSControls({
         }
       }
 
-      const providerKey = getProviderKeyForModel(selectedModel);
-      const apiKey = apiKeys[providerKey];
+      const apiKey = apiKeys.elevenlabsKey;
       if (!apiKey) {
         throw new Error(
-          `${PROVIDER_LABELS[selectedModel]} API key is required. Please add your own key in Settings.`
+          "ElevenLabs API key is required. Please add your own key in Settings.",
         );
       }
 
@@ -817,8 +803,7 @@ export default function TTSControls({
           text: textToSpeak,
           voiceId: selectedVoice,
           model: selectedModel,
-          cartesiaKey: providerKey === "cartesiaKey" ? apiKey : undefined,
-          elevenlabsKey: providerKey === "elevenlabsKey" ? apiKey : undefined,
+          elevenlabsKey: apiKey,
         },
         signal,
       );

@@ -16,7 +16,6 @@ import {
   LEGACY_MODEL_KEY_ALIASES,
   LEGACY_PROVIDER_MODEL_IDS,
   OPENROUTER_IMAGE_MODELS,
-  TTS_MODELS,
   getModelConfig,
   getRequiredKeyForModel,
   hasKeyForModel,
@@ -439,11 +438,5 @@ describe("image model ids", () => {
     for (const key of Object.keys(DEEPINFRA_IMAGE_MODELS)) {
       expect(resolveImageModelKey("deepinfra", key), key).toBe(key);
     }
-  });
-});
-
-describe("the Cartesia label", () => {
-  it("names the model the TTS call sends", () => {
-    expect(TTS_MODELS.cartesia.name).toBe("Cartesia Sonic-3.6");
   });
 });

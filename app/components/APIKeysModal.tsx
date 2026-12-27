@@ -14,7 +14,12 @@ import CustomVoiceManager, { readCustomVoices } from "./CustomVoiceManager";
 import FontSettingsTab from "./FontSettingsTab";
 import SyncTab from "./SyncTab";
 import FeedbackSettingsSection from "./FeedbackSettingsSection";
-import { TTSModelKey } from "@/app/misc/ai_prices";
+import { TTS_MODELS, type TTSModelKey } from "@/app/misc/ai_prices";
+import {
+  ELEVENLABS_VOICES,
+  resolveTTSModel,
+  resolveVoiceId,
+} from "@/app/misc/ttsVoices";
 
 interface APIKeysModalProps {
   isOpen: boolean;
@@ -81,9 +86,9 @@ function SettingsPortal({
   // TTS Settings state (read from localStorage)
   const [ttsEnabled, setTtsEnabled] = useState(() => localStorage.getItem("ttsEnabled") !== "false");
   const [ttsAutoGenerate, setTtsAutoGenerate] = useState(() => localStorage.getItem("ttsAutoGenerate") === "true");
-  const [ttsVoice, setTtsVoice] = useState(() => localStorage.getItem("ttsLastVoice") || "21m00Tcm4TlvDq8ikWAM");
+  const [ttsVoice, setTtsVoice] = useState(() => resolveVoiceId(localStorage.getItem("ttsLastVoice")));
   const [ttsModel, setTtsModel] = useState<TTSModelKey>(() =>
-    localStorage.getItem("ttsModel") === "cartesia" ? "cartesia" : "elevenlabs",
+    resolveTTSModel(localStorage.getItem("ttsModel")),
   );
   const [ttsVolume, setTtsVolume] = useState(() => parseFloat(localStorage.getItem("ttsVolume") || "1.0"));
   const [sttEnabled, setSttEnabled] = useState(() => localStorage.getItem("sttEnabled") !== "false");
@@ -565,44 +570,6 @@ function SettingsPortal({
                   </div>
                 </div>
 
-                {/* Cartesia - TTS only */}
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 shrink-0 rounded-lg bg-ys-accent flex items-center justify-center">
-                    <span className="text-ys-on-accent text-xs font-bold">CA</span>
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-ys-text">
-                        Cartesia
-                      </span>
-                      {hasKey("cartesiaKey") && (
-                        <DynamicIcon
-                          name="CheckCircle"
-                          className="w-3.5 h-3.5 text-ys-success"
-                        />
-                      )}
-                      <a
-                        href="https://play.cartesia.ai/keys"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-ys-accent hover:underline ml-auto"
-                      >
-                        Get key →
-                      </a>
-                    </div>
-                    <input
-                      type={showKeys ? "text" : "password"}
-                      value={keys.cartesiaKey}
-                      onChange={(e) => setKey("cartesiaKey", e.target.value)}
-                      placeholder="..."
-                      className="w-full mt-1 px-2 py-1 ys-input text-xs font-mono"
-                    />
-                    <p className="text-xs text-ys-muted mt-1">
-                      Used for low-latency Sonic-3.6 text-to-speech.
-                    </p>
-                  </div>
-                </div>
-
                 {/* ElevenLabs - TTS only */}
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 shrink-0 rounded-lg bg-ys-accent flex items-center justify-center">
@@ -636,7 +603,7 @@ function SettingsPortal({
                       className="w-full mt-1 px-2 py-1 ys-input text-xs font-mono"
                     />
                     <p className="text-xs text-ys-muted mt-1">
-                      Used for premium Flash v2.5 text-to-speech.
+                      Used to read the story aloud with the Eleven v4 voices.
                     </p>
                   </div>
                 </div>
@@ -671,11 +638,11 @@ function SettingsPortal({
                   />
                   <div>
                     <p className="text-sm font-medium text-ys-text">
-                      Bring your own TTS provider
+                      Bring your own ElevenLabs key
                     </p>
                     <p className="text-xs text-ys-muted">
-                      Cartesia Sonic-3.6 or ElevenLabs Flash -
-                      add the matching key in the Keys tab
+                      Eleven v4 by ElevenLabs - add your ElevenLabs key in
+                      the Keys tab
                     </p>
                   </div>
                 </div>
@@ -763,31 +730,22 @@ function SettingsPortal({
                       const newModel = e.target.value as TTSModelKey;
                       setTtsModel(newModel);
                       localStorage.setItem("ttsModel", newModel);
-                      // Reset voice to a sensible default for the new model
-                      const defaultVoice = {
-                        cartesia: "a0e99841-438c-4a64-b679-ae501e7d6091",
-                        elevenlabs: "21m00Tcm4TlvDq8ikWAM",
-                      }[newModel];
-                      setTtsVoice(defaultVoice);
-                      localStorage.setItem("ttsLastVoice", defaultVoice);
-                      const modelLabel = {
-                        cartesia: "Cartesia Sonic-3.6",
-                        elevenlabs: "ElevenLabs Flash v2.5",
-                      }[newModel];
-                      addNotification(`Switched to ${modelLabel}`, "success");
+                      addNotification(
+                        `Switched to ${TTS_MODELS[newModel].name}`,
+                        "success",
+                      );
                     }}
                     className="w-full px-3 py-2 ys-input text-sm"
                   >
-                    <option value="cartesia">
-                      Cartesia Sonic-3.6 - Ultra Low Latency (Cartesia)
-                    </option>
-                    <option value="elevenlabs">
-                      ElevenLabs Flash v2.5 - Best Quality (ElevenLabs)
-                    </option>
+                    {Object.entries(TTS_MODELS).map(([key, model]) => (
+                      <option key={key} value={key}>
+                        {model.name} - {model.description}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
-                {/* Voice Selector - Dynamic based on model */}
+                {/* Voice Selector */}
                 <div>
                   <label className="block text-sm text-ys-text mb-2">
                     Voice
@@ -806,73 +764,38 @@ function SettingsPortal({
                     }}
                     className="w-full px-3 py-2 ys-input text-sm"
                   >
-                    {ttsModel === "cartesia" ? (
-                      <optgroup label="Sample Voices">
-                        <option value="a0e99841-438c-4a64-b679-ae501e7d6091">
-                          Barbershop Man
+                    <optgroup label="Sample Voices">
+                      {Object.entries(ELEVENLABS_VOICES).map(([id, name]) => (
+                        <option key={id} value={id}>
+                          {name}
                         </option>
-                        <option value="156fb8d2-335b-4950-9cb3-a2d33befec77">
-                          Helpful Woman
-                        </option>
-                        <option value="f786b574-daa5-4673-aa0c-cbe3e8534c02">
-                          Katie (Female)
-                        </option>
-                        <option value="db6b0ed5-d5d3-463d-ae85-518a07d3c2b4">
-                          Skylar (Female)
-                        </option>
-                        <option value="a5136bf9-224c-4d76-b823-52bd5efcffcc">
-                          Jameson (Male)
-                        </option>
-                      </optgroup>
-                    ) : (
-                      <optgroup label="Sample Voices">
-                        <option value="21m00Tcm4TlvDq8ikWAM">Rachel (Female)</option>
-                        <option value="EXAVITQu4vr4xnSDxMaL">Bella (Female)</option>
-                        <option value="ErXwobaYiN019PkySvjV">Antoni (Male)</option>
-                        <option value="pNInz6obpgDQGcFmaJgB">Adam (Male)</option>
-                        <option value="TxGEqnHWrfWFTfGW9XjX">Josh (Male)</option>
-                        <option value="yoZ06aMxZJJ28mfd3POQ">Sam (Male)</option>
-                        <option value="AZnzlk1XvdvUeBnXmlld">Domi (Female)</option>
-                      </optgroup>
-                    )}
+                      ))}
+                    </optgroup>
                     {customVoices.map((id) => (
                       <option key={id} value={id}>
                         {id} (Custom)
                       </option>
                     ))}
                   </select>
-                  {(ttsModel === "cartesia" || ttsModel === "elevenlabs") && (
-                    <p className="text-xs text-ys-muted mt-1">
-                      Browse more voices at{" "}
-                      {ttsModel === "cartesia" ? (
-                        <a
-                          href="https://play.cartesia.ai"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-ys-accent hover:underline"
-                        >
-                          play.cartesia.ai
-                        </a>
-                      ) : (
-                        <a
-                          href="https://elevenlabs.io/app/voice-library"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-ys-accent hover:underline"
-                        >
-                          elevenlabs.io/app/voice-library
-                        </a>
-                      )}{" "}
-                      and add the voice ID below as a custom voice.
-                    </p>
-                  )}
+                  <p className="text-xs text-ys-muted mt-1">
+                    Browse more voices at{" "}
+                    <a
+                      href="https://elevenlabs.io/app/voice-library"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-ys-accent hover:underline"
+                    >
+                      elevenlabs.io/app/voice-library
+                    </a>{" "}
+                    and add the voice ID below as a custom voice. ElevenLabs may
+                    require a paid plan to use library voices in apps.
+                  </p>
                 </div>
 
                 {/* Custom Voice Manager */}
                 <CustomVoiceManager
                   addNotification={addNotification}
                   onVoicesChange={setCustomVoices}
-                  ttsModel={ttsModel}
                 />
 
                 {/* Volume Slider */}

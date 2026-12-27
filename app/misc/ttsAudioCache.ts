@@ -1,7 +1,7 @@
 // Local-only cache of finished TTS audio, so replaying an already-narrated
 // message (navigating back to it, reloading the page, pressing Replay after
 // the in-memory chunks were discarded) doesn't re-hit the TTS provider and
-// re-spend the user's own Cartesia/ElevenLabs quota. Deliberately kept in a
+// re-spend the user's own ElevenLabs quota. Deliberately kept in a
 // separate IndexedDB database from YourStoryDB (see localStoryManager.ts) so
 // audio blobs never ride along with the encrypted cross-device sync payload,
 // which only ever pushes StoryData itself.

@@ -61,7 +61,6 @@ describe("pickProviderKeys", () => {
       ...ALL_KEYS,
       // The APIKeys context also holds these - they must never ride along.
       braveSearchKey: "brave",
-      cartesiaKey: "cartesia",
       elevenlabsKey: "eleven",
     } as Parameters<typeof pickProviderKeys>[0]);
     expect(picked).toEqual(ALL_KEYS);
@@ -78,7 +77,7 @@ describe("callSideModel - web build", () => {
       label: "test judge",
       model: MISTRAL_MODEL,
       messages: MESSAGES,
-      keys: { ...ALL_KEYS, cartesiaKey: "cartesia" } as typeof ALL_KEYS,
+      keys: { ...ALL_KEYS, elevenlabsKey: "eleven" } as typeof ALL_KEYS,
       maxTokens: 200,
       temperature: 0,
       reasoningEffort: "low",
@@ -97,7 +96,7 @@ describe("callSideModel - web build", () => {
       reasoningEffort: "low",
       ...ALL_KEYS,
     });
-    expect(body.cartesiaKey).toBeUndefined();
+    expect(body.elevenlabsKey).toBeUndefined();
   });
 
   it("returns the proxy's error and logs it to Debug Logs instead of swallowing it", async () => {

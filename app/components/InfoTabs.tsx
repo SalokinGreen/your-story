@@ -26,10 +26,10 @@ const KEY_REQUIREMENTS: KeyRequirement[] = [
   },
   {
     icon: "Volume2",    title: "Voice Narration",
-    provider: "Cartesia or ElevenLabs",
+    provider: "ElevenLabs",
     providerUrl: "https://elevenlabs.io/app/settings/api-keys",
     description:
-      "Text-to-speech narration is powered by Cartesia Sonic-3.6 or ElevenLabs voice models.",
+      "Text-to-speech narration is powered by the Eleven v4 voice models.",
   },
 ];
 

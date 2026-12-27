@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
+import { DEFAULT_VOICE_ID, isElevenLabsVoiceId } from "@/app/misc/ttsVoices";
 
 interface CustomVoiceManagerProps {
   onVoicesChange?: (voices: string[]) => void;
@@ -9,19 +10,12 @@ interface CustomVoiceManagerProps {
     message: string,
     type: "success" | "failure" | "warning"
   ) => void;
-  ttsModel?: string;
 }
-
-const VOICE_ID_HINTS: Record<string, string> = {
-  cartesia: "Cartesia voice IDs are UUIDs, copy one from play.cartesia.ai",
-  elevenlabs:
-    "ElevenLabs voice IDs are ~20-character IDs from your voice library",
-};
 
 export function readCustomVoices(): string[] {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem("ttsCustomVoices") || "[]");
-    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string") : [];
+    return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string" && isElevenLabsVoiceId(value)) : [];
   } catch {
     return [];
   }
@@ -30,7 +24,6 @@ export function readCustomVoices(): string[] {
 export default function CustomVoiceManager({
   onVoicesChange,
   addNotification,
-  ttsModel = "elevenlabs",
 }: CustomVoiceManagerProps) {
   const [customVoices, setCustomVoices] = useState(readCustomVoices);
   const [newVoiceInput, setNewVoiceInput] = useState("");
@@ -45,7 +38,9 @@ export default function CustomVoiceManager({
 
   const addCustomVoice = () => {
     const voiceId = newVoiceInput.trim();
-    if (voiceId && !customVoices.includes(voiceId)) {
+    if (voiceId && !isElevenLabsVoiceId(voiceId)) {
+      addNotification("That isn't an ElevenLabs voice ID", "warning");
+    } else if (voiceId && !customVoices.includes(voiceId)) {
       const updated = [...customVoices, voiceId];
       saveCustomVoices(updated);
       setNewVoiceInput("");
@@ -70,7 +65,7 @@ export default function CustomVoiceManager({
         <div className="flex gap-2">
           <input
             type="text"
-            placeholder="Enter voice ID (e.g. 21m00Tcm4TlvDq8ikWAM)"
+            placeholder={`Enter voice ID (e.g. ${DEFAULT_VOICE_ID})`}
             value={newVoiceInput}
             onChange={(e) => setNewVoiceInput(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && addCustomVoice()}
@@ -105,7 +100,7 @@ export default function CustomVoiceManager({
         )}
         <p className="text-xs text-ys-muted mt-2 flex items-center gap-1">
           <DynamicIcon name="Lightbulb" className="w-3 h-3" /> Add custom voice
-          IDs. {VOICE_ID_HINTS[ttsModel] ?? VOICE_ID_HINTS.elevenlabs}
+          IDs, about 20 characters each, from your ElevenLabs voice library
         </p>
       </div>
     </div>
