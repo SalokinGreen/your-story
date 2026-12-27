@@ -303,6 +303,22 @@ describe("the bridge", () => {
     expect(prompt).toContain("### Result of roll\n4");
   });
 
+  it("does not take earlier turns' tool results for a restart", async () => {
+    const history: ChatMessage[] = [
+      BASE[0],
+      {
+        role: "assistant",
+        content: "",
+        tool_calls: [{ id: "old", type: "function", function: { name: "roll", arguments: "{}" } }],
+      },
+      { role: "tool", tool_call_id: "old", content: "4" },
+      { role: "user", content: "I open the door.", cacheBreakpoint: "turn" },
+    ];
+    fakeAgy.scripts.push((agy) => agy.done());
+    await round(body(history));
+    expect(fakeAgy.turns[0].prompt).toContain("using the game's tools");
+  });
+
   it("counts cached input as input", () => {
     expect(readAgyUsage({ inputTokens: 5, outputTokens: 2 })).toEqual({
       promptTokens: 5,

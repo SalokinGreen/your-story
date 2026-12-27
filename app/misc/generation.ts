@@ -2919,7 +2919,7 @@ async function generateStoryTurnOnce(
         // GM stage loop - continues until no more tool calls (AI writes final story)
         // Antigravity calls its tools a few at a time, so each may be its own
         // round: its limit is higher.
-        const MAX_GM_ROUNDS = isAgyModel(gmModel)
+        let MAX_GM_ROUNDS = isAgyModel(gmModel)
           ? Math.max(options.maxToolLoops || 0, AGY_MAX_ROUNDS)
           : options.maxToolLoops || 10; // User-configurable safety limit
         // Antigravity's turn is asked for its prose once if it wrote none.
@@ -3291,6 +3291,8 @@ async function generateStoryTurnOnce(
           );
           gmModel = roundTier.modelKey;
           gmReasoningEffort = roundTier.reasoningEffort;
+          // A turn that moves to Antigravity part way gets its limit too.
+          if (isAgyModel(gmModel)) MAX_GM_ROUNDS = Math.max(MAX_GM_ROUNDS, AGY_MAX_ROUNDS);
           logger.action(`GM stage round ${gmRound}`, {
             describe: describeTier(roundTier),
           });

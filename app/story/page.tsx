@@ -1163,13 +1163,28 @@ function StoryPageContent() {
       getSubscriptionFallbacks().some((f) => isAgyModel(f.modelKey)) ||
       (["default", "advanced"] as const).some((slot) => isAgyModel(getEffectiveSlot(slot).modelKey));
     if (!chosen || !isAgyPlatform()) return;
-    void refreshAgyStatus().then((status) => {
-      if (status.signedIn) return refreshAgyModels().then(() => {});
-      addNotification(
-        "Your Antigravity plan is not signed in: run agy login, then check again in Settings.",
-        "warning",
-      );
-    }).catch(() => {});
+    void refreshAgyStatus()
+      .then(async (status) => {
+        if (status.signedIn) await refreshAgyModels();
+        // A slot that fell back now runs on a model that may bill a key.
+        const slots = getSubscriptionFallbacks().filter((f) => isAgyModel(f.modelKey));
+        if (slots.length > 0) {
+          addNotification(
+            `Your Antigravity plan is not being used (${
+              status.signedIn ? "agy no longer lists the model" : "it is not signed in"
+            }): ${slots.map((f) => f.slot).join(", ")} run on other models, which may bill your API keys.`,
+            "warning",
+          );
+        } else if (!status.signedIn) {
+          addNotification(
+            status.error
+              ? `Could not check your Antigravity plan: ${status.error}`
+              : "Your Antigravity plan is not signed in: run agy login, then check again in Settings.",
+            "warning",
+          );
+        }
+      })
+      .catch(() => {});
   }, [addNotification]);
 
   // Live GM streaming state - chronological thinking/tool/text blocks,

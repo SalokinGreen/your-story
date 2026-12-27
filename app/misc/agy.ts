@@ -485,7 +485,13 @@ async function runRound(
   try {
     let turn = live;
     if (!turn || !(await continueTurn(turn, body))) {
-      const restarted = body.messages.some((m) => m.role === "tool");
+      // Only this turn's calls make it a restart: earlier turns are replayed
+      // with their tool results too.
+      const turnStart = body.messages.map((m) => m.cacheBreakpoint === "turn").lastIndexOf(true);
+      const restarted =
+        turnStart >= 0
+          ? body.messages.slice(turnStart).some((m) => m.role === "tool")
+          : body.messages.at(-1)?.role === "tool";
       await closeAgyTurn();
       turn = startTurn(body, restarted);
     }

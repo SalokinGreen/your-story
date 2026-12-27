@@ -33,7 +33,7 @@ use std::collections::{HashMap, HashSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 use tauri::ipc::Channel;
@@ -440,6 +440,8 @@ struct Acp {
     out: mpsc::UnboundedSender<String>,
     pending: StdMutex<HashMap<u64, oneshot::Sender<Result<Value, Value>>>>,
     next_id: AtomicU64,
+    /// Set once the process is gone, under the `pending` lock.
+    closed: AtomicBool,
 }
 
 impl Acp {
@@ -463,6 +465,7 @@ impl Acp {
             out,
             pending: StdMutex::new(HashMap::new()),
             next_id: AtomicU64::new(1),
+            closed: AtomicBool::new(false),
         });
         // Weak, so the writer closes the child's stdin once the turn is dropped.
         let weak = Arc::downgrade(&acp);
@@ -477,7 +480,9 @@ impl Acp {
             }
             // The process is gone: fail whatever still waits.
             if let Some(acp) = weak.upgrade() {
-                acp.pending.lock().unwrap().clear();
+                let mut pending = acp.pending.lock().unwrap();
+                acp.closed.store(true, Ordering::Relaxed);
+                pending.clear();
             }
         });
         acp
@@ -515,7 +520,13 @@ impl Acp {
     async fn request(&self, method: &str, params: Value) -> Result<Value, Value> {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let (tx, rx) = oneshot::channel();
-        self.pending.lock().unwrap().insert(id, tx);
+        {
+            let mut pending = self.pending.lock().unwrap();
+            if self.closed.load(Ordering::Relaxed) {
+                return Err(Value::Null);
+            }
+            pending.insert(id, tx);
+        }
         self.send(json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params }));
         rx.await.unwrap_or(Err(Value::Null))
     }
@@ -1467,6 +1478,22 @@ mod tests {
         assert!(matches!(rx.recv().await, Some(AgyEvent::Refused { title }) if title == "echo hi"));
         assert!(matches!(rx.recv().await, Some(AgyEvent::Usage { usage }) if usage["inputTokens"] == 5));
         assert!(matches!(rx.recv().await, Some(AgyEvent::Done { stop_reason }) if stop_reason == "end_turn"));
+    }
+
+    #[tokio::test]
+    async fn a_request_after_agy_ended_fails_at_once() {
+        let (app_side, agent_side) = duplex(1 << 10);
+        let (app_read, app_write) = split(app_side);
+        let (events, _rx) = collect();
+        let inbound = session_inbound(events, served(), PathBuf::from("nowhere"));
+        let acp = Acp::start(app_read, app_write, inbound);
+        drop(agent_side);
+        assert!(acp.request("session/prompt", json!({})).await.is_err());
+        let late = tokio::time::timeout(
+            Duration::from_secs(5),
+            acp.request("session/prompt", json!({})),
+        );
+        assert!(late.await.expect("answered").is_err());
     }
 
     #[test]
