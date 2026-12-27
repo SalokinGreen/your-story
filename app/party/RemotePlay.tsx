@@ -45,7 +45,9 @@ export function RemotePlay({ screen, act }: { screen: RemoteScreen; act: RemoteS
 
 // Read-aloud on the PC: one play or pause button, with the sentence either side.
 export function NarrationBar({ screen, act }: { screen: RemoteScreen; act: RemoteSocket["act"] }) {
-  const main = screen.playing || "Read aloud";
+  // Nothing to play yet, but something to stop: the voice is being made.
+  const making = !screen.playing && screen.stoppable;
+  const main = screen.playing || (making ? "Getting ready…" : "Read aloud");
   const pausing = main === "Pause";
   const started = pausing || main.startsWith("Resume");
   const side = secondaryButton + " px-0";
@@ -54,14 +56,14 @@ export function NarrationBar({ screen, act }: { screen: RemoteScreen; act: Remot
       <button type="button" aria-label="Previous sentence" disabled={!started} className={side} onClick={() => act("play", "Previous sentence")}>
         <SkipBack size={21} />
       </button>
-      <button type="button" className={secondaryButton + " grow-[2.4] whitespace-nowrap"} onClick={() => act("play", main)}>
+      <button type="button" disabled={making} className={secondaryButton + " grow-[2.4] whitespace-nowrap"} onClick={() => act("play", main)}>
         {pausing ? <Pause size={20} aria-hidden="true" /> : <Play size={20} aria-hidden="true" />}
         {main.startsWith("Resume") ? "Resume" : main}
       </button>
       <button type="button" aria-label="Next sentence" disabled={!started} className={side} onClick={() => act("play", "Next sentence")}>
         <SkipForward size={21} />
       </button>
-      {started && (
+      {screen.stoppable && (
         <button type="button" aria-label="Stop reading aloud" className={side} onClick={() => act("play", "Stop reading aloud")}>
           <Square size={19} />
         </button>

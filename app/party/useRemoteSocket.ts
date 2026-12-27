@@ -15,6 +15,8 @@ export interface RemoteScreen {
   players: string[];
   options: string[] | null;
   playing: string;
+  // Read-aloud is running, or still being made.
+  stoppable: boolean;
   volume: number;
 }
 

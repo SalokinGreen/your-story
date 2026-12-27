@@ -73,6 +73,9 @@ function CantConnectHelp() {
   );
 }
 
+export const PARTY_BLOCKED_BY_ROOM =
+  "Leave the online room first: party mode and online play can't run together.";
+
 export default function PartyLobby({
   party,
   blocked,
@@ -226,9 +229,11 @@ export default function PartyLobby({
 // The lobby as a window, for the table strip's Join button.
 export function PartyLobbyModal({
   party,
+  blocked,
   onClose,
 }: {
   party: PartyHostApi;
+  blocked?: string;
   onClose: () => void;
 }) {
   useBackHandler(true, onClose);
@@ -264,7 +269,7 @@ export function PartyLobbyModal({
             <DynamicIcon name="X" className="w-4 h-4" />
           </button>
         </div>
-        <PartyLobby party={party} joinOnly />
+        <PartyLobby party={party} blocked={blocked} joinOnly />
       </div>
     </div>
   );

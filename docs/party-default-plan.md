@@ -95,14 +95,20 @@ stays in order, a failed call does not jam the queue); the plan-block tests in
   no turn can start on a subscription between the two.
 - **The late-stop race had two routes.** Besides the bridge queue, the runtime
   no longer sends a second stop when a cancelled start finally returns.
-- **The table's controls are the lobby dialog**, opened from the header button.
-  The section inside the story menu's party page is gone.
+- **The header button and the remote open the lobby dialog**, not the story
+  menu's Party section. That section is still there, with the cooldown setting.
+- **The automatic open is decided once per story id** (`autoOpenFor`), so
+  changing the setting mid-story never restarts or reopens a table, and a visit
+  that began as an online link never opens one (found by `engine-review`).
 - **`PartySettingsSection.tsx`** holds the switch, on Settings → Game.
 - **`TextRow.tsx`** is the one text box, mic and Send for both phone screens.
   `VoiceInput.tsx` keeps only the clip upload, as a hook.
 - **Every tab stays mounted and hidden**, which is what keeps typed text and
   scroll positions, rather than lifting the draft above the tabs.
-- **While the GM writes, the remote keeps the draft** and disables Send, since
-  the PC's box is not there to receive it.
+- **While the GM writes, both phones keep the draft** and disable Send. A player
+  can still take or let go of the spotlight then, as before.
+- **A voice clip outlives its text box** (`useDraft`, and a file box made
+  outside the page's own tree), because the box can go while the recorder is
+  open. Its words land in the draft whenever they arrive.
 - **Text on a player's colour is black or white by contrast**
   (`textOnPlayerColor`, `palette.ts`). White fails on the amber and yellow.

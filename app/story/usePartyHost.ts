@@ -35,7 +35,7 @@ import {
 } from "../misc/party/partyRuntime";
 import { hasPhoneSeat, nextLive } from "../misc/party/partyLive";
 import { withPartyNote } from "../misc/party/partyNote";
-import { loadCooldownMs, saveCooldownMs } from "../misc/party/partySettings";
+import { loadAutoOpen, loadCooldownMs, saveCooldownMs } from "../misc/party/partySettings";
 import { transcribeChunks } from "../misc/party/transcribeChunks";
 
 export type PartyStatus = "off" | "starting" | "on";
@@ -56,9 +56,10 @@ export interface UsePartyHostOptions {
   onReturnRequest: (pending: PartyPending) => void;
   /** Slots that leave the ChatGPT plan because the table is open. */
   onPlanBlocked?: (plan: "ChatGPT" | "Antigravity", slots: string[]) => void;
-  // Open the table by itself, once, when this turns true (decision 280).
-  // Closing it by hand then keeps it closed until the story is opened again.
-  autoOpen: boolean;
+  // The story whose table may open by itself (decision 280), or null while it
+  // may not. Decided once per story: closing the table by hand, or changing
+  // the setting, has no effect until another story is opened.
+  autoOpenFor: string | null;
   // Tests substitute a fake server.
   bridge?: PartyBridge;
 }
@@ -225,15 +226,16 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
   }, [live]);
   useEffect(() => () => setPartyTableOpen(false), []);
 
-  // Every story opens its table (decision 280). One try per visit: a failure
-  // waits in the lobby with its reason, and a table closed by hand stays shut.
-  const { autoOpen } = opts;
-  const autoOpenedRef = useRef(false);
+  // Every story opens its table (decision 280). One try per story: a failure
+  // waits in the lobby with its reason, a table closed by hand stays shut, and
+  // one that is already open is left alone.
+  const { autoOpenFor } = opts;
+  const autoOpenDecidedRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!autoOpen || autoOpenedRef.current) return;
-    autoOpenedRef.current = true;
-    void start();
-  }, [autoOpen, start]);
+    if (!autoOpenFor || autoOpenDecidedRef.current === autoOpenFor) return;
+    autoOpenDecidedRef.current = autoOpenFor;
+    if (status === "off" && loadAutoOpen()) void start();
+  }, [autoOpenFor, status, start]);
 
   // The queue locks while the GM works.
   useEffect(() => {

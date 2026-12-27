@@ -87,7 +87,13 @@ describe("remote controls", () => {
       delete one["[data-remote-title]"];
       delete one["[data-remote-busy]"];
       many["[data-remote-player]"] = [];
-      expect(JSON.parse(controls.snapshot())).toMatchObject({ title: "", busy: false, players: [] });
+      // The voice is being made: nothing to pause yet, but it can be stopped.
+      many["button[title]"] = [
+        { title: "Stop reading aloud", disabled: false, getClientRects: () => [{}] },
+      ];
+      expect(JSON.parse(controls.snapshot())).toMatchObject({
+        title: "", busy: false, players: [], playing: "", stoppable: true,
+      });
     } finally {
       vi.unstubAllGlobals();
     }

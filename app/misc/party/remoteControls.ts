@@ -33,6 +33,7 @@ export function createControls(cursor: HTMLElement, navigate: (path: string) => 
         recent: recent().map(el => el.dataset.remoteStory), party: !!go(), ready: go()?.disabled === false,
         composer: !!field()?.hasAttribute("data-remote-composer"), choices: choices().map(el => el.title), options: menu && Array.from(menu.options, opt => opt.label),
         playing: playback.slice(0, 5).find(title => media(title)) ?? "",
+        stoppable: !!media("Stop reading aloud"),
         field: field()?.placeholder || (field() ? "Selected field" : "") });
     },
     run(json: string) {

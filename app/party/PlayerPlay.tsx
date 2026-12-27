@@ -7,6 +7,7 @@ import { PhonePanel } from "./PhoneFrame";
 import { textOnPlayerColor } from "../misc/multiplayer/palette";
 import RequestCard from "./RequestCard";
 import TextRow from "./TextRow";
+import { useDraft } from "./VoiceInput";
 import { choiceButton, label, primaryButton } from "./phoneStyles";
 
 function useNow(active: boolean): number {
@@ -20,7 +21,8 @@ function useNow(active: boolean): number {
 }
 
 // The Play tab: whatever this player can do right now, and nothing else. In
-// order: answer the GM, wait for the GM, say something, or take the spotlight.
+// order: answer the GM, say something, or take the spotlight. The spotlight can
+// change hands while the GM writes; lines wait until it is done.
 export default function PlayerPlay({
   socket,
   view,
@@ -33,7 +35,7 @@ export default function PlayerPlay({
   active: boolean;
 }) {
   const { send, sendClip } = socket;
-  const [text, setText] = useState("");
+  const { text, setText, voice } = useDraft(sendClip, PARTY_MAX_LINE_CHARS);
   const lockEnd = socket.viewAt + (view.seats.find((s) => s.id === me.id)?.lockoutMs ?? 0);
   // The clock only runs while a lockout does, so it can be older than the
   // view that reported one: never count from before the view arrived.
@@ -72,17 +74,6 @@ export default function PlayerPlay({
     </div>
   );
 
-  if (generating) {
-    return (
-      <PhonePanel id="play" active={active}>
-        <div className="my-auto space-y-1 text-center">
-          <p className="text-lg">The GM is writing…</p>
-          <p className="text-ys-muted">Watch the PC, or read along under Story.</p>
-        </div>
-      </PhonePanel>
-    );
-  }
-
   if (mine) {
     return (
       <PhonePanel
@@ -95,7 +86,8 @@ export default function PlayerPlay({
               onChange={setText}
               maxLength={PARTY_MAX_LINE_CHARS}
               placeholder="What do you do?"
-              sendClip={sendClip}
+              voice={voice}
+              canSend={!generating}
               sendLabel="Add to the turn"
               onSend={() => {
                 if (send({ type: "line", text: text.trim(), kind: "typed" })) setText("");
@@ -105,7 +97,12 @@ export default function PlayerPlay({
           </>
         }
       >
-        {view.choices.length > 0 ? (
+        {generating ? (
+          <div className="my-auto space-y-1 text-center">
+            <p className="text-lg">The GM is writing…</p>
+            <p className="text-ys-muted">You can get your next line ready.</p>
+          </div>
+        ) : view.choices.length > 0 ? (
           <>
             <h2 className={label}>Say what you do, or pick one</h2>
             {view.choices.map((choice, i) => (
@@ -148,7 +145,9 @@ export default function PlayerPlay({
             ? `${holder ? holder.name : "Someone"} took the spotlight. You can take it back soon.`
             : holder
               ? `This takes it from ${holder.name}.`
-              : "Then say what you do."}
+              : generating
+                ? "The GM is writing. Take it now to go first."
+                : "Then say what you do."}
         </p>
       </div>
     </PhonePanel>

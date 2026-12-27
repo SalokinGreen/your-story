@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { PartySocket } from "./usePartySocket";
 import { PARTY_MAX_LINE_CHARS, type AnswerItem, type PartyRequestView } from "../misc/party/protocol";
 import TextRow from "./TextRow";
+import { useVoiceClip } from "./VoiceInput";
 import { primaryButton, secondaryButton, tile } from "./phoneStyles";
 
 export default function RequestCard({
@@ -139,10 +140,8 @@ function QuestionCard({
             })}
           </div>
           {q.allowCustom && (
-            <TextRow
+            <OwnWords
               value={answers[i].customText ?? ""}
-              placeholder="Or in your own words"
-              maxLength={PARTY_MAX_LINE_CHARS}
               sendClip={sendClip}
               onChange={(customText) =>
                 set(i, {
@@ -172,5 +171,28 @@ function QuestionCard({
         Send my answers
       </button>
     </section>
+  );
+}
+
+function OwnWords({
+  value,
+  onChange,
+  sendClip,
+}: {
+  value: string;
+  onChange: (text: string) => void;
+  sendClip: PartySocket["sendClip"];
+}) {
+  const voice = useVoiceClip(sendClip, (words) =>
+    onChange([value, words].filter(Boolean).join(" ").slice(0, PARTY_MAX_LINE_CHARS)),
+  );
+  return (
+    <TextRow
+      value={value}
+      onChange={onChange}
+      placeholder="Or in your own words"
+      maxLength={PARTY_MAX_LINE_CHARS}
+      voice={voice}
+    />
   );
 }

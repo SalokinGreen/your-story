@@ -5,6 +5,7 @@ import PhoneTheme from "./PhoneTheme";
 import RemotePad from "./RemotePad";
 import { NarrationBar, RemotePlay } from "./RemotePlay";
 import TextRow from "./TextRow";
+import { useDraft } from "./VoiceInput";
 import { useRemoteSocket } from "./useRemoteSocket";
 import { choiceButton, label, primaryButton, secondaryButton, tile } from "./phoneStyles";
 
@@ -21,7 +22,7 @@ const MAX_TEXT = 10000;
 export default function Remote({ token }: { token: string }) {
   const { screen, offline, send, act, setVolume } = useRemoteSocket(token);
   const [tab, setTab] = useState<TabId>("play");
-  const [draft, setDraft] = useState("");
+  const { text: draft, setText: setDraft, voice } = useDraft(send, MAX_TEXT);
   const inStory = !!screen?.page.startsWith("/story");
   const status = !screen
     ? offline ? "Reconnecting…" : "Pairing…"
@@ -69,7 +70,7 @@ export default function Remote({ token }: { token: string }) {
                 onChange={setDraft}
                 maxLength={MAX_TEXT}
                 placeholder={screen.composer ? "Or type an action" : screen.field || "Or type an action"}
-                sendClip={send}
+                voice={voice}
                 // While the GM writes there is nothing to send to: keep the draft.
                 canSend={!!screen.field && !(screen.composer && screen.busy)}
                 wordy={!screen.composer}
@@ -104,7 +105,7 @@ export default function Remote({ token }: { token: string }) {
               onChange={setDraft}
               maxLength={MAX_TEXT}
               placeholder={screen.field}
-              sendClip={send}
+              voice={voice}
               wordy
               sendLabel="Put on PC"
               onSend={() => {

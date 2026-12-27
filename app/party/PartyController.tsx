@@ -313,7 +313,7 @@ function Seated({
 
   const holder = view.seats.find((s) => s.id === view.spotlightHolderId) ?? null;
   const generating = view.turn === "generating";
-  const mine = holder?.id === me.id && !generating && !waiting;
+  const mine = holder?.id === me.id;
   const status = waiting
     ? "The GM is waiting for you"
     : generating

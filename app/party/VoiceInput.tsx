@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CHUNK, MAX_CLIP, clipExtension } from "../misc/party/voiceRelay";
+
+const CLIP_INPUT_ID = "ea-clip";
 
 export function deliverVoice(data: string) {
   if (!data.startsWith('{"type":"voiceResult",')) return false;
@@ -56,5 +58,37 @@ export function useVoiceClip(send: (json: string) => boolean, onText: (text: str
     }
   }
 
-  return { upload, busy: !!pending, hint, setHint };
+  // The file box is made here rather than drawn: the screen can change while
+  // the phone's recorder is open, and a box drawn on it would go too.
+  function record() {
+    document.getElementById(CLIP_INPUT_ID)?.remove();
+    const input = document.createElement("input");
+    input.id = CLIP_INPUT_ID;
+    input.type = "file";
+    input.accept = "audio/*";
+    input.setAttribute("capture", "user");
+    input.hidden = true;
+    input.onchange = () => {
+      const clip = input.files?.[0];
+      input.remove();
+      if (clip) void upload(clip);
+    };
+    document.body.append(input);
+    input.click();
+  }
+
+  return { record, busy: !!pending, hint, setHint };
+}
+
+export type VoiceClip = ReturnType<typeof useVoiceClip>;
+
+// Text being written, with the clip that may still be adding to it. Keep it
+// where it outlives the box: the words arrive whether or not one is showing.
+export function useDraft(send: (json: string) => boolean, maxLength: number) {
+  const [text, setText] = useState("");
+  const add = useCallback(
+    (words: string) => setText((prev) => [prev, words].filter(Boolean).join(" ").slice(0, maxLength)),
+    [maxLength],
+  );
+  return { text, setText, voice: useVoiceClip(send, add) };
 }

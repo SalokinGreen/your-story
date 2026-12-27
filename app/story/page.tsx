@@ -109,10 +109,9 @@ import LogViewer from "./LogViewer";
 import ContextViewer from "./ContextViewer";
 import OOCChatPanel from "../components/OOCChatPanel";
 import ProfilePickerModal from "../components/ProfilePickerModal";
-import { PartyLobbyModal } from "../components/PartyLobby";
+import { PARTY_BLOCKED_BY_ROOM, PartyLobbyModal } from "../components/PartyLobby";
 import { usePartyHost } from "./usePartyHost";
 import { isPartyAvailable } from "../misc/party/partyBridge";
-import { loadAutoOpen } from "../misc/party/partySettings";
 import type { PartyPending } from "../misc/party/partyRuntime";
 import ManualRollModal from "../components/ManualRollModal";
 import DiceThrowModal from "../components/DiceThrowModal";
@@ -1017,6 +1016,9 @@ function StoryPageContent() {
   // Party mode (desktop app only): every player plays from their own phone on
   // the home network, and this screen is the table. The server runs only
   // while the table is open; see app/misc/party/ and usePartyHost.
+  // Opened to host or join an online room. The link's own parameters are
+  // dropped before the room is ready, so this is read once, on arrival.
+  const [cameForRoom] = useState(() => searchParams.has("hostName") || searchParams.has("join"));
   const party = usePartyHost({
     storyData,
     setStoryData,
@@ -1028,13 +1030,7 @@ function StoryPageContent() {
     mistralKey,
     // Every story opens its table (decision 280), but not beside an online
     // room, or on the way into one.
-    autoOpen:
-      !!storyData &&
-      !netSession &&
-      !searchParams.get("hostName") &&
-      !searchParams.get("join") &&
-      isPartyAvailable() &&
-      loadAutoOpen(),
+    autoOpenFor: storyData && !netSession && !cameForRoom && isPartyAvailable() ? storyId : null,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),
     onPlanBlocked: (plan, slots) =>
       addNotification(
@@ -5589,6 +5585,7 @@ function StoryPageContent() {
       {partyLobbyOpen && (
         <PartyLobbyModal
           party={party}
+          blocked={netSession ? PARTY_BLOCKED_BY_ROOM : undefined}
           onClose={() => setPartyLobbyOpen(false)}
         />
       )}

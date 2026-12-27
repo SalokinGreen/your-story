@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowUp, AudioLines, Keyboard, LoaderCircle, Mic } from "lucide-react";
-import { useVoiceClip } from "./VoiceInput";
+import type { VoiceClip } from "./VoiceInput";
 import { roundButton } from "./phoneStyles";
 
 // The phone's one text box: a field that grows, a mic, and Send. The page runs
@@ -14,7 +14,7 @@ export default function TextRow({
   placeholder,
   maxLength,
   disabled,
-  sendClip,
+  voice,
   onSend,
   sendLabel = "Send",
   // Send as words rather than an arrow, where an arrow would mislead.
@@ -26,7 +26,7 @@ export default function TextRow({
   placeholder: string;
   maxLength: number;
   disabled?: boolean;
-  sendClip: (json: string) => boolean;
+  voice: VoiceClip;
   // Left out where a button of its own sends the answer.
   onSend?: () => void;
   sendLabel?: string;
@@ -34,11 +34,7 @@ export default function TextRow({
   canSend?: boolean;
 }) {
   const field = useRef<HTMLTextAreaElement>(null);
-  const file = useRef<HTMLInputElement>(null);
   const [menu, setMenu] = useState(false);
-  const voice = useVoiceClip(sendClip, (words) =>
-    onChange([value, words].filter(Boolean).join(" ").slice(0, maxLength)),
-  );
   useEffect(() => {
     const el = field.current;
     if (!el) return;
@@ -56,7 +52,7 @@ export default function TextRow({
             className="flex min-h-12 items-center gap-3 rounded-xl px-3 text-left active:bg-ys-surface"
             onClick={() => {
               setMenu(false);
-              file.current?.click();
+              voice.record();
             }}
           >
             <AudioLines size={20} aria-hidden="true" />
@@ -121,18 +117,6 @@ export default function TextRow({
           </button>
         )}
       </div>
-      <input
-        hidden
-        ref={file}
-        type="file"
-        accept="audio/*"
-        capture="user"
-        onChange={(e) => {
-          const clip = e.target.files?.[0];
-          e.target.value = "";
-          if (clip) void voice.upload(clip);
-        }}
-      />
       {voice.hint && (
         <p role="status" className="px-1 text-sm text-ys-muted">
           {voice.hint}
