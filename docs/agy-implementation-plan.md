@@ -1,8 +1,9 @@
 # Playing on your Antigravity plan: implementation plan
 
 **Design:** [agy-design.md](agy-design.md), tested twice (decisions 274, 275),
-accepted by asking for this plan (decision 276). **Status:** not approved to
-build.
+accepted by asking for this plan (decision 276). **Status:** built (decision
+277); no live turn has been played yet, see
+[`pending_tests.md`](pending_tests.md).
 
 ## 0. Before starting
 
@@ -156,3 +157,29 @@ Then `CLAUDE.md`, the privacy page, the design's open list, `decisions.md`,
 ## 4. Size
 
 Five slices, one PR. Slices 1 and 2 carry the risk. Only tried on Windows.
+
+## Decisions made during implementation (2026-12-27)
+
+- **Status and the model list come from a `session/new` with no prompt.**
+  `agy models` does not accept `--gemini-dir`, so it would read the author's own
+  settings folder. No prompt is sent, so it costs no quota.
+- **A lost sign-in keeps the choice; a device that never signed in falls back.**
+  After "ended" the turn stops with `agy`'s error and is never moved to a paid
+  model. A synced choice on a device with no sign-in uses the slot's default.
+  `missing` reads as one of those two.
+- **With an `agy:` model as Default, the narration voice is the shipped
+  default**, for the helpers that follow it. Reword and Retry from saved tool
+  results still use it, on the player's API key.
+- **A changed assistant text does not restart the session**; a changed tool
+  call, model, effort, tool list or earlier message does.
+- **`agy:` keys are not in `getAvailableModels`**: only the Default and Advanced
+  pickers offer them, so no helper or the Designer can be given one.
+- **A user message that arrives while calls are waiting** is appended to the
+  last tool result, because `agy` cannot take a prompt while it waits.
+- **Tokens per turn** show where every model's do, under "Last turn actually
+  cost" in Settings. No separate panel.
+- **Slices 2 and 3 are one commit**: the bridge and the model rules call each
+  other.
+- **No live request was made while building.** The session's permission check
+  refused a script that drives `agy` with prompts, so the hold, cancel, quota
+  and signed-out behaviour are untested.

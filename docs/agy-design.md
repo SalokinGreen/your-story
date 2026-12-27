@@ -108,7 +108,9 @@ and browser rules.
 
 1. ~~A test script.~~ Done.
 2. ~~A second test: the real tool list and prompt.~~ Done.
-3. An implementation plan.
+3. ~~An implementation plan.~~ Built 2026-12-27
+   ([`agy-implementation-plan.md`](agy-implementation-plan.md)). Live checks are
+   in [`pending_tests.md`](pending_tests.md).
 4. Before a public release, ask Google.
 
 ## 8. Not covered
