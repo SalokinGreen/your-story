@@ -1,0 +1,85 @@
+# Party mode on by default, and the new phone screens: implementation plan
+
+**Status:** approved to build, 2026-12-27 (decision 283). Implements
+[`party-default-design.md`](party-default-design.md), decisions 280–282.
+One PR, three slices, built in order.
+
+## Slice 1: ready and live
+
+- `app/misc/party/partyBridge.ts`: run each slot's `start` and `stop` through a
+  promise queue. The Tauri commands are async, so today an unmounting story's
+  `party_stop` can land after the next story's `party_start` and close the new
+  table. Rare by hand, routine once every story opens one.
+- `app/misc/party/partySettings.ts`: `PARTY_AUTO_OPEN_KEY`
+  (`partyAutoOpen`), `loadAutoOpen()` (true unless `"off"`), `saveAutoOpen()`.
+- New `app/misc/party/partyLive.ts`: `nextLive(live, table, turnBusy): boolean`,
+  pure. No table or no players: false. Already live: true. Otherwise true when
+  a player is connected and no turn is busy.
+- `app/story/usePartyHost.ts`:
+  - `live` in the API. `table` is null until live, so every existing
+    `party.table` / `partyTable` check on the page follows without edits.
+  - `setPartyTableOpen(live)` and the plan notice key on `live`, not `status`.
+  - `offerRoll` / `offerQuestion` return null until live.
+  - option `autoOpen: boolean`: start once per story when true and `status` is
+    off. A manual `stop()` holds it closed until the story id changes. A failed
+    automatic start sets `error` only.
+- `app/story/page.tsx`: pass `autoOpen` (story loaded, `party.available`,
+  setting on, no `netSession`, no join or host deep link pending). The
+  `ea-party` event always opens the lobby window.
+- `app/components/PartyLobby.tsx`: `PartyLobbyModal` gets the start button,
+  reason and Try again when the table is not open.
+- `app/story/StoryHeader.tsx`: optional `onOpenParty`, `partyLive`; the phone
+  button.
+- `app/components/APIKeysModal.tsx`: the switch, on the Game tab.
+
+**Tests:** `party.live.test.ts` (seat, sleep, last seat removed, join during a
+turn, a roster with nobody connected); `party.bridge.test.ts` (stop then start
+stays in order, a failed call does not jam the queue); the plan-block tests in
+`agy.test.ts` and `chatgptPlan.test.ts` stay as they are.
+
+## Slice 2: the shared frame and the remote
+
+- New `app/party/PhoneFrame.tsx`: header, content, tab bar (roving-focus
+  `tablist`), keyboard-aware through `visualViewport`.
+- New `app/party/PhoneTheme.tsx`: the theme picker, moved out of
+  `PartyController.tsx`.
+- `app/party/Remote.tsx` splits: `useRemoteSocket.ts` (pairing, retry, ping;
+  behaviour unchanged), `RemotePlay.tsx`, `RemotePad.tsx`, and the shell.
+- `app/party/VoiceInput.tsx`: one mic button with the two choices.
+- `app/misc/party/remoteControls.ts`: `snapshot()` gains `title`, `busy` and
+  `players`, read from `data-remote-title` (StoryHeader), `data-remote-busy`
+  (composer) and `data-remote-player` (PartyTableStrip). `run()` is unchanged.
+
+**Tests:** `party.remote.test.ts` gains the new snapshot fields.
+
+## Slice 3: the player's screen
+
+- `app/party/PartyController.tsx` keeps the socket states and the join form.
+  `Seated` splits into `PlayerPlay.tsx`, `PlayerTable.tsx` and `RequestCard.tsx`.
+- Text being typed is held above the tabs, so changing tab does not lose it.
+- `protocol.ts`, `partyHost.ts` and `buildPlayerView` are not touched, and
+  `party.redaction.test.ts` must pass unedited.
+
+## Checks
+
+- The suite, `tsc` and lint, with a baseline taken first. New files go into
+  `tests/themeTokensOnly.test.ts`.
+- Screenshots at 360, 390 and 430 px wide, in Ink and Paper White, of every tab
+  and of a roll and a question, driven by a stand-in socket.
+- `engine-review` on slice 1.
+- `tauri build` and a launch: a story opens its table; a headless page takes a
+  seat; solo becomes party; leaving and opening another story keeps the new
+  table up; closing it keeps it closed; the switch turns it off.
+- For `pending_tests.md`: a real phone on Wi-Fi (touchpad feel, keyboard, mic,
+  home indicator).
+- Docs in the same PR: `CLAUDE.md`, `phone-remote.md`, `party-mode-design.md`,
+  the terms page if it says when the server runs.
+
+## What could break
+
+| Risk | Guard |
+|---|---|
+| Solo play changes with nobody joined | `table` is null until live; tests and a before/after screenshot |
+| Plan usage continues with guests at the table | live starts no later than the end of the turn they joined in; no new turn starts on a plan |
+| Two stories' tables cross over | the bridge queue |
+| Someone who wants no server | the switch, and Close the table |
