@@ -8,6 +8,7 @@
 
 import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
+import { SettingsColumn, SettingsColumns } from "./SettingsColumns";
 import { useAPIKeys } from "@/app/misc/APIKeysContext";
 import {
   DEEPINFRA_IMAGE_MODELS,
@@ -87,7 +88,8 @@ export default function ImageSettingsTab() {
   });
 
   return (
-    <div className="space-y-5">
+    <SettingsColumns>
+      <SettingsColumn>
       <div className="p-4 ys-card rounded-xl">
         <p className="text-sm text-ys-muted">
           The Game Master can paint a picture at a moment that matters, and the
@@ -170,6 +172,8 @@ export default function ImageSettingsTab() {
         </p>
       </div>
 
+      </SettingsColumn>
+      <SettingsColumn>
       <div>
         <label className="block text-sm font-medium text-ys-muted mb-1">
           Provider
@@ -250,6 +254,7 @@ export default function ImageSettingsTab() {
           Editor, under Pictures.
         </p>
       </div>
-    </div>
+      </SettingsColumn>
+    </SettingsColumns>
   );
 }

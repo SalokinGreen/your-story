@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agy-status"
+description = "Enables the agy_status command without any pre-configured scope."
+commands.allow = ["agy_status"]
+
+[[permission]]
+identifier = "deny-agy-status"
+description = "Denies the agy_status command without any pre-configured scope."
+commands.deny = ["agy_status"]

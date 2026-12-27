@@ -28,9 +28,14 @@ import {
 } from "@/app/misc/user_settings";
 import { logger, LogEntry } from "@/app/misc/logger";
 import SamplingSettingsTab from "./SamplingSettingsTab";
+import { SettingsColumn, SettingsColumns } from "./SettingsColumns";
 import ModelSelect from "./ModelSelect";
 import TurnCostPanel from "./TurnCostPanel";
 import { SideAgentPickers } from "./ArchitectureSettingsTab";
+import ChatGptPlanPanel, { useChatGptPlan } from "./ChatGptPlanPanel";
+import { chatgptPlanBlockReason } from "@/app/misc/chatgptPlanModels";
+import AgyPanel, { useAgy } from "./AgyPanel";
+import { agyBlockReason } from "@/app/misc/agyModels";
 import ClaudeSubscriptionPanel, {
   useClaudeCliStatus,
   useOnlineSessionActive,
@@ -73,6 +78,8 @@ export function ModelSlotRow({
   const { hasKey } = useAPIKeys();
   const cliStatus = useClaudeCliStatus();
   const onlineSession = useOnlineSessionActive();
+  useChatGptPlan();
+  useAgy();
   const [, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((n) => n + 1);
@@ -93,6 +100,28 @@ export function ModelSlotRow({
 
   const config = getModelConfig(shown.modelKey);
   const isSubscription = config.provider === "claude-cli";
+  const isPlan = config.provider === "chatgpt-plan";
+  const planBlock = isPlan ? chatgptPlanBlockReason() : null;
+  const planProblem = !planBlock
+    ? null
+    : planBlock === "device"
+      ? "Desktop only"
+      : planBlock === "online"
+        ? "Not used online"
+        : planBlock === "party"
+          ? "Not used in party mode"
+          : "Not signed in";
+  const isAgy = config.provider === "antigravity";
+  const agyBlock = isAgy ? agyBlockReason() : null;
+  const agyProblem = !agyBlock
+    ? null
+    : agyBlock === "device"
+      ? "Desktop only"
+      : agyBlock === "online"
+        ? "Not used online"
+        : agyBlock === "party"
+          ? "Not used in party mode"
+          : "Not signed in";
   const keyField = PROVIDER_KEY_FIELD[config.provider];
   const keyConfigured = keyField ? hasKey(keyField) : true;
   // A subscription slot needs no key but a signed-in CLI, and the turn stops
@@ -113,7 +142,13 @@ export function ModelSlotRow({
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-sm font-medium text-ys-text">{title}</span>
           <span className="text-[10px] font-medium uppercase tracking-wide text-ys-muted truncate">
-            {isSubscription ? "claude subscription" : config.provider}
+            {isSubscription
+              ? "claude subscription"
+              : isPlan
+                ? "chatgpt plan"
+                : isAgy
+                  ? "antigravity plan"
+                  : config.provider}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -124,6 +159,24 @@ export function ModelSlotRow({
             >
               <DynamicIcon name="AlertTriangle" className="w-3 h-3" />
               No key
+            </span>
+          )}
+          {planProblem && (
+            <span
+              title="This slot runs on your ChatGPT plan - see Use your ChatGPT plan below"
+              className="flex items-center gap-1 text-[10px] text-ys-warning"
+            >
+              <DynamicIcon name="TriangleAlert" className="w-3 h-3" />
+              {planProblem}
+            </span>
+          )}
+          {agyProblem && (
+            <span
+              title="This slot runs on your Antigravity plan - see Use your Antigravity plan below"
+              className="flex items-center gap-1 text-[10px] text-ys-warning"
+            >
+              <DynamicIcon name="TriangleAlert" className="w-3 h-3" />
+              {agyProblem}
             </span>
           )}
           {cliProblem && (
@@ -162,6 +215,7 @@ export function ModelSlotRow({
           }}
           customModels={customModels}
           requireToolCalling
+          gameMaster
           className="flex-1 min-w-0 text-xs ys-input px-2 py-1.5"
         />
         <select
@@ -483,7 +537,8 @@ export default function AIConfigTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <SettingsColumns>
+      <SettingsColumn>
       {/* What the configuration below actually costs to play. Sits above the
           Models card on purpose - every control on this tab moves this
           number. */}
@@ -514,6 +569,8 @@ export default function AIConfigTab() {
         </p>
       </div>
 
+      <ChatGptPlanPanel />
+      <AgyPanel />
       <ClaudeSubscriptionPanel />
 
       {/* Custom Models */}
@@ -650,6 +707,8 @@ export default function AIConfigTab() {
         </div>
       </details>
 
+      </SettingsColumn>
+      <SettingsColumn>
       {/* Memory Size Slider */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -1142,7 +1201,7 @@ export default function AIConfigTab() {
           </p>
         </div>
       </div>
-
-    </div>
+      </SettingsColumn>
+    </SettingsColumns>
   );
 }

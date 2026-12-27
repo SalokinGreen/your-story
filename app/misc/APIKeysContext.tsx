@@ -27,7 +27,6 @@ export interface APIKeys {
   // fal.ai, for pictures made in play (decision 58): kept on the device like
   // the others, sent only to fal, never synced and not part of pickProviderKeys.
   falKey: string;
-  cartesiaKey: string;
   elevenlabsKey: string;
 }
 
@@ -61,7 +60,6 @@ const defaultKeys: APIKeys = {
   deepinfraKey: "",
   zaiKey: "",
   falKey: "",
-  cartesiaKey: "",
   elevenlabsKey: "",
 };
 
@@ -76,7 +74,6 @@ const LOCAL_KEYS = {
   deepinfraKey: "deepinfraKey",
   zaiKey: "zaiKey",
   falKey: "falKey",
-  cartesiaKey: "cartesiaKey",
   elevenlabsKey: "elevenlabsKey",
   oauthCodeVerifier: "openrouter_code_verifier",
 };
@@ -91,7 +88,6 @@ function readKeys(): APIKeys {
     deepinfraKey: localStorage.getItem(LOCAL_KEYS.deepinfraKey) || "",
     zaiKey: localStorage.getItem(LOCAL_KEYS.zaiKey) || "",
     falKey: localStorage.getItem(LOCAL_KEYS.falKey) || "",
-    cartesiaKey: localStorage.getItem(LOCAL_KEYS.cartesiaKey) || "",
     elevenlabsKey: localStorage.getItem(LOCAL_KEYS.elevenlabsKey) || "",
   };
 }

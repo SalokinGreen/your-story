@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
 import ModelSelect from "./ModelSelect";
 import TurnCostPanel from "./TurnCostPanel";
+import { SettingsColumn, SettingsColumns } from "./SettingsColumns";
 import { CustomModel } from "@/app/misc/user_settings";
 import {
   AnyModelKey,
@@ -503,7 +504,8 @@ export default function ArchitectureSettingsTab() {
   const judgeCallTotal = judgeCalls.always + judgeCalls.sometimes;
 
   return (
-    <div className="space-y-6">
+    <SettingsColumns>
+      <SettingsColumn>
       {/* Every model override on this tab is another AI call per turn, so
           the running cost belongs at the top of it, not buried in Settings
           > AI Config. */}
@@ -574,6 +576,8 @@ export default function ArchitectureSettingsTab() {
         </div>
       </div>
 
+      </SettingsColumn>
+      <SettingsColumn>
       {/* Observer Checks (the Observer's model is picked under AI > Advanced settings) */}
       <div className="space-y-3">
         <div className="p-4 ys-card rounded-lg space-y-3">
@@ -722,6 +726,7 @@ export default function ArchitectureSettingsTab() {
           </div>
         </div>
       </div>
-    </div>
+      </SettingsColumn>
+    </SettingsColumns>
   );
 }

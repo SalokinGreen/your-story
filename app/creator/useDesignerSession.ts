@@ -274,7 +274,7 @@ export function useDesignerSession({
       // No model at all means no provider key is saved yet.
       if (!model) {
         onError?.(
-          "The Designer runs on your own API key — add one in Settings to start.",
+          "The Designer runs on your own API key, or your ChatGPT plan in the desktop app — set one up in Settings to start.",
         );
         return;
       }

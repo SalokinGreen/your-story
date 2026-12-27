@@ -45,7 +45,12 @@ export type Provider =
   | "zai"
   // The player's Claude subscription through the `claude` CLI, desktop only.
   // providerFetch.ts hands these to claudeCli.ts before anything here runs.
-  | "claude-cli";
+  | "claude-cli"
+  // The player's ChatGPT plan, desktop only: providerFetch.ts hands these to
+  // chatgptPlan.ts, which builds its own request.
+  | "chatgpt-plan"
+  // The player's Antigravity plan, desktop only (agy.ts).
+  | "antigravity";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -714,6 +719,8 @@ function getApiKey(
   if (provider === "google") return body.googleKey || null;
   if (provider === "zai") return body.zaiKey || null;
   if (provider === "claude-cli") return null; // the CLI's own sign-in, never a key
+  if (provider === "chatgpt-plan") return null; // the player's sign-in, never a key
+  if (provider === "antigravity") return null; // agy signs in by itself
   return body.openRouterKey || null;
 }
 
@@ -725,6 +732,8 @@ const PROVIDER_NAMES: Record<Provider, string> = {
   deepinfra: "DeepInfra",
   zai: "Z.ai",
   "claude-cli": "Claude (subscription)",
+  "chatgpt-plan": "ChatGPT plan",
+  antigravity: "Antigravity plan",
 };
 
 /** Check if a string looks like a UUID (custom model ID). */
@@ -1002,6 +1011,14 @@ interface CachedTextPart {
   cache_control: { type: "ephemeral"; ttl?: "1h" };
 }
 
+function dropPlanReasoning(messages: ChatMessage[]): ChatMessage[] {
+  return messages.map((m) => {
+    if (!m.reasoning_details?.some((d) => d.type === "chatgpt.reasoning")) return m;
+    const rest = m.reasoning_details.filter((d) => d.type !== "chatgpt.reasoning");
+    return { ...m, reasoning_details: rest.length > 0 ? rest : undefined };
+  });
+}
+
 /** Shared message-transform logic (prefill stripping, ID normalization, per-message shaping). */
 function buildRequestMessages(
   messages: ChatMessage[],
@@ -1029,6 +1046,10 @@ function buildRequestMessages(
   ) {
     processedMessages = messages.slice(0, -1);
   }
+
+  // Encrypted reasoning from a ChatGPT plan round means nothing to any other
+  // provider, and a tier change can move a turn mid-way.
+  processedMessages = dropPlanReasoning(processedMessages);
 
   if (thinksAlways) {
     processedMessages = dropMidHistoryPrefills(processedMessages);
@@ -1234,6 +1255,23 @@ function resolveProviderAndKey(
       error: `${model} runs only in the desktop app, through the claude CLI signed in to your Claude subscription. Pick another model on this device.`,
       status: 400,
       code: "CLI_UNAVAILABLE",
+    };
+  }
+
+  if (provider === "antigravity") {
+    return {
+      error: `${config.name} runs only in the desktop app, with Antigravity (agy) installed and signed in. Pick another model on this device.`,
+      status: 400,
+      code: "AGY_BLOCKED",
+    };
+  }
+
+  // As above: only reached where the desktop shell is not there.
+  if (provider === "chatgpt-plan") {
+    return {
+      error: `${config.name} runs only in the desktop app, signed in to your ChatGPT plan. Pick another model on this device.`,
+      status: 400,
+      code: "PLAN_UNAVAILABLE",
     };
   }
 

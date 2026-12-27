@@ -2,21 +2,16 @@
 
 ## Overview
 
-The Your Story app features text-to-speech capabilities across two BYOK
-providers/models: **Cartesia Sonic-3.6** (ultra-low-latency) and **ElevenLabs
-Flash v2.5** (best-in-class quality). Both are BYOK - the user supplies their
-own provider API key in Settings; there is no server-side "Coins" path for
-TTS. (DeepInfra's Kokoro/Orpheus models were removed - they were the older,
-lower-quality option now that Cartesia and ElevenLabs cover both the
-cheap/fast and premium/expressive ends of the spectrum.)
+The app reads the story aloud through **ElevenLabs only** (decision 278), on
+its v4 models: **Eleven v4 Turbo** (the default) and **Eleven v4**. It is BYOK:
+the player's own ElevenLabs key, from Settings. Cartesia was removed on
+2026-12-27 and DeepInfra's Kokoro/Orpheus before that, in July 2026.
 
 ## Features
 
 ✅ **Real-time narration** - Listen to AI-generated story content  
-✅ **Two TTS models across two providers** - pick low-latency Cartesia or
-best-quality ElevenLabs  
-✅ **12+ built-in voice options plus custom voice IDs** - provider voice
-libraries, expandable via custom voice IDs  
+✅ **Two models** - Eleven v4 Turbo (fast) or Eleven v4 (most expressive)  
+✅ **19 built-in voices plus custom voice IDs** from ElevenLabs' voice library  
 ✅ **Playback controls** - Play, pause/resume, and stop audio  
 ✅ **TTS-friendly text cleaning** - Strips markdown formatting, emoji, and
 misc Unicode symbols, and converts markdown tables into short spoken
@@ -30,59 +25,40 @@ stumble over
 
 ## TTS Models
 
-### Cartesia Sonic-3.6 (Cartesia, ~1 credit/character - plan-dependent)
+Facts read from ElevenLabs' docs on 2026-12-27
+([models](https://elevenlabs.io/docs/overview/models),
+[v4](https://elevenlabs.io/docs/overview/capabilities/text-to-speech/eleven-v4),
+[API pricing](https://elevenlabs.io/pricing/api)).
 
-Purpose-built for low-latency, real-time narration. Requires a Cartesia API
-key from [play.cartesia.ai](https://play.cartesia.ai/keys). Voice IDs are
-UUIDs from Cartesia's voice library - five samples are bundled, add more via
-the custom voice field.
+| Model | `model_id` | List price per 1M characters | Speed |
+| --- | --- | --- | --- |
+| Eleven v4 Turbo (default) | `eleven_v4_turbo` | $40 | ~100 ms median |
+| Eleven v4 | `eleven_v4` | $80 | not published |
 
-The request (`ttsCall.ts`) sends `Cartesia-Version: 2026-08-14`, model
-`sonic-3.6` (Cartesia's rolling alias for its newest stable snapshot) and the
-voice as a plain ID string
-([reference](https://docs.cartesia.ai/api-reference/tts/bytes), read
-2026-10-21). A Professional Voice Clone must be requested with one of the
-models it was trained on (the voice's `fine_tunes.public_model_id`: today
-`sonic-3.5-2026-05-04` and `sonic-3.6-2026-08-27`), or Cartesia answers 400
-`voice_model_mismatch`; the app does not send a per-voice model, so such a voice
-may fail (a pending test).
+Turbo is the default because it matches the price and speed of the Flash v2.5
+model it replaced. Both take two voice settings only, `stability` and
+`similarity_boost`; v4 has no style or speed setting and no SSML. v4 does
+support inline audio tags such as `[whispers]`; the app does not use them, and
+`cleanTextForTTS()` strips square brackets.
 
-### ElevenLabs Flash v2.5 (ElevenLabs, ~0.5 credits/character - plan-dependent) — default
+## Voices
 
-Best-in-class expressiveness and emotional range, still low-latency (~75ms).
-Requires an ElevenLabs API key from
-[elevenlabs.io/app/settings/api-keys](https://elevenlabs.io/app/settings/api-keys).
-Voice IDs come from ElevenLabs' voice library - seven premade voices are
-bundled, add more via the custom voice field.
+`app/misc/ttsVoices.ts` holds the list. ElevenLabs' Default voices **stop
+working on December 31, 2026**, so the app offers their "Infinity"
+replacements, with the IDs from
+[ElevenLabs' table](https://elevenlabs.io/docs/help-center/product/voices/my-voices/what-are-default-voices).
+The default is Janet, ElevenLabs' replacement for Rachel (its ID comes from
+[a third party's API check](https://github.com/withceleste/celeste-python/pull/509)).
+The replacement for Callum is left out because its ID is reported to return 404.
 
-## Available Voices
-
-### Cartesia Voices (bundled samples - full library at play.cartesia.ai)
-
-| Voice ID                              | Name                     |
-| -------------------------------------- | ------------------------ |
-| `a0e99841-438c-4a64-b679-ae501e7d6091` | Barbershop Man           |
-| `156fb8d2-335b-4950-9cb3-a2d33befec77` | Helpful Woman            |
-| `f786b574-daa5-4673-aa0c-cbe3e8534c02` | Katie (American Female)  |
-| `db6b0ed5-d5d3-463d-ae85-518a07d3c2b4` | Skylar (American Female) |
-| `a5136bf9-224c-4d76-b823-52bd5efcffcc` | Jameson (American Male)  |
-
-### ElevenLabs Voices (bundled samples - full library at elevenlabs.io/app/voice-library)
-
-| Voice ID               | Name           |
-| ----------------------- | -------------- |
-| `21m00Tcm4TlvDq8ikWAM` | Rachel (Female) |
-| `EXAVITQu4vr4xnSDxMaL` | Bella (Female)  |
-| `ErXwobaYiN019PkySvjV` | Antoni (Male)   |
-| `pNInz6obpgDQGcFmaJgB` | Adam (Male)     |
-| `TxGEqnHWrfWFTfGW9XjX` | Josh (Male)     |
-| `yoZ06aMxZJJ28mfd3POQ` | Sam (Male)      |
-| `AZnzlk1XvdvUeBnXmlld` | Domi (Female)   |
-
-Any other voice ID from either provider's voice library can be added via the
-custom voice field in Settings - both providers have large libraries that
-aren't fully enumerable, so the bundled lists above are convenience defaults,
-not the full catalog.
+- `resolveVoiceId()` moves a saved Default voice to its replacement and reads a
+  Cartesia UUID as the default voice. For Antoni, Adam, Josh and Sam the
+  replacement is this app's own pick, since ElevenLabs gives no ID.
+- `resolveTTSModel()` reads the older builds' `elevenlabs` and `cartesia` as v4
+  Turbo.
+- ElevenLabs' docs say Voice Library voices are not available through the API on
+  its free plan, and the Infinity voices live there, so a free key may be refused.
+- A cloned voice made before v4 may need retraining to sound right on it.
 
 ## Implementation
 
@@ -101,7 +77,7 @@ not the full catalog.
   everything that's ready instead of regenerating from scratch - see
   "Stop vs. Mute" below
 - Handles voice/model selection, playback, and audio state
-- Picks the matching BYOK key (`cartesiaKey`/`elevenlabsKey`) for the selected model
+- Uses the player's `elevenlabsKey`
 - Integrates with NotificationContext for user feedback
 - Runs a live, sentence-by-sentence auto-narration pipeline when auto-narrate
   is enabled and `storyTextReady` is false (narration still streaming) - see
@@ -109,26 +85,26 @@ not the full catalog.
 
 **`app/components/APIKeysModal.tsx`**
 
-- Settings UI for TTS configuration and both provider API keys
-- Model selector (Cartesia/ElevenLabs)
-- Voice dropdown with organized optgroups, resets to a sensible default voice on model switch
+- Settings UI for TTS configuration and the ElevenLabs key
+- Model selector (v4 Turbo/v4)
+- Voice dropdown; the voice is kept on a model switch, since both models share voices
 - Volume slider and auto-generate toggle
 
 **`app/components/CustomVoiceManager.tsx`**
 
 - Free-form list of extra voice IDs, shared across both models
-- Shows a model-specific hint (e.g. "Cartesia voice IDs are UUIDs...")
+- Refuses an entry that is not shaped like an ElevenLabs ID, and hides saved Cartesia ones
 
 ### API Routes
 
 **`app/api/tts/generate/route.ts`** → **`app/misc/ttsCall.ts`**
 
 - POST endpoint to generate speech from text
-- Accepts: `text` (string), `voiceId` (string), `model` ("cartesia" | "elevenlabs"), and the matching BYOK key field
+- Accepts: `text` (string), `voiceId` (string), `model` ("eleven_v4_turbo" | "eleven_v4"), `elevenlabsKey`
 - Automatically chunks long text at sentence boundaries
 - Streams the response body: each chunk's MP3 audio is sent as soon as it's generated, framed as `[4-byte big-endian length][chunk bytes]` (see `frameChunk()`/`generateTTSAudioStream()` in `ttsCall.ts`), instead of waiting for every chunk and concatenating one big buffer. `TTSControls.tsx` reads the frames off the stream and starts playing chunk 0 as soon as it arrives.
 - The very first chunk is still awaited before any bytes are streamed, so a bad/rate-limited key fails with a normal JSON error (400/429/403) exactly as before, rather than a half-streamed response
-- Fully BYOK - no server-side coin deduction happens for TTS; the request 400s if the matching provider key is missing
+- Fully BYOK - no server-side coin deduction happens for TTS; the request 400s if the key is missing
 
 ### Pricing
 
@@ -136,14 +112,14 @@ Defined in `app/misc/ai_prices.ts` (`TTS_MODELS`). These are cost *estimates*
 only, used for the optional cost-preview UI - since TTS is BYOK, the actual
 amount billed depends on the user's own plan with that provider:
 
-- **Cartesia Sonic-3.6**: ~$30 / 1M characters (varies by Cartesia plan tier)
-- **ElevenLabs Flash v2.5**: ~$50 / 1M characters (varies by ElevenLabs plan tier)
+- **Eleven v4 Turbo**: $40 / 1M characters
+- **Eleven v4**: $80 / 1M characters
 
 ## Usage
 
-1. Go to **Settings** (gear icon) → **API Keys** tab, add the API key for whichever provider(s) you want to use
+1. Go to **Settings** (gear icon) → **API Keys** tab, add your ElevenLabs key
 2. Go to **Settings** → **Voice** tab, enable TTS
-3. Choose a model: Cartesia Sonic-3.6 or ElevenLabs Flash v2.5
+3. Choose a model: Eleven v4 Turbo or Eleven v4
 4. Select a voice from the dropdown (or add a custom voice ID)
 5. Adjust volume as needed
 6. Optionally enable auto-generate for automatic narration
@@ -156,13 +132,13 @@ TTS settings are stored in localStorage:
 | Key               | Description                   | Default                  |
 | ----------------- | ------------------------------ | ------------------------ |
 | `ttsEnabled`      | TTS feature toggle            | `true`                    |
-| `ttsModel`        | Selected model                | `"elevenlabs"`            |
-| `ttsLastVoice`    | Selected voice ID             | `"21m00Tcm4TlvDq8ikWAM"`  |
+| `ttsModel`        | Selected model                | `"eleven_v4_turbo"`       |
+| `ttsLastVoice`    | Selected voice ID             | `"eLDc7xhWxG2FElT3kUTj"`  |
 | `ttsVolume`       | Playback volume (0-1)         | `1.0`                     |
 | `ttsAutoGenerate` | Auto-narrate new content - also flipped to `true` by activating the TTS button | `false` |
 | `ttsCustomVoices` | Custom voice IDs (JSON array) | `[]`                      |
 
-API keys (`cartesiaKey`, `elevenlabsKey`) live in `APIKeysContext`, also
+The API key (`elevenlabsKey`) lives in `APIKeysContext`, also
 backed by localStorage.
 
 ## Technical Details
@@ -171,9 +147,9 @@ backed by localStorage.
 
 1. User clicks "TTS" button - this also flips the persistent `ttsAutoGenerate` setting on
 2. Component shows loading state
-3. POST request sent to `/api/tts/generate` with text, voiceId, model, and the matching provider key
+3. POST request sent to `/api/tts/generate` with text, voiceId, model, and the ElevenLabs key
 4. `generateTTSAudioStream()` runs `cleanTextForTTS()` (strips markdown, emoji/symbols, converts tables) and splits the result into 500-character chunks so the first request comes back fast
-5. The provider implied by `model` is called in parallel for each chunk - both Cartesia and ElevenLabs return raw MP3 bytes directly
+5. ElevenLabs is called in parallel for each chunk and returns raw MP3 bytes
 6. The first chunk's audio is awaited, then streamed to the client frame-by-frame as each subsequent chunk finishes (still generated in parallel behind the scenes, just emitted in order)
 7. `TTSControls.tsx` parses frames off the response stream and plays chunk 0 in the `<audio>` element the moment it lands, queuing later chunks to play back-to-back via `onended` as they arrive
 8. Playback finishes once the last chunk has played and the stream has closed
@@ -262,13 +238,13 @@ Covered by `tests/ttsTextCleaning.test.ts`.
 
 ## Environment Variables
 
-None required for TTS specifically - both providers are BYOK, so the
-provider API key comes from the request body (`cartesiaKey`/`elevenlabsKey`,
+None required for TTS specifically - it is BYOK, so the
+key comes from the request body (`elevenlabsKey`,
 from `APIKeysContext`/localStorage), not a server env var.
 
 ## Error Handling
 
-- Missing API key → 400 error with notification, naming the specific provider
+- Missing API key → 400 error with notification
 - Invalid text → 400 error
 - Rate limit → 429 error with retry message
 - Auth failure → 401/403 error
@@ -279,15 +255,14 @@ from `APIKeysContext`/localStorage), not a server env var.
 To test TTS:
 
 1. Start dev server: `npm run dev`
-2. Navigate to Settings → API Keys tab, add an API key for the provider(s) you want to test
+2. Navigate to Settings → API Keys tab, add an ElevenLabs key
 3. Navigate to Settings → Voice tab, enable TTS and select model/voice
 4. Go to a story and generate content
 5. Click "TTS" and verify audio plays
 6. Test pause/stop controls
-7. Try both models (Cartesia, ElevenLabs)
+7. Try both models (v4 Turbo, v4)
 
 ## Credits
 
-- **Cartesia**: [Sonic-3.6](https://cartesia.ai)
-- **ElevenLabs**: [Flash v2.5](https://elevenlabs.io)
-- **Integration**: Your Story - Cartesia/ElevenLabs added July 2026; DeepInfra's Kokoro/Orpheus removed July 2026
+- **ElevenLabs**: [Eleven v4](https://elevenlabs.io/v4)
+- **Integration**: Cartesia/ElevenLabs added July 2026, DeepInfra's Kokoro/Orpheus removed July 2026, Cartesia removed and v4 adopted December 2026

@@ -20,7 +20,6 @@
         { "url": "https://api.deepinfra.com/*" },
         { "url": "https://generativelanguage.googleapis.com/*" },
         { "url": "https://api.z.ai/api/paas/*" },
-        { "url": "https://api.cartesia.ai/*" },
         { "url": "https://api.elevenlabs.io/*" },
         { "url": "https://fal.run/*" },
         { "url": "https://*.fal.media/*" },
@@ -33,6 +32,19 @@
     },
     "allow-claude-cli-status",
     "allow-claude-cli-run",
-    "allow-claude-cli-cancel"
+    "allow-claude-cli-cancel",
+    "allow-chatgpt-status",
+    "allow-chatgpt-sign-in",
+    "allow-chatgpt-cancel-sign-in",
+    "allow-chatgpt-sign-out",
+    "allow-chatgpt-models",
+    "allow-chatgpt-request",
+    "allow-chatgpt-cancel",
+    "allow-agy-status",
+    "allow-agy-models",
+    "allow-agy-turn",
+    "allow-agy-tool-result",
+    "allow-agy-prompt",
+    "allow-agy-close"
   ]
 }

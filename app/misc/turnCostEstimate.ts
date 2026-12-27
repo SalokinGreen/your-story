@@ -57,6 +57,8 @@ import {
 } from "@/app/misc/layerSettings";
 import type { ProviderKeys } from "@/app/misc/sideModelCall";
 import { hasKeyForModel } from "@/app/misc/ai_prices";
+import { getPlanHelpersEnabled, isChatGptPlanModel } from "@/app/misc/chatgptPlanModels";
+import { isAgyModel } from "@/app/misc/agyModels";
 import { ObserverSettings, countJudgeCalls, settingsFor } from "@/app/misc/observer";
 import { ObserverFlagType } from "@/app/misc/structs";
 import { computeGMStageBudget } from "@/app/misc/ai_staged";
@@ -387,10 +389,16 @@ export function estimateTurnCost(
   const classifierSide = resolveSideCallModel(null, params.providerKeys);
   const classifierCall =
     !params.providerKeys ||
-    hasKeyForModel(classifierSide.model, params.providerKeys)
+    hasKeyForModel(classifierSide.model, params.providerKeys) ||
+    isChatGptPlanModel(classifierSide.model) ||
+    (isChatGptPlanModel(String(getEffectiveSlot("default").modelKey)) && !getPlanHelpersEnabled())
       ? classifierSide
       : (() => {
-          const d = getEffectiveSlot("default");
+          const slot = getEffectiveSlot("default");
+          // Never Antigravity: it writes the game master's turns only.
+          const d = isAgyModel(String(slot.modelKey))
+            ? { modelKey: getEffectiveNarrationModelKey(), reasoningEffort: getEffectiveNarrationEffort() }
+            : slot;
           return { model: String(d.modelKey), reasoningEffort: d.reasoningEffort };
         })();
   plans.push({

@@ -31,6 +31,8 @@ import { appendTranscript, stillVoice } from "./composerDraft";
 import { wrapOutOfCharacter } from "./playerLine";
 import PartyTableStrip from "../components/PartyTableStrip";
 import SetupStrip from "../components/SetupStrip";
+import { ChatGptPlanLine } from "../components/ChatGptPlanPanel";
+import { AgyPlanLine } from "../components/AgyPanel";
 import type { PartyTable } from "../misc/party/partyRuntime";
 import CombatDisplay from "../components/CombatDisplay";
 import { type TimelineBlock } from "../misc/turnTimeline";
@@ -1557,6 +1559,8 @@ export default function Story({
         )}
 
         {cast.placement === 1 && castPanel}
+        <ChatGptPlanLine />
+        <AgyPlanLine />
         {/* Composer: suggested choices, player switcher, and chat input */}
         {editingPart === null && (
           <StoryComposer

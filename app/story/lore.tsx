@@ -957,14 +957,23 @@ export default function LorePage(props: LorePageProps) {
                       <StoredPortrait
                         imageId={storyData.playerPortraitImageId}
                         alt="Portrait of your character"
-                        className="w-24 h-24 rounded-xl object-cover border border-ys-border shrink-0"
+                        className="w-24 h-24 rounded-xl object-cover object-top border border-ys-border shrink-0"
                       >
-                        <div className="w-24 h-24 rounded-xl flex items-center justify-center shrink-0 bg-ys-surface border border-ys-border">
-                          <DynamicIcon
-                            name="User"
-                            className="w-10 h-10 text-ys-muted"
+                        {storyData.playerPortraitUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={storyData.playerPortraitUrl}
+                            alt="Portrait of your character"
+                            className="w-24 h-24 rounded-xl object-cover object-top border border-ys-border shrink-0"
                           />
-                        </div>
+                        ) : (
+                          <div className="w-24 h-24 rounded-xl flex items-center justify-center shrink-0 bg-ys-surface border border-ys-border">
+                            <DynamicIcon
+                              name="User"
+                              className="w-10 h-10 text-ys-muted"
+                            />
+                          </div>
+                        )}
                       </StoredPortrait>
                       {onMakePlayerPortrait && (
                         <button
@@ -973,7 +982,8 @@ export default function LorePage(props: LorePageProps) {
                           className="text-xs px-3 py-1.5 rounded-lg border border-ys-border bg-ys-surface hover:bg-ys-surface-2 text-ys-text transition-colors"
                           title="Paint a portrait from this character sheet"
                         >
-                          {storyData.playerPortraitImageId
+                          {storyData.playerPortraitImageId ||
+                          storyData.playerPortraitUrl
                             ? "Replace portrait"
                             : "Make portrait"}
                         </button>

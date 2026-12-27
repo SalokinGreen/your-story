@@ -60,6 +60,7 @@ import {
   addMissingBuiltinNotes,
   updateBuiltinNotes,
 } from "../misc/systems/builtinNotes";
+import { addBuiltinPortraits } from "../misc/systems/loadPortraits";
 import { migrateTimers } from "../misc/campaign/migrate";
 import {
   enqueueImageJob,
@@ -156,7 +157,19 @@ import {
 } from "../misc/turnKeepAlive";
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useNotification } from "../misc/NotificationContext";
-import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import { getEffectiveSlot, getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import {
+  isAgyModel,
+  isAgyPlatform,
+  refreshAgyModels,
+  refreshAgyStatus,
+} from "../misc/agyModels";
+import { isStoppedTurnError } from "../misc/stoppedTurn";
+import {
+  CHATGPT_PLAN_EVENT,
+  isChatGptPlanModel,
+  refreshPlanStatus,
+} from "../misc/chatgptPlanModels";
 import { getLayerSubscriptionFallbacks } from "../misc/layerSettings";
 import { useAPIKeys } from "../misc/APIKeysContext";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -1012,6 +1025,11 @@ function StoryPageContent() {
         : Promise.reject(new Error("No story is loaded")),
     mistralKey,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),
+    onPlanBlocked: (plan, slots) =>
+      addNotification(
+        `Party mode: your ${plan} plan is not used while the table is open (${slots.join(", ")} run on other models instead).`,
+        "info",
+      ),
   });
   const [partyLobbyOpen, setPartyLobbyOpen] = useState(false);
   // Party mode and an online room can't run together: the phone table and
@@ -1078,8 +1096,29 @@ function StoryPageContent() {
     }
     if (subscriptionNoticeForRoomRef.current === netSession.roomId) return;
     subscriptionNoticeForRoomRef.current = netSession.roomId;
-    const online = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
+    const offline = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
       (f) => f.reason === "online",
+    );
+    const planSlots = offline.filter((f) => isChatGptPlanModel(f.modelKey));
+    if (planSlots.length > 0) {
+      addNotification(
+        `Online play: your ChatGPT plan is not used while this game is online (${planSlots
+          .map((f) => f.slot)
+          .join(", ")} run on other models instead).`,
+        "info",
+      );
+    }
+    const agySlots = offline.filter((f) => isAgyModel(f.modelKey));
+    if (agySlots.length > 0) {
+      addNotification(
+        `Online play: your Antigravity plan is not used while this game is online (${agySlots
+          .map((f) => f.slot)
+          .join(", ")} run on other models instead).`,
+        "info",
+      );
+    }
+    const online = offline.filter(
+      (f) => !isChatGptPlanModel(f.modelKey) && !isAgyModel(f.modelKey),
     );
     if (online.length === 0) return;
     addNotification(
@@ -1089,6 +1128,64 @@ function StoryPageContent() {
       "info",
     );
   }, [netSession, addNotification]);
+
+  // The desktop shell holds the ChatGPT sign-in: ask it once, so a lapsed or
+  // removed one is known before the first turn.
+  // A plan slot that fell back because the player is signed out, or OpenAI
+  // dropped the model, is said on the play screen: it may now bill a key.
+  const planNoticeRef = useRef("");
+  useEffect(() => {
+    const notice = () => {
+      const slots = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
+        (f) => isChatGptPlanModel(f.modelKey) && (f.reason === "signedOut" || f.reason === "unlisted"),
+      );
+      const said = slots.map((f) => `${f.slot}:${f.reason}`).join(", ");
+      if (said === planNoticeRef.current) return;
+      planNoticeRef.current = said;
+      if (slots.length === 0) return;
+      addNotification(
+        `Your ChatGPT plan is not being used (you are signed out, or the model is gone): ${slots
+          .map((f) => f.slot)
+          .join(", ")} run on other models, which may bill your API keys.`,
+        "warning",
+      );
+    };
+    void refreshPlanStatus().then(notice);
+    window.addEventListener(CHATGPT_PLAN_EVENT, notice);
+    return () => window.removeEventListener(CHATGPT_PLAN_EVENT, notice);
+  }, [addNotification]);
+
+  // A saved Antigravity choice: ask `agy` whether it is signed in, so a
+  // synced or lapsed one is known before the first turn. Nothing is run for a
+  // player who never chose it.
+  useEffect(() => {
+    const chosen =
+      getSubscriptionFallbacks().some((f) => isAgyModel(f.modelKey)) ||
+      (["default", "advanced"] as const).some((slot) => isAgyModel(getEffectiveSlot(slot).modelKey));
+    if (!chosen || !isAgyPlatform()) return;
+    void refreshAgyStatus()
+      .then(async (status) => {
+        if (status.signedIn) await refreshAgyModels();
+        // A slot that fell back now runs on a model that may bill a key.
+        const slots = getSubscriptionFallbacks().filter((f) => isAgyModel(f.modelKey));
+        if (slots.length > 0) {
+          addNotification(
+            `Your Antigravity plan is not being used (${
+              status.signedIn ? "agy no longer lists the model" : "it is not signed in"
+            }): ${slots.map((f) => f.slot).join(", ")} run on other models, which may bill your API keys.`,
+            "warning",
+          );
+        } else if (!status.signedIn) {
+          addNotification(
+            status.error
+              ? `Could not check your Antigravity plan: ${status.error}`
+              : "Your Antigravity plan is not signed in: run agy login, then check again in Settings.",
+            "warning",
+          );
+        }
+      })
+      .catch(() => {});
+  }, [addNotification]);
 
   // Live GM streaming state - chronological thinking/tool/text blocks,
   // rendered inline (Claude-style) as they arrive - see turnTimeline.ts
@@ -1447,6 +1544,9 @@ function StoryPageContent() {
         );
       }
 
+      // Stories started before the starters had portraits gain them.
+      addBuiltinPortraits(loadedStoryData);
+
       // Countdown timers become manual clocks (idempotent, keyed by the timer id).
       // Nothing is deleted; the timers stay beside the clocks.
       if (migrateTimers(loadedStoryData)) {
@@ -1542,6 +1642,8 @@ function StoryPageContent() {
         // nothing to restore from.
         try {
           undoStackRef.current = await getUndoStack(localStory.id);
+          // Or Undo would bring back a cast without its shipped portraits.
+          undoStackRef.current.forEach(addBuiltinPortraits);
         } catch (undoStackError) {
           console.error("Failed to load undo stack", undoStackError);
           undoStackRef.current = [];
@@ -1666,6 +1768,9 @@ function StoryPageContent() {
 
     const isCustom = preset.id === "custom";
     const updatedStoryData = { ...storyData };
+    updatedStoryData.playerPortraitUrl = preset.portrait;
+    // A painting left from before a Restart is of the previous hero.
+    if (preset.portrait) delete updatedStoryData.playerPortraitImageId;
 
     // Custom starts with no sheet: the GM builds it with the player in session
     // zero, from the adventure's template when it has one. A pre-made
@@ -3119,7 +3224,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);
@@ -3642,7 +3749,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);
@@ -4712,7 +4821,9 @@ function StoryPageContent() {
         },
       );
     } catch (error: any) {
-      addNotification(`Error: ${error.message}`, "failure");
+      if (!isStoppedTurnError(error)) {
+        addNotification(`Error: ${error.message}`, "failure");
+      }
       setLoading(false);
       setLoadingStage(null);
       setStoryTextReady(true);
@@ -5097,27 +5208,28 @@ function StoryPageContent() {
                     }`}
                   >
                     <div className="flex items-start gap-3 mb-2">
-                      <div
-                        className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                          preset.id === "custom"
-                            ? "bg-ys-accent/20"
-                            : "bg-ys-accent/20"
-                        }`}
-                      >
-                        <DynamicIcon
-                          name={preset.icon}
-                          className={`w-5 h-5 ${
-                            preset.id === "custom"
-                              ? "text-ys-accent"
-                              : "text-ys-accent"
-                          }`}
+                      {preset.portrait ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={preset.portrait}
+                          alt=""
+                          className="w-20 h-24 shrink-0 rounded-lg object-cover object-top border border-ys-border"
                         />
-                      </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-lg flex items-center justify-center bg-ys-accent/20">
+                          <DynamicIcon
+                            name={preset.icon}
+                            className="w-5 h-5 text-ys-accent"
+                          />
+                        </div>
+                      )}
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-ys-text text-sm">
                           {preset.name}
                         </h3>
-                        <p className="text-xs text-ys-muted line-clamp-2">
+                        <p
+                          className={`text-xs text-ys-muted ${preset.portrait ? "line-clamp-4" : "line-clamp-2"}`}
+                        >
                           {preset.description}
                         </p>
                       </div>

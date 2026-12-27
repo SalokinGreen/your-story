@@ -572,6 +572,47 @@ always starts from a cleared environment (no `ANTHROPIC_*` or `CLAUDE_*`
 variable reaches it, `claude_cli.rs`'s `build_env` and its test) with the
 argument list built in Rust, never taken from the webview.
 
+**The player's ChatGPT plan is a second keyless route, desktop only**
+(decisions 267–270, `docs/chatgpt-plan-design.md` and its implementation
+plan), through OpenAI's "Sign in with ChatGPT" for open-source and local apps.
+Model keys are `chatgpt:<slug>` from OpenAI's own list (cached on the device,
+never in `AI_MODELS`; `getModelConfig` builds their config and never falls back
+to a catalog model). `providerFetch` sends them to `chatgptPlan.ts`, which
+translates Chat Completions to the Responses API (`store: false`, tools in one
+namespace, no temperature or output cap, so Response Length does not apply) and
+runs the request through Rust (`src-tauri/src/chatgpt_plan.rs`, `chatgpt_*`
+commands), which holds the sign-in file and adds the token: **no token ever
+reaches the webview, a log or sync, and nothing reads `~/.codex` or any other
+app's credentials.** A failed request stops the turn with its message and is
+never moved to a paid provider. The plan is off outside the desktop app, in
+online play and while a party table is open (plan usage may not be shared);
+a saved choice then falls back like a subscription model. Background helpers
+use it only when the player switches that on
+(`chatgptPlanHelpers`, `canHelpersUsePlanModel`). An ended sign-in keeps the
+choice and errors the turn, rather than silently moving to a paid model.
+
+**The player's Antigravity plan is a third keyless route, desktop only and for
+the game master only** (decisions 273–277, `docs/agy-design.md` and its
+implementation plan). Model keys are `agy:<slug>` from `agy`'s own list
+(cached on the device, in neither `AI_MODELS` nor `getAvailableModels`; only
+the Default and Advanced pickers offer them). Antigravity runs its own loop, so
+`providerFetch` sends these to the bridge in `agy.ts`, which holds one `agy`
+turn open and hands the ordinary GM loop one step at a time: the model's tool
+calls come back as the request's tool calls, and the next request's results
+answer them; a gate message is a further prompt in the same session, and a
+request that no longer continues it restarts `agy` with the conversation
+rendered as text. Rust (`src-tauri/src/antigravity.rs`, `agy_*` commands) runs
+the player's installed `agy acp` with its own data folder and a cleared
+environment, serves the game's tools on a loopback port with a random key, and
+**the permission rules live there**: strict mode, a deny list, and only the
+served tools and their definition files are allowed; the conversation's files
+are deleted after the turn. **Never read `agy`'s sign-in, patch or bundle the
+binary, or call Google's endpoints.** No tier fallback, no paid narrator call
+(a turn with no prose asks `agy` again, then fails), no output-cap retry, 25
+rounds. Narration voice, choices, side agents, judges, classifier and Designer
+never resolve to an `agy:` key. Off in online play, party mode and off the
+desktop. No live turn had been played when it merged (`docs/pending_tests.md`).
+
 **Every AI side call goes through `callSideModel()`** (`sideModelCall.ts`):
 it uses `providerFetch`, forwards all six provider keys, records the turn
 cost, and logs failures to the Debug Logs instead of swallowing them.
@@ -1543,6 +1584,17 @@ guest sees "Picture on the host's screen" (decision 60; guests are PR I2).
   any call (no Web Locks, no automatic work). `withPortraitLock` keeps manual,
   automatic and GM portraits of one person from overlapping. Restart forgets
   a story's attempts (`forgetPortraitAttempts`).
+- **Built-in portraits** (decisions 271–272, `docs/starter-portraits-plan.md`):
+  `public/portraits/<character id>.webp` (512×620), listed in
+  `app/misc/systems/portraits.ts`. A starter's NPCs carry the path in
+  `custom_symbol_url`, its pre-made heroes in `Preset.portrait`, copied to
+  `StoryData.playerPortraitUrl` when one is chosen; a portrait made in play
+  (`portraitImageId`, `playerPortraitImageId`) still wins everywhere, automatic
+  portraits skip anyone who has one, and `generate_image` refuses to repaint
+  one. Older stories gain them on load (`loadPortraits.ts`, same id and name,
+  nothing set is replaced). Only the path is stored; party phones show none.
+  `tests/systems.portraits.test.ts` holds the files, the list and the casts
+  together.
 - **Not built yet: reference pictures (S7).** `resolveReferencePictures` is the
   stub; it waits on the live fal checks in `docs/pending_tests.md`.
 
@@ -1838,7 +1890,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   phone; the card also never in couch, party or online play.
 - **AI is BYOK, always.** Keys live in the player's storage, read through
   `useAPIKeys()` (`APIKeysContext.tsx`): six LLM keys (OpenRouter, DeepSeek,
-  Google, Mistral, DeepInfra, Z.ai) plus Cartesia, ElevenLabs
+  Google, Mistral, DeepInfra, Z.ai) plus ElevenLabs (read-aloud, on the v4
+  models only, decision 278; `ttsVoices.ts` holds the voices and maps retired ones)
   and fal.ai (pictures in play; kept on the device, sent only to fal, never
   synced and not in `pickProviderKeys`, decision 58). **The Z.ai key is for Z.ai's general pay-as-you-go API only**
   (decision 18): `providerCall.ts` calls `ZAI_CHAT_COMPLETIONS_URL`
@@ -1883,8 +1936,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `android/app/src/main/AndroidManifest.xml` and `ios/App/App/Info.plist`, or
   it is refused without a prompt. Every host the
   desktop app calls must be in `src-tauri/capabilities/default.json`; the
-  opener plugin is scoped to `https://*`. The app's own Rust commands (only
-  the `claude_cli_*` ones so far) are named in `src-tauri/build.rs`'s app
+  opener plugin is scoped to `https://*`. The app's own Rust commands (the
+  `claude_cli_*`, `chatgpt_*`, `agy_*` and `party_*` ones) are named in `src-tauri/build.rs`'s app
   manifest, so each needs an explicit `allow-*` permission in that file; a
   new command must be added in both places.
 - **Android keeps a turn alive** (decision 132, `docs/android-background-design.md`
@@ -2012,7 +2065,9 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `FolderDetailView.tsx`), stories, adventures and the notes library.
 - `app/components/` — shared UI: the dice tray (`DiceThrowModal.tsx`,
   `ManualRollModal.tsx`), TTS/STT controls, the API key modal,
-  `PDFImporter.tsx`, the Settings tabs. During play the sheet is a pinned
+  `PDFImporter.tsx`, the Settings tabs (`APIKeysModal.tsx`: a sidebar from
+  `lg` up, a tab strip below it; each tab splits in two through
+  `SettingsColumns.tsx`, which measures the Settings body, not the window). During play the sheet is a pinned
   note on the Lore page (`app/story/lore.tsx`). The nine
   `CHARACTER_SHEET_PRESET_TEMPLATES` in `characterSheetTemplate.ts`, and the
   two lookups beside them, have no caller.
@@ -2024,7 +2079,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (263 files and 4,504 tests on 2026-12-26 after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

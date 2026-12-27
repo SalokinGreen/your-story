@@ -487,3 +487,32 @@ The author: "I also am not happy with the oracle tables use, the GM should use t
 | 263 | Where should portraits appear during play? | **"Let's try multiple positions."** The author approved the plan's answer: three positions (above the narration by default, above the reply box, beside the narration) and Hide, switched in place and remembered on the device. |
 | 264 | Who should appear? | **"Every body mentioned x turns ago."** Use a rolling window. Approved with the plan: completed narration turns, three by default, adjustable from one to ten, every clearly identified NPC, never cut off. |
 | 265 | Should missing portraits be generated automatically? | **"And yes automatically"**. Approved with the plan: off until the player turns it on with a provider and a notice about charges and the text sent; then no per-face confirmation, at most two attempts per scene (failures count), separate from the GM's pictures, and never a second automatic attempt for the same person. |
+| 267 | The author: "I want to be able to use these clients too while using my app interface" (Claude, Codex, Antigravity). The Claude route exists. Asked: "Should I write the design for playing on Codex inside your app?" | **"Write the design".** [`chatgpt-plan-design.md`](chatgpt-plan-design.md), proposed, not approved to build. |
+| 268 | The ChatGPT plan design: "May I build a small test that makes a few real requests on your ChatGPT plan?" | **"Run the test".** `scripts/spike-chatgpt-plan.mjs`; results in [`chatgpt-plan-design.md`](chatgpt-plan-design.md) section 6. |
+| 269 | "Should I write the implementation plan for ChatGPT inside the app?", told that writing it accepts the design and takes these unless said otherwise: a licence chosen by the author before this ships, and the route off in party mode | **"Write the plan".** [`chatgpt-plan-implementation-plan.md`](chatgpt-plan-implementation-plan.md); not yet approved to build. |
+| 270 | "May I build it? `docs/chatgpt-plan-implementation-plan.md`, five slices." | **"Build it"** (author). One branch, one PR; merging waits for the author (decision 5). The licence is still the author's to choose before a release. |
+
+### Built-in portraits for the starters (2026-12-26)
+
+Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author approved it with both recommendations ("Yes, build it").
+
+| # | question | decision |
+|---|---|---|
+| 271 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
+| 272 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |
+
+### Playing on the Antigravity plan
+
+| # | question | decision |
+|---|---|---|
+| 273 | With the ChatGPT route built, the author turned to Antigravity | **"now to agy".** [`agy-design.md`](agy-design.md): Antigravity runs its own loop over the game's tools, as its terms require; draft, nothing built. |
+| 274 | "Run the test script on your Antigravity plan?" | **"Run the test".** Results in [`agy-design.md`](agy-design.md) section 6: works, needs its own data folder with deny rules; tool arguments unreliable. |
+| 275 | "Run a second test with the real game tools and prompt?" | **"Run it".** Results in [`agy-design.md`](agy-design.md) section 6: playable; strict mode on its own data folder; heavy token use per turn. |
+| 276 | "Should I write the implementation plan for Antigravity?" | **"Write the plan".** [`agy-implementation-plan.md`](agy-implementation-plan.md); not yet approved to build. |
+| 277 | "May I build it? `docs/agy-implementation-plan.md`, five slices." | **"Build it"** (author). One branch, one PR; merging waits for the author (decision 5). |
+
+### ElevenLabs only, on v4 (2026-12-27)
+
+| # | question | decision |
+|---|---|---|
+| 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |

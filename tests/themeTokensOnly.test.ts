@@ -27,8 +27,11 @@ const TOKENISED_TSX: string[] = [
   "app/components/SamplingSettingsTab.tsx",
   "app/components/ArchitectureSettingsTab.tsx",
   "app/components/SyncTab.tsx",
+  "app/components/SettingsColumns.tsx",
   "app/components/ImageSettingsTab.tsx",
   "app/components/ClaudeSubscriptionPanel.tsx",
+  "app/components/ChatGptPlanPanel.tsx",
+  "app/components/AgyPanel.tsx",
   "app/components/InfoTabs.tsx",
   "app/components/CustomVoiceManager.tsx",
   // slice 3: the story's own sub-pages and what they render through

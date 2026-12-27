@@ -45,7 +45,9 @@
  * goes up by, with no markup in the way.
  */
 
-import { AI_MODELS, AIModelKey } from "@/app/misc/ai_prices";
+import { AI_MODELS, AIModelKey, getModelConfig } from "@/app/misc/ai_prices";
+import { isChatGptPlanModel } from "@/app/misc/chatgptPlanModels";
+import { isAgyModel } from "@/app/misc/agyModels";
 import { getCustomModelIfUUID } from "@/app/misc/user_settings";
 import { logger } from "@/app/misc/logger";
 
@@ -90,6 +92,28 @@ export function getModelPrice(modelKey: string): ModelPrice {
       provider: "openrouter",
       unpriced: !hasPrices,
       onSubscription: false,
+    };
+  }
+
+  if (isAgyModel(modelKey)) {
+    return {
+      inputPrice: 0,
+      outputPrice: 0,
+      displayName: getModelConfig(modelKey).name,
+      provider: "antigravity",
+      unpriced: false,
+      onSubscription: true,
+    };
+  }
+
+  if (isChatGptPlanModel(modelKey)) {
+    return {
+      inputPrice: 0,
+      outputPrice: 0,
+      displayName: getModelConfig(modelKey).name,
+      provider: "chatgpt-plan",
+      unpriced: false,
+      onSubscription: true,
     };
   }
 

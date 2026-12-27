@@ -222,7 +222,9 @@ export interface Chapter {
 // Reasoning detail object (from OpenRouter)
 // Used by Google Gemini 3 models for thought_signature
 export interface ReasoningDetail {
-  type: "reasoning.text" | "reasoning.summary" | "reasoning.encrypted";
+  type: "reasoning.text" | "reasoning.summary" | "reasoning.encrypted" | "chatgpt.reasoning";
+  /** "chatgpt.reasoning" only: the Responses item, replayed within its turn. */
+  item?: Record<string, unknown>;
   text?: string;
   summary?: string;
   data?: string;
@@ -795,6 +797,7 @@ export interface Preset {
   characterSheet?: string; // Pre-written character sheet markdown for this preset
   intro?: string; // Unique intro text for this preset (optional for backward compatibility)
   authorNotes: string;
+  portrait?: string; // A shipped picture's path (built-in starters only)
 }
 
 // Custom random tables
@@ -1102,6 +1105,7 @@ export interface StoryData {
 
   // In-play pictures (imageStore.ts holds the bytes; see ImageSubject above).
   playerPortraitImageId?: string; // The player character's portrait
+  playerPortraitUrl?: string; // The chosen hero's shipped picture; the one above wins
   imageStyle?: string; // This story's art-style line; unset uses DEFAULT_IMAGE_STYLE
   // GM-picture cap bookkeeping: counts generate_image calls in the current
   // scene and resets when the scene key changes (the tier3CallsInScene pattern).

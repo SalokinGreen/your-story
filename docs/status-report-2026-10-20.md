@@ -1314,6 +1314,8 @@ override nor the interval is in `SYNCABLE_SETTINGS_KEYS`.
 
 - **TTS** (BYOK; `TTS_MODELS` in `ai_prices.ts`, `ttsCall.ts`): Cartesia Sonic-3,
   ElevenLabs Flash v2.5; text cleaned (`cleanTextForTTS`, `cleanTextForSpeech`).
+  *Update 2026-12-27:* ElevenLabs only, on Eleven v4 Turbo and Eleven v4
+  (decision 278); Cartesia and its key are gone.
   `TTSControls.tsx`: live sentence-by-sentence narration while streaming,
   auto-narrate (`ttsAutoGenerate`), scrubbable seek bar + prev/next sentence,
   IndexedDB cache (`YourStoryTTSCache`, last 5 messages per story), guest relay.
