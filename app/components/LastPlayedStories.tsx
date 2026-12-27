@@ -58,6 +58,7 @@ export default function LastPlayedStories() {
           return (
             <button
               key={story.id}
+              data-remote-story={story.title}
               onClick={() => router.push(`/story?storyId=${story.id}`)}
               className="w-full flex items-center gap-3 p-3 bg-ys-surface hover:bg-ys-surface-2 border border-ys-border hover:border-ys-accent/40 rounded-xl transition-all text-left"
             >

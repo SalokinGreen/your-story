@@ -1170,6 +1170,18 @@ function StoryPageContent() {
   // Online Play section once the room has been created (see the
   // hostName/join query-param effect below).
   const [autoOpenOnlineSection, setAutoOpenOnlineSection] = useState(false);
+  const [openPartySection, setOpenPartySection] = useState(false);
+  useEffect(() => {
+    const openParty = () => {
+      if (partyStatus === "on") setPartyLobbyOpen(true);
+      else {
+        setOpenPartySection(true);
+        setMenuOpen(true);
+      }
+    };
+    window.addEventListener("ea-party", openParty);
+    return () => window.removeEventListener("ea-party", openParty);
+  }, [partyStatus]);
   const autoHostAttemptedRef = useRef(false);
   const autoJoinAttemptedRef = useRef(false);
   const [started, setStarted] = useState(false);
@@ -5390,7 +5402,7 @@ function StoryPageContent() {
       {/* The story menu: a sheet over whatever page is showing. */}
       <StoryMenuSheet
         open={menuOpen}
-        onClose={() => setMenuOpen(false)}
+        onClose={() => { setMenuOpen(false); setOpenPartySection(false); }}
         modalOpen={menuModalOpen}
       >
           <MenuPage
@@ -5412,7 +5424,7 @@ function StoryPageContent() {
               handleNavigateToIndex(index);
               setCurrentState(StoryState.STORY);
             }}
-            onClose={() => setMenuOpen(false)}
+            onClose={() => { setMenuOpen(false); setOpenPartySection(false); }}
             onModalOpenChange={setMenuModalOpen}
             netSession={netSession}
             netPeers={netPeers}
@@ -5435,7 +5447,7 @@ function StoryPageContent() {
             onLeaveNetRoom={leaveNetRoom}
             onSwitchNetBackend={switchNetBackend}
             party={party}
-            autoOpenSection={autoOpenOnlineSection ? "online" : undefined}
+            autoOpenSection={openPartySection ? "party" : autoOpenOnlineSection ? "online" : undefined}
           />
       </StoryMenuSheet>
 

@@ -61,19 +61,24 @@ export function toPartyError(e: unknown): PartyError {
   return { code: "UNKNOWN", message: e instanceof Error ? e.message : String(e) };
 }
 
-export const tauriPartyBridge: PartyBridge = {
-  async start(opts, onEvent) {
-    const channel = new Channel<PartyServerEvent>();
-    channel.onmessage = onEvent;
-    return invoke<PartyInfo>("party_start", { opts, onEvent: channel });
-  },
-  async send(to, json) {
-    await invoke("party_send", { to, json });
-  },
-  async kick(clientId) {
-    await invoke("party_kick", { clientId });
-  },
-  async stop() {
-    await invoke("party_stop");
-  },
-};
+function createBridge(remote: boolean): PartyBridge {
+  return {
+    async start(opts, onEvent) {
+      const channel = new Channel<PartyServerEvent>();
+      channel.onmessage = onEvent;
+      return invoke<PartyInfo>("party_start", { remote, opts, onEvent: channel });
+    },
+    async send(to, json) {
+      await invoke("party_send", { remote, to, json });
+    },
+    async kick(clientId) {
+      await invoke("party_kick", { remote, clientId });
+    },
+    async stop() {
+      await invoke("party_stop", { remote });
+    },
+  };
+}
+
+export const tauriPartyBridge = createBridge(false);
+export const remoteBridge = createBridge(true);

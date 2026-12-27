@@ -39,7 +39,7 @@ export async function transcribeAudio(
   }
 
   const mistralFormData = new FormData();
-  mistralFormData.append("file", audioFile, "recording.webm");
+  mistralFormData.append("file", audioFile, audioFile instanceof File ? audioFile.name : "recording.webm");
   mistralFormData.append("model", "voxtral-mini-latest");
 
   let transcriptionResult: { text?: string; language?: string } | undefined;

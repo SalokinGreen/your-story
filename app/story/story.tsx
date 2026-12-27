@@ -366,6 +366,7 @@ const StoryComposer = React.forwardRef<HTMLTextAreaElement, StoryComposerProps>(
                   onClick={() => handleChipSelect(choice)}
                   disabled={composerBusy}
                   className="shrink-0 max-w-[16rem] px-3 py-1.5 rounded-full border border-ys-border text-ys-text hover:bg-ys-text/10 text-xs transition-colors truncate touch-manipulation disabled:opacity-50"
+                  data-remote-choice
                   title={choice.text}
                 >
                   {choice.text}
@@ -440,6 +441,7 @@ const StoryComposer = React.forwardRef<HTMLTextAreaElement, StoryComposerProps>(
           ) : (
             <>
               <textarea
+                data-remote-composer
                 ref={composerRef}
                 value={composerText}
                 onChange={(e) => {
@@ -523,6 +525,7 @@ const StoryComposer = React.forwardRef<HTMLTextAreaElement, StoryComposerProps>(
             </button>
           ) : (
             <button
+              data-remote-send
               onClick={handleComposerSubmit}
               disabled={!composerText.trim() || composerBusy || recording}
               className="shrink-0 w-9 h-9 rounded-full flex items-center justify-center transition-all bg-ys-text text-ys-bg active:scale-95 disabled:opacity-40 touch-manipulation"
@@ -673,6 +676,10 @@ export default function Story({
   // Read aloud presses the same button the player's idle control would.
   const ttsControlRef = useRef<TTSControlHandle>(null);
   const readAloud = React.useCallback(() => ttsControlRef.current?.play(), []);
+  useEffect(() => {
+    window.addEventListener("ea-read-aloud", readAloud);
+    return () => window.removeEventListener("ea-read-aloud", readAloud);
+  }, [readAloud]);
   // A new turn starting closes the row (adjusted during render, not in an
   // effect: it follows the props that say a turn is running).
   const turnRunning = !!loading || !!loadingStage;
