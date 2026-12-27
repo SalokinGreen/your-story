@@ -48,7 +48,9 @@ export type Provider =
   | "claude-cli"
   // The player's ChatGPT plan, desktop only: providerFetch.ts hands these to
   // chatgptPlan.ts, which builds its own request.
-  | "chatgpt-plan";
+  | "chatgpt-plan"
+  // The player's Antigravity plan, desktop only (agy.ts).
+  | "antigravity";
 
 export interface ChatMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -718,6 +720,7 @@ function getApiKey(
   if (provider === "zai") return body.zaiKey || null;
   if (provider === "claude-cli") return null; // the CLI's own sign-in, never a key
   if (provider === "chatgpt-plan") return null; // the player's sign-in, never a key
+  if (provider === "antigravity") return null; // agy signs in by itself
   return body.openRouterKey || null;
 }
 
@@ -730,6 +733,7 @@ const PROVIDER_NAMES: Record<Provider, string> = {
   zai: "Z.ai",
   "claude-cli": "Claude (subscription)",
   "chatgpt-plan": "ChatGPT plan",
+  antigravity: "Antigravity plan",
 };
 
 /** Check if a string looks like a UUID (custom model ID). */
@@ -1251,6 +1255,14 @@ function resolveProviderAndKey(
       error: `${model} runs only in the desktop app, through the claude CLI signed in to your Claude subscription. Pick another model on this device.`,
       status: 400,
       code: "CLI_UNAVAILABLE",
+    };
+  }
+
+  if (provider === "antigravity") {
+    return {
+      error: `${config.name} runs only in the desktop app, with Antigravity (agy) installed and signed in. Pick another model on this device.`,
+      status: 400,
+      code: "AGY_BLOCKED",
     };
   }
 

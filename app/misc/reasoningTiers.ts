@@ -34,6 +34,12 @@ import {
   isChatGptPlanModel,
   type PlanBlockReason,
 } from "@/app/misc/chatgptPlanModels";
+import {
+  AgyBlockReason,
+  agyBlockReason,
+  canRunAgyModel,
+  isAgyModel,
+} from "@/app/misc/agyModels";
 import { StoryData, CombatState, ReasoningTierState } from "@/app/misc/structs";
 
 export type ReasoningEffort = "none" | "low" | "normal" | "high" | "xhigh";
@@ -238,6 +244,7 @@ export function resetTierOverrides(): void {
  */
 function runsOnThisDevice(modelKey: string): boolean {
   if (isChatGptPlanModel(modelKey)) return canRunPlanModel(modelKey);
+  if (isAgyModel(modelKey)) return canRunAgyModel(modelKey);
   return !isClaudeCliModel(modelKey) || canRunClaudeCliModel();
 }
 
@@ -474,7 +481,18 @@ export function setNarrationModelOverride(modelKey: AnyModelKey | null): void {
  * older device keeps its voice, but it is no longer read here.
  */
 export function getEffectiveNarrationModelKey(): AnyModelKey {
-  return getEffectiveSlot("default").modelKey;
+  return narrationSlot().modelKey;
+}
+
+/**
+ * The entry the narration voice, the choices and the helpers that follow them
+ * read: Default, except that Antigravity writes the game master's turns and
+ * nothing else (docs/agy-design.md), so an `agy:` Default gives them the
+ * shipped model and effort on the player's own keys.
+ */
+function narrationSlot(): { modelKey: AnyModelKey; reasoningEffort: ReasoningEffort } {
+  const slot = getEffectiveSlot("default");
+  return isAgyModel(slot.modelKey) ? REASONING_TIERS[SLOT_REPRESENTATIVE_TIER.default] : slot;
 }
 
 /**
@@ -514,7 +532,7 @@ export function setNarrationEffortOverride(
  * shipped model and the shipped effort together.
  */
 export function getEffectiveNarrationEffort(): ReasoningEffort {
-  return getEffectiveSlot("default").reasoningEffort;
+  return narrationSlot().reasoningEffort;
 }
 
 /**
@@ -522,10 +540,11 @@ export function getEffectiveNarrationEffort(): ReasoningEffort {
  * it, an online session is active, and for the ChatGPT plan a party table,
  * no sign-in, or a model OpenAI no longer lists.
  */
-export type FallbackReason = PlanBlockReason | "unlisted";
+export type FallbackReason = PlanBlockReason | AgyBlockReason | "unlisted";
 
 export function subscriptionBlockReason(modelKey: string): FallbackReason {
   if (isChatGptPlanModel(modelKey)) return chatgptPlanBlockReason() ?? "unlisted";
+  if (isAgyModel(modelKey)) return agyBlockReason() ?? "unlisted";
   return claudeCliBlockReason() ?? "device";
 }
 
@@ -907,7 +926,7 @@ export function getTierModelDisplayName(modelKey: AnyModelKey): string {
   return (
     customModel?.name ??
     AI_MODELS[modelKey as AIModelKey]?.name ??
-    (isChatGptPlanModel(modelKey) ? getModelConfig(modelKey).name : modelKey)
+    (isChatGptPlanModel(modelKey) || isAgyModel(modelKey) ? getModelConfig(modelKey).name : modelKey)
   );
 }
 

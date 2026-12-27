@@ -10,6 +10,7 @@ import {
   isChatGptPlanModel,
   planModelKey,
 } from "./chatgptPlanModels";
+import { getCachedAgyModel, isAgyModel } from "./agyModels";
 import { getCustomModelIfUUID } from "@/app/misc/user_settings";
 
 export const AI_MODELS = {
@@ -1507,7 +1508,7 @@ export function hasKeyForModel(
   // player who pinned "Mistral Small 3.2" still has the key for Small 4).
   const key = resolveModelKeyAlias(modelKey);
   // No key unlocks the ChatGPT plan: its sign-in does (chatgptPlanModels.ts).
-  if (isChatGptPlanModel(key)) return false;
+  if (isChatGptPlanModel(key) || isAgyModel(key)) return false;
   const field = Object.prototype.hasOwnProperty.call(AI_MODELS, key)
     ? getRequiredKeyForModel(key)
     : isKnownModelKey(key)
@@ -1548,6 +1549,7 @@ const FAMILY_BY_VENDOR: Readonly<Record<string, string>> = {
 export function confirmModelFamily(modelKey: string): string {
   const key = resolveModelKeyAlias(modelKey);
   if (isChatGptPlanModel(key)) return "openai";
+  if (isAgyModel(key)) return "antigravity";
   if (!Object.prototype.hasOwnProperty.call(AI_MODELS, key)) {
     // A custom model names its OpenRouter id ("vendor/model"): the vendor is the family.
     const vendor = getCustomModelIfUUID(key)?.modelId?.split("/")[0]?.toLowerCase();
@@ -1588,7 +1590,8 @@ export interface AIModelConfig {
     | "google"
     | "zai"
     | "claude-cli"
-    | "chatgpt-plan";
+    | "chatgpt-plan"
+    | "antigravity";
   supportsToolCalling?: boolean; // Whether this model supports function calling
   /**
    * OpenRouter only: the upstream providers to try first, sent as
@@ -1752,7 +1755,8 @@ export function isKnownModelKey(modelKey: unknown): modelKey is string {
     Object.prototype.hasOwnProperty.call(AI_MODELS, modelKey) ||
     Object.prototype.hasOwnProperty.call(LEGACY_MODEL_KEY_ALIASES, modelKey) ||
     CUSTOM_MODEL_KEY_PATTERN.test(modelKey) ||
-    isChatGptPlanModel(modelKey)
+    isChatGptPlanModel(modelKey) ||
+    isAgyModel(modelKey)
   );
 }
 
@@ -1799,6 +1803,29 @@ function planModelConfig(modelKey: string): AIModelConfig {
   };
 }
 
+/** An Antigravity model's config, from the list `agy` gave. No per-call price. */
+function agyModelConfig(modelKey: string): AIModelConfig {
+  const model = getCachedAgyModel(modelKey);
+  return {
+    name: `${model.name} (Antigravity)`,
+    original_model: model.slug,
+    model: model.slug,
+    // agy does not say; its own models are larger than this.
+    maxTokens: 200000,
+    // agy takes no output cap; this only sizes what the budget reserves.
+    maxOutputTokens: 16000,
+    provider: "antigravity",
+    supportsToolCalling: true,
+    inputPrice: 0,
+    outputPrice: 0,
+    finetunes: [],
+    strengths: [],
+    weaknesses: [],
+    description: "Runs on your Antigravity plan, in the desktop app. Game master only.",
+    bannerUrl: undefined,
+  };
+}
+
 export function getModelConfig(requestedKey: string): AIModelConfig {
   // A retired key answers with its successor's config (LEGACY_MODEL_KEY_ALIASES).
   const modelKey = resolveModelKeyAlias(requestedKey);
@@ -1806,6 +1833,7 @@ export function getModelConfig(requestedKey: string): AIModelConfig {
   // A ChatGPT plan model, listed or not: never the catalog fallback below,
   // which would move the call to a paid provider.
   if (isChatGptPlanModel(modelKey)) return planModelConfig(modelKey);
+  if (isAgyModel(modelKey)) return agyModelConfig(modelKey);
 
   // Check if the key exists in AI_MODELS
   if (modelKey in AI_MODELS) {

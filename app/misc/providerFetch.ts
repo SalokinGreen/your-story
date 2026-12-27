@@ -15,6 +15,8 @@
 import { isStandalone } from "./standalone";
 import { claudeCliFetch } from "./claudeCli";
 import { isClaudeCliAvailablePlatform, isClaudeCliModel } from "./claudeCliModels";
+import { agyFetch } from "./agy";
+import { isAgyModel, isAgyPlatform } from "./agyModels";
 import { chatgptPlanFetch } from "./chatgptPlan";
 import { isChatGptPlanModel, isChatGptPlanPlatform } from "./chatgptPlanModels";
 import {
@@ -39,6 +41,11 @@ export async function providerFetch(
   // because `tauri dev` is the desktop app without a standalone build. Off
   // the desktop the request falls through to providerCall, which answers
   // with a clear "desktop only" error.
+  // Antigravity runs its own loop; agy.ts hands the GM loop one step of it
+  // at a time, on the desktop only.
+  if (isAgyPlatform() && isAgyModel(body.model)) {
+    return agyFetch(path, body, signal);
+  }
   // The player's ChatGPT plan, the same way: the desktop shell makes the
   // request (chatgptPlan.ts). Checked first, for the same reason.
   if (isChatGptPlanPlatform() && isChatGptPlanModel(body.model)) {

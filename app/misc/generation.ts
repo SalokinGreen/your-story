@@ -73,6 +73,8 @@ import { ensureStoryReflected } from "@/app/misc/reflection";
 import { pickProviderKeys } from "@/app/misc/sideModelCall";
 import { hasKeyForModel, getModelConfig } from "@/app/misc/ai_prices";
 import { getPlanHelpersEnabled, isChatGptPlanModel } from "@/app/misc/chatgptPlanModels";
+import { isAgyModel } from "@/app/misc/agyModels";
+import { closeAgyTurn } from "@/app/misc/agy";
 import { checkNarrationConsistency } from "@/app/misc/consistencyCheck";
 import {
   runObserver,
@@ -1019,6 +1021,13 @@ function parseChoices(content: string): Choice[] {
 // display) rather than risk looping the player forever.
 const MAX_OBSERVER_RESETS = 1;
 
+/** The GM round limit for Antigravity (docs/agy-implementation-plan.md). */
+const AGY_MAX_ROUNDS = 25;
+
+/** Sent once when an Antigravity turn called tools and wrote no story. */
+const AGY_PROSE_MESSAGE =
+  "You have not written the story of this turn yet. Write it now as the game master, in prose, without calling tools again.";
+
 /**
  * Executes a complete story turn, then runs the Layer-5 observer (see
  * observer.ts) against the result. By default the observer only FLAGS
@@ -1541,35 +1550,41 @@ export async function generateStoryTurn(
       return finish(released, rewrittenBy);
     };
 
-    const result = await generateStoryTurnOnce(
-      storyData,
-      userChoice,
-      {
-        ...options,
-        holdLiveText: holdTurnText,
-        beforePause: held ? pauseHook : undefined,
-        onPauseHistoryEdit: held
-          ? (edit) => {
-              pause.historyEdits.push(edit);
-              if (!edit.fixed) pause.historyUnfixed = true;
-            }
-          : undefined,
-        observerNote,
-        storyProgressNote,
-        repetitionNote,
-        knowledgeNote,
-        forcedStartingTier,
-        scenePartId,
-        imageToolContext,
-        // A reset discards the previous attempt's tool calls/narration - if
-        // it also came with a precomputedGMConversation (manual Retry flow),
-        // replaying that would just replay the flagged content, so force a
-        // fresh GM stage on every retry attempt past the first.
-        precomputedGMConversation:
-          resetAttempts === 0 ? options.precomputedGMConversation : undefined,
-      },
-      held ? held.callbacks : callbacks,
-    );
+    let result: Awaited<ReturnType<typeof generateStoryTurnOnce>>;
+    try {
+      result = await generateStoryTurnOnce(
+        storyData,
+        userChoice,
+        {
+          ...options,
+          holdLiveText: holdTurnText,
+          beforePause: held ? pauseHook : undefined,
+          onPauseHistoryEdit: held
+            ? (edit) => {
+                pause.historyEdits.push(edit);
+                if (!edit.fixed) pause.historyUnfixed = true;
+              }
+            : undefined,
+          observerNote,
+          storyProgressNote,
+          repetitionNote,
+          knowledgeNote,
+          forcedStartingTier,
+          scenePartId,
+          imageToolContext,
+          // A reset discards the previous attempt's tool calls/narration - if
+          // it also came with a precomputedGMConversation (manual Retry flow),
+          // replaying that would just replay the flagged content, so force a
+          // fresh GM stage on every retry attempt past the first.
+          precomputedGMConversation:
+            resetAttempts === 0 ? options.precomputedGMConversation : undefined,
+        },
+        held ? held.callbacks : callbacks,
+      );
+    } finally {
+      // The turn's `agy` process and its files do not outlive the turn.
+      await closeAgyTurn();
+    }
 
     // Only a turn with actual narration is worth reviewing - an empty
     // result (e.g. a no-op tool-only round) has nothing for the observer to
@@ -2728,7 +2743,10 @@ async function generateStoryTurnOnce(
                   modelKey: sideChoice.model,
                   reasoningEffort: sideChoice.reasoningEffort,
                 }
-              : getEffectiveSlot("default");
+              : isAgyModel(getEffectiveSlot("default").modelKey)
+                ? // Never Antigravity: it writes the game master's turns only.
+                  { modelKey: narrationModel, reasoningEffort: narrationEffort }
+                : getEffectiveSlot("default");
             const classifierModel = classifierTier.modelKey;
             const classifierResult = await generateSimple(
               [{ role: "user", content: buildClassifierPrompt(gmUserChoice) }],
@@ -2899,7 +2917,13 @@ async function generateStoryTurnOnce(
         storyData.notesReadThisTurn = false;
 
         // GM stage loop - continues until no more tool calls (AI writes final story)
-        const MAX_GM_ROUNDS = options.maxToolLoops || 10; // User-configurable safety limit
+        // Antigravity calls its tools a few at a time, so each may be its own
+        // round: its limit is higher.
+        const MAX_GM_ROUNDS = isAgyModel(gmModel)
+          ? Math.max(options.maxToolLoops || 0, AGY_MAX_ROUNDS)
+          : options.maxToolLoops || 10; // User-configurable safety limit
+        // Antigravity's turn is asked for its prose once if it wrote none.
+        let agyProseAsked = false;
         let gmRound = 0;
         let allGMContextParts: string[] = [];
         // NEW: Accumulate visible prose from ALL rounds (not just the final one)
@@ -3396,7 +3420,8 @@ async function generateStoryTurnOnce(
           );
 
           // Model unavailable - fall back to the next-lower tier instead of crashing.
-          if (!gmResponse.ok) {
+          // An Antigravity failure is never moved to another model.
+          if (!gmResponse.ok && !isAgyModel(gmModel)) {
             const failedTier = roundTier.tier;
             // The nearest lower tier on a different model: the same model at
             // a lower effort (tier 2 to tier 1 on the shipped ladder) would
@@ -3633,6 +3658,7 @@ async function generateStoryTurnOnce(
             !gmOutputCapRetryUsed &&
             // The ChatGPT route takes no output cap, so there is none to raise.
             !isChatGptPlanModel(gmModel) &&
+            !isAgyModel(gmModel) &&
             roundCutOffEmpty(
               gmResult.meta?.finishReason,
               extractVisibleText(gmCleanedContent),
@@ -4501,6 +4527,19 @@ async function generateStoryTurnOnce(
               }
             }
 
+            // Antigravity gets no separate narrator call: a turn with tool
+            // calls and no prose at all asks it once for the story.
+            if (
+              isAgyModel(gmModel) &&
+              !(sessionZeroTurn && !startGameSucceededThisTurn) &&
+              !agyProseAsked &&
+              !extractVisibleText(gmAccumulatedStory.join("\n\n")).trim()
+            ) {
+              agyProseAsked = true;
+              conversationHistory.push({ role: "user", content: AGY_PROSE_MESSAGE });
+              continue gmRoundLoop;
+            }
+
             // Gate cap hit, or not gated at all - fail open (complete
             // anyway) rather than get the turn stuck, matching this
             // codebase's established "warn, don't hard-block" posture for
@@ -4668,6 +4707,10 @@ async function generateStoryTurnOnce(
       logger.action("Stage 1 complete (from GM content)", {
         contentLength: storyContent.length,
       });
+    } else if (isAgyModel(gmModel)) {
+      throw new Error(
+        "Antigravity wrote no story for this turn. Try again. The turn was not switched to a paid provider.",
+      );
     } else {
       // No GM content: the narrator writes the turn. It is NOT handed the GM's
       // conversation (its reasoning, tool arguments and the notes it read can
