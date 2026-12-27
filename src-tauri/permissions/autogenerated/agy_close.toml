@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agy-close"
+description = "Enables the agy_close command without any pre-configured scope."
+commands.allow = ["agy_close"]
+
+[[permission]]
+identifier = "deny-agy-close"
+description = "Denies the agy_close command without any pre-configured scope."
+commands.deny = ["agy_close"]

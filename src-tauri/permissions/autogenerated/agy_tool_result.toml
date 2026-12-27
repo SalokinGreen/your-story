@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-agy-tool-result"
+description = "Enables the agy_tool_result command without any pre-configured scope."
+commands.allow = ["agy_tool_result"]
+
+[[permission]]
+identifier = "deny-agy-tool-result"
+description = "Denies the agy_tool_result command without any pre-configured scope."
+commands.deny = ["agy_tool_result"]

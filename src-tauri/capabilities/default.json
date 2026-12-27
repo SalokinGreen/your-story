@@ -40,6 +40,12 @@
     "allow-chatgpt-sign-out",
     "allow-chatgpt-models",
     "allow-chatgpt-request",
-    "allow-chatgpt-cancel"
+    "allow-chatgpt-cancel",
+    "allow-agy-status",
+    "allow-agy-models",
+    "allow-agy-turn",
+    "allow-agy-tool-result",
+    "allow-agy-prompt",
+    "allow-agy-close"
   ]
 }
