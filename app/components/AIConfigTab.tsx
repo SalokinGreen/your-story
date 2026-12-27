@@ -28,6 +28,7 @@ import {
 } from "@/app/misc/user_settings";
 import { logger, LogEntry } from "@/app/misc/logger";
 import SamplingSettingsTab from "./SamplingSettingsTab";
+import { SettingsColumn, SettingsColumns } from "./SettingsColumns";
 import ModelSelect from "./ModelSelect";
 import TurnCostPanel from "./TurnCostPanel";
 import { SideAgentPickers } from "./ArchitectureSettingsTab";
@@ -536,7 +537,8 @@ export default function AIConfigTab() {
   }
 
   return (
-    <div className="space-y-6">
+    <SettingsColumns>
+      <SettingsColumn>
       {/* What the configuration below actually costs to play. Sits above the
           Models card on purpose - every control on this tab moves this
           number. */}
@@ -705,6 +707,8 @@ export default function AIConfigTab() {
         </div>
       </details>
 
+      </SettingsColumn>
+      <SettingsColumn>
       {/* Memory Size Slider */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
@@ -1197,7 +1201,7 @@ export default function AIConfigTab() {
           </p>
         </div>
       </div>
-
-    </div>
+      </SettingsColumn>
+    </SettingsColumns>
   );
 }

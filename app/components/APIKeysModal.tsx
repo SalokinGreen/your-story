@@ -14,6 +14,7 @@ import CustomVoiceManager, { readCustomVoices } from "./CustomVoiceManager";
 import FontSettingsTab from "./FontSettingsTab";
 import SyncTab from "./SyncTab";
 import FeedbackSettingsSection from "./FeedbackSettingsSection";
+import { SettingsColumns } from "./SettingsColumns";
 import { TTSModelKey } from "@/app/misc/ai_prices";
 
 interface APIKeysModalProps {
@@ -30,6 +31,17 @@ type SettingsTab =
   | "architecture"
   | "images"
   | "sync";
+
+const SETTINGS_TABS: { id: SettingsTab; label: string; icon: string }[] = [
+  { id: "config", label: "AI Config", icon: "SlidersHorizontal" },
+  { id: "display", label: "Display", icon: "Monitor" },
+  { id: "game", label: "Game", icon: "Gamepad2" },
+  { id: "services", label: "Voice", icon: "Volume2" },
+  { id: "llm", label: "API Keys", icon: "Key" },
+  { id: "architecture", label: "Architecture", icon: "Layers" },
+  { id: "images", label: "Images", icon: "Image" },
+  { id: "sync", label: "Sync", icon: "RefreshCw" },
+];
 
 export default function APIKeysModal(props: APIKeysModalProps) {
   const hydrated = useHydrated();
@@ -98,116 +110,52 @@ function SettingsPortal({
       icon="Settings"
       onClose={onClose}
       className="z-100"
+      // A tab strip on phones and narrow windows, a sidebar from `lg` up.
+      tabsClassName="lg:hidden"
       tabs={
         <div className="flex px-3 sm:px-6 overflow-x-auto">
-          <button
-            onClick={() => setActiveTab("config")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "config"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Sliders" className="w-4 h-4" />
-              AI Config
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("display")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "display"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Monitor" className="w-4 h-4" />
-              Display
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("game")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "game"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Gamepad2" className="w-4 h-4" />
-              Game
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("services")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "services"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Volume2" className="w-4 h-4" />
-              Voice
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("llm")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "llm"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Key" className="w-4 h-4" />
-              API Keys
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("architecture")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "architecture"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Layers" className="w-4 h-4" />
-              Architecture
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("images")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "images"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="Image" className="w-4 h-4" />
-              Images
-            </span>
-          </button>
-          <button
-            onClick={() => setActiveTab("sync")}
-            className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
-              activeTab === "sync"
-                ? "border-ys-accent text-ys-accent"
-                : "border-transparent text-ys-muted hover:text-ys-text"
-            }`}
-          >
-            <span className="flex items-center gap-2">
-              <DynamicIcon name="RefreshCw" className="w-4 h-4" />
-              Sync
-            </span>
-          </button>
+          {SETTINGS_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={activeTab === tab.id ? "page" : undefined}
+              className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
+                activeTab === tab.id
+                  ? "border-ys-accent text-ys-accent"
+                  : "border-transparent text-ys-muted hover:text-ys-text"
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <DynamicIcon name={tab.icon} className="w-4 h-4" />
+                {tab.label}
+              </span>
+            </button>
+          ))}
+        </div>
+      }
+      navClassName="hidden lg:block w-56"
+      nav={
+        <div className="py-4 px-3 space-y-1">
+          {SETTINGS_TABS.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              aria-current={activeTab === tab.id ? "page" : undefined}
+              className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors ${
+                activeTab === tab.id
+                  ? "bg-ys-accent text-ys-on-accent"
+                  : "text-ys-text hover:bg-ys-surface-2"
+              }`}
+            >
+              <DynamicIcon name={tab.icon} className="w-5 h-5 shrink-0" />
+              {tab.label}
+            </button>
+          ))}
         </div>
       }
     >
-      <div className="max-w-lg mx-auto space-y-6">
+      <div className="@container">
+      <div className="max-w-lg @2xl:max-w-2xl @4xl:max-w-6xl mx-auto space-y-6">
           {!isLoaded ? (
             <div className="flex items-center justify-center py-8">
               <DynamicIcon
@@ -226,7 +174,7 @@ function SettingsPortal({
           ) : activeTab === "llm" ? (
             <>
               {/* Compact API Keys Grid */}
-              <div className="space-y-3">
+              <div className="grid gap-3 @4xl:grid-cols-2 @4xl:items-start @4xl:gap-x-8 @4xl:gap-y-5">
                 {/* OpenRouter */}
                 <div className="flex items-center gap-3">
                   <div className="w-8 h-8 shrink-0 rounded-lg bg-ys-accent flex items-center justify-center">
@@ -681,6 +629,7 @@ function SettingsPortal({
                 </div>
               </div>
 
+              <SettingsColumns>
               {/* TTS Settings Section */}
               <div className="space-y-4">
                 <h3 className="text-sm font-medium text-ys-text flex items-center gap-2">
@@ -896,11 +845,8 @@ function SettingsPortal({
                 </div>
               </div>
 
-              {/* Divider */}
-              <hr className="border-ys-border" />
-
               {/* STT Settings Section */}
-              <div className="space-y-4">
+              <div className="space-y-4 pt-6 border-t border-ys-border @4xl:pt-0 @4xl:border-t-0">
                 <h3 className="text-sm font-medium text-ys-text flex items-center gap-2">
                   <DynamicIcon name="Mic" className="w-4 h-4" />
                   Speech-to-Text
@@ -941,9 +887,10 @@ function SettingsPortal({
                   </label>
                 </div>
               </div>
+              </SettingsColumns>
             </>
           ) : activeTab === "game" ? (
-            <>
+            <SettingsColumns>
               {/* Game Settings Tab */}
               <div className="space-y-4">
                 <h3 className="text-sm font-medium text-ys-text flex items-center gap-2">
@@ -976,9 +923,11 @@ function SettingsPortal({
                     {defaultUserNotes.length} characters
                   </p>
                 </div>
-                <FeedbackSettingsSection />
               </div>
-            </>
+              {/* Renders nothing in a build without feedback; the notes then
+                  take the full width. */}
+              <FeedbackSettingsSection />
+            </SettingsColumns>
           ) : (
             <>
               {/* Display Settings Tab */}
@@ -1031,6 +980,7 @@ function SettingsPortal({
               </div>
             </>
           )}
+      </div>
       </div>
     </FullScreenView>
   );

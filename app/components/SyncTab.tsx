@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { DynamicIcon } from "./DynamicIcon";
+import { SettingsColumns } from "./SettingsColumns";
 import {
   SyncBucket,
   SyncResult,
@@ -179,7 +180,7 @@ export default function SyncTab({ addNotification }: SyncTabProps) {
   }
 
   return (
-    <div className="space-y-6">
+    <SettingsColumns>
       <div className="p-4 ys-card rounded-lg space-y-3">
         <label className="text-sm font-medium text-ys-muted flex items-center gap-2">
           <DynamicIcon name="Key" className="w-4 h-4" />
@@ -367,6 +368,6 @@ export default function SyncTab({ addNotification }: SyncTabProps) {
           })}
         </div>
       </div>
-    </div>
+    </SettingsColumns>
   );
 }

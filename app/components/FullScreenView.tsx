@@ -13,6 +13,7 @@ interface FullScreenViewProps {
   onBack?: () => void;
   headerActions?: React.ReactNode;
   tabs?: React.ReactNode;
+  tabsClassName?: string;
   nav?: React.ReactNode;
   navClassName?: string;
   footer?: React.ReactNode;
@@ -35,6 +36,7 @@ export default function FullScreenView({
   onBack,
   headerActions,
   tabs,
+  tabsClassName,
   nav,
   navClassName,
   footer,
@@ -120,7 +122,9 @@ export default function FullScreenView({
       </div>
 
       {tabs && (
-        <div className="shrink-0 border-b border-ys-border overflow-x-auto scrollbar-hide">
+        <div
+          className={`shrink-0 border-b border-ys-border overflow-x-auto scrollbar-hide ${tabsClassName ?? ""}`}
+        >
           {tabs}
         </div>
       )}

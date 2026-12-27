@@ -3,6 +3,42 @@ import React from "react";
 import { isGameIcon } from "../misc/gameIcons";
 import { GameIcon } from "./GameIcon";
 
+/**
+ * Names lucide has renamed. It still exports the old names one by one, but its
+ * `icons` map, which the lookup below uses, holds only the new ones, so an old
+ * name would silently draw the fallback circle. tests/dynamicIcon.test.tsx
+ * fails when app code uses a renamed icon that is missing here.
+ */
+const RENAMED_ICONS: Record<string, keyof typeof icons> = {
+  AlertCircle: "CircleAlert",
+  AlertTriangle: "TriangleAlert",
+  AlignJustify: "TextAlignJustify",
+  AlignLeft: "TextAlignStart",
+  CheckCircle: "CircleCheckBig",
+  CheckCircle2: "CircleCheck",
+  CheckSquare: "SquareCheckBig",
+  DownloadCloud: "CloudDownload",
+  Edit: "SquarePen",
+  Edit3: "PenLine",
+  FileQuestion: "FileQuestionMark",
+  HelpCircle: "CircleQuestionMark",
+  Home: "House",
+  Loader2: "LoaderCircle",
+  PieChart: "ChartPie",
+  Sliders: "SlidersVertical",
+  UploadCloud: "CloudUpload",
+  UserCircle: "CircleUser",
+  Wand2: "WandSparkles",
+  XCircle: "CircleX",
+};
+
+const LUCIDE_ICONS: Record<string, React.FC<LucideProps> | undefined> = {
+  ...icons,
+  ...Object.fromEntries(
+    Object.entries(RENAMED_ICONS).map(([old, now]) => [old, icons[now]]),
+  ),
+};
+
 interface DynamicIconProps extends LucideProps {
   name: string;
 }
@@ -77,7 +113,7 @@ export const DynamicIcon: React.FC<DynamicIconProps> = ({
   }
 
   // Try Lucide icons (PascalCase names like "ChevronRight", "Settings")
-  const IconComponent = (icons as Record<string, React.FC<LucideProps>>)[name];
+  const IconComponent = LUCIDE_ICONS[name];
 
   if (IconComponent) {
     return (
@@ -95,9 +131,7 @@ export const DynamicIcon: React.FC<DynamicIconProps> = ({
     .split("-")
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join("");
-  const PascalIconComponent = (icons as Record<string, React.FC<LucideProps>>)[
-    pascalName
-  ];
+  const PascalIconComponent = LUCIDE_ICONS[pascalName];
 
   if (PascalIconComponent) {
     return (
