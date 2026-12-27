@@ -33,6 +33,7 @@ import {
   type PartyTable,
   type RosterChange,
 } from "../misc/party/partyRuntime";
+import { hasPhoneSeat, nextLive } from "../misc/party/partyLive";
 import { withPartyNote } from "../misc/party/partyNote";
 import { loadCooldownMs, saveCooldownMs } from "../misc/party/partySettings";
 import { transcribeChunks } from "../misc/party/transcribeChunks";
@@ -55,6 +56,9 @@ export interface UsePartyHostOptions {
   onReturnRequest: (pending: PartyPending) => void;
   /** Slots that leave the ChatGPT plan because the table is open. */
   onPlanBlocked?: (plan: "ChatGPT" | "Antigravity", slots: string[]) => void;
+  // Open the table by itself, once, when this turns true (decision 280).
+  // Closing it by hand then keeps it closed until the story is opened again.
+  autoOpen: boolean;
   // Tests substitute a fake server.
   bridge?: PartyBridge;
 }
@@ -65,7 +69,11 @@ export interface PartyHostApi {
   status: PartyStatus;
   info: PartyInfo | null;
   error: PartyError | null;
+  // The table once it is live, i.e. a phone has a seat (partyLive.ts). Null
+  // while it is only open and waiting, when the desktop stays a solo screen.
   table: PartyTable | null;
+  // A phone took its seat during a turn; the table goes live when that ends.
+  joining: boolean;
   cooldownMs: number;
   start: (interfaceIp?: string) => Promise<void>;
   stop: () => Promise<void>;
@@ -103,6 +111,8 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
   const [info, setInfo] = useState<PartyInfo | null>(null);
   const [error, setError] = useState<PartyError | null>(null);
   const [table, setTable] = useState<PartyTable | null>(null);
+  const [live, setLive] = useState(false);
+  const liveRef = useRef(false);
   // Read once from this device. The Menu is only drawn after the story has
   // loaded, so this never meets the prerendered page.
   const [cooldownMs, setCooldownState] = useState(() => loadCooldownMs());
@@ -136,7 +146,14 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
         allowVoice: token => sessionStorage.getItem("eaPartyVoice") === token,
         transcribe: (chunks, mimeType) =>
           transcribeChunks(chunks, mimeType, optsRef.current.mistralKey),
-        onTable: setTable,
+        onTable: (next) => {
+          liveRef.current = nextLive(liveRef.current, next);
+          // Plan usage cannot be shared (decisions 267, 269). Set here, not in
+          // an effect, so a turn a phone starts at once already sees it.
+          setPartyTableOpen(liveRef.current);
+          setLive(liveRef.current);
+          setTable(next);
+        },
         onReturnRequest: (pending) => optsRef.current.onReturnRequest(pending),
         onError: (e) => {
           setError(e);
@@ -193,11 +210,9 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
     };
   }, []);
 
-  // Plan usage cannot be shared: while the table is opening or open, the
-  // host's ChatGPT plan is not used (decision 267).
+  // Say which slots left the host's plans once players are at the table.
   useEffect(() => {
-    setPartyTableOpen(status !== "off");
-    if (status !== "on") return;
+    if (!live) return;
     const slots = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
       (f) => f.reason === "party",
     );
@@ -207,8 +222,18 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
         optsRef.current.onPlanBlocked?.(plan, blocked.map((f) => f.slot));
       }
     }
-  }, [status]);
+  }, [live]);
   useEffect(() => () => setPartyTableOpen(false), []);
+
+  // Every story opens its table (decision 280). One try per visit: a failure
+  // waits in the lobby with its reason, and a table closed by hand stays shut.
+  const { autoOpen } = opts;
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (!autoOpen || autoOpenedRef.current) return;
+    autoOpenedRef.current = true;
+    void start();
+  }, [autoOpen, start]);
 
   // The queue locks while the GM works.
   useEffect(() => {
@@ -244,7 +269,8 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
     status,
     info,
     error,
-    table,
+    table: live ? table : null,
+    joining: !live && hasPhoneSeat(table),
     cooldownMs,
     start,
     stop,
@@ -252,11 +278,13 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
     removePlayer: useCallback((id: string) => runtimeRef.current?.removePlayer(id), []),
     setCooldownMs,
     offerRoll: useCallback(
-      (request, onAnswer) => runtimeRef.current?.offerRoll(request, onAnswer) ?? null,
+      (request, onAnswer) =>
+        (liveRef.current ? runtimeRef.current?.offerRoll(request, onAnswer) : null) ?? null,
       [],
     ),
     offerQuestion: useCallback(
-      (request, onAnswer) => runtimeRef.current?.offerQuestion(request, onAnswer) ?? null,
+      (request, onAnswer) =>
+        (liveRef.current ? runtimeRef.current?.offerQuestion(request, onAnswer) : null) ?? null,
       [],
     ),
     cancelRequest: useCallback((id: string) => runtimeRef.current?.cancelRequest(id), []),

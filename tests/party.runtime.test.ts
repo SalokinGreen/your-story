@@ -533,12 +533,32 @@ describe("PartyRuntime", () => {
       return INFO;
     };
     const starting = racing.runtime.start({}, []);
+    await vi.waitFor(() => expect(bridge.started).toBe(1));
     await racing.runtime.stop();
     finish();
     await expect(starting).rejects.toMatchObject({ code: "CANCELLED" });
     expect(racing.runtime.running).toBe(false);
-    // The server that came up late is taken down again.
-    expect(bridge.stopped).toBeGreaterThanOrEqual(1);
+    // The server that came up late is taken down by the stop that closed it,
+    // and by nothing after that: a later one would close the next story's table.
+    expect(bridge.stopped).toBe(1);
+  });
+
+  it("never asks for a server when it is closed straight after opening", async () => {
+    const racing = rig();
+    const starting = racing.runtime.start({}, []);
+    await racing.runtime.stop();
+    await expect(starting).rejects.toMatchObject({ code: "CANCELLED" });
+    expect(racing.bridge.started).toBe(0);
+  });
+
+  it("marks the seats phones have claimed", async () => {
+    await seat(r, "c1", "Mara", "#22c55e");
+    r.bridge.onEvent({ kind: "disconnected", clientId: "c1" });
+    const players = r.tables[r.tables.length - 1]!.players;
+    expect(players.map((p) => [p.name, p.onPhone, p.connected])).toEqual([
+      ["Ada", false, false],
+      ["Mara", true, false],
+    ]);
   });
 
   it("reports a server that died and shuts down", async () => {
