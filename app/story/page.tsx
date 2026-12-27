@@ -1028,7 +1028,7 @@ function StoryPageContent() {
         ? handleCustomInput(text, undefined, speakerIds, kind)
         : Promise.reject(new Error("No story is loaded")),
     mistralKey,
-    // Every story opens its table (decision 280), but not beside an online
+    // Every story opens its table (decision 281), but not beside an online
     // room, or on the way into one.
     autoOpenFor: storyData && !netSession && !cameForRoom && isPartyAvailable() ? storyId : null,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),

@@ -56,7 +56,7 @@ export interface UsePartyHostOptions {
   onReturnRequest: (pending: PartyPending) => void;
   /** Slots that leave the ChatGPT plan because the table is open. */
   onPlanBlocked?: (plan: "ChatGPT" | "Antigravity", slots: string[]) => void;
-  // The story whose table may open by itself (decision 280), or null while it
+  // The story whose table may open by itself (decision 281), or null while it
   // may not. Decided once per story: closing the table by hand, or changing
   // the setting, has no effect until another story is opened.
   autoOpenFor: string | null;
@@ -226,7 +226,7 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
   }, [live]);
   useEffect(() => () => setPartyTableOpen(false), []);
 
-  // Every story opens its table (decision 280). One try per story: a failure
+  // Every story opens its table (decision 281). One try per story: a failure
   // waits in the lobby with its reason, a table closed by hand stays shut, and
   // one that is already open is left alone.
   const { autoOpenFor } = opts;

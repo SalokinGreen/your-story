@@ -524,7 +524,7 @@ The author: "We need to improve party mode on pc. It should be default on and th
 
 | # | question | decision |
 |---|---|---|
-| 280 | What should "default on" cover? | **"Table ready in every story (Recommended)."** Opening a story on the PC opens its table. Solo play stays the same until the first player joins; only then do the party controls show and the ChatGPT and Antigravity plans pause. A switch in Settings turns it off. Rejected: full party mode at once; only the phone remote. |
-| 281 | Which phone screen needs to look better? | **"Both, as one design (Recommended)."** The remote and the player's screen share one look and layout. |
-| 282 | Which layout should the phone use? | **"Tabs at the bottom (Recommended)."** One job per screen; it opens on Play during a story, and the touchpad gets a full screen. Rejected: touchpad first; one page, restyled. |
-| 283 | "Should I build it as planned?" | **"Build it all. All three steps in one pull request: always-ready table, remote, player's phone".** |
+| 281 | What should "default on" cover? | **"Table ready in every story (Recommended)."** Opening a story on the PC opens its table. Solo play stays the same until the first player joins; only then do the party controls show and the ChatGPT and Antigravity plans pause. A switch in Settings turns it off. Rejected: full party mode at once; only the phone remote. |
+| 282 | Which phone screen needs to look better? | **"Both, as one design (Recommended)."** The remote and the player's screen share one look and layout. |
+| 283 | Which layout should the phone use? | **"Tabs at the bottom (Recommended)."** One job per screen; it opens on Play during a story, and the touchpad gets a full screen. Rejected: touchpad first; one page, restyled. |
+| 284 | "Should I build it as planned?" | **"Build it all. All three steps in one pull request: always-ready table, remote, player's phone".** |

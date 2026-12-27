@@ -1,5 +1,5 @@
 /**
- * The always-ready table (decision 280): it is open in every story, and only
+ * The always-ready table (decision 281): it is open in every story, and only
  * becomes "live", which is what changes the desktop, once a phone has a seat.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";

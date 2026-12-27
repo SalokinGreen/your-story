@@ -1,6 +1,6 @@
 # Party mode on by default, and the new phone screens: design
 
-**Status:** approved to build, 2026-12-27 (decision 283). Decisions 280–282
+**Status:** approved to build, 2026-12-27 (decision 284). Decisions 281–283
 in [`decisions.md`](decisions.md). How it is built:
 [`party-default-plan.md`](party-default-plan.md). Builds on
 [`party-mode-design.md`](party-mode-design.md) and
@@ -10,10 +10,10 @@ in [`decisions.md`](decisions.md). How it is built:
 ## 1. What changes
 
 1. Opening a story in the desktop app opens its table too. Nobody has to find
-   Party Mode in the menu first (decision 280).
+   Party Mode in the menu first (decision 281).
 2. Until a phone takes a seat, solo play is exactly what it is today.
 3. The remote and the player's screen become one design with tabs at the
-   bottom (decisions 281, 282).
+   bottom (decisions 282, 283).
 
 ## 2. Ready and live
 

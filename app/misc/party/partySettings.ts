@@ -1,7 +1,7 @@
 // Party mode's settings, kept on this device. The first is how long a player who lost the spotlight to a
 // steal is locked out of taking it back (decision 24). Couch mode keeps its
 // own fixed 4 s (floorControl.ts); this is separate. The second is whether every
-// story opens its table on its own (decision 280), on unless switched off.
+// story opens its table on its own (decision 281), on unless switched off.
 
 import { PARTY_SPOTLIGHT_COOLDOWN_MS } from "./protocol";
 

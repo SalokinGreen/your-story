@@ -1,4 +1,4 @@
-// A party table is open as soon as a story is (decision 280), so an open table
+// A party table is open as soon as a story is (decision 281), so an open table
 // must not change solo play. It is "live" once a phone has a seat, and only a
 // live table changes the desktop's screen, pauses the shared plans and sends
 // rolls and questions to phones.

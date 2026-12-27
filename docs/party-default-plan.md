@@ -1,7 +1,7 @@
 # Party mode on by default, and the new phone screens: implementation plan
 
-**Status:** approved to build, 2026-12-27 (decision 283). Implements
-[`party-default-design.md`](party-default-design.md), decisions 280–282.
+**Status:** approved to build, 2026-12-27 (decision 284). Implements
+[`party-default-design.md`](party-default-design.md), decisions 281–283.
 One PR, three slices, built in order.
 
 ## Slice 1: ready and live

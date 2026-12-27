@@ -5,7 +5,7 @@ import { DynamicIcon } from "./DynamicIcon";
 import { isPartyAvailable } from "../misc/party/partyBridge";
 import { loadAutoOpen, saveAutoOpen } from "../misc/party/partySettings";
 
-// Settings, Game: whether every story opens its party table (decision 280).
+// Settings, Game: whether every story opens its party table (decision 281).
 // Nothing outside the desktop app, which is the only place with a table.
 export default function PartySettingsSection() {
   const [on, setOn] = useState(loadAutoOpen);

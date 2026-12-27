@@ -2018,7 +2018,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `crypto.randomUUID` or clipboard. Couch mode is untouched: its 4 s cooldown
   and PlayerBubbles' Generate payload (now `turnText.ts`) are byte-identical.
   The Android app joining is PR P2. **A table opens with every story**
-  (decisions 280–283, `docs/party-default-design.md`): *ready* means the server
+  (decisions 281–284, `docs/party-default-design.md`): *ready* means the server
   is up and nothing else changes; *live* starts when a phone holds a seat
   (`partyLive.ts`, `onPhone`) and the running turn ends, and only then is
   `usePartyHost`'s `table` non-null. Gate anything that should differ from solo

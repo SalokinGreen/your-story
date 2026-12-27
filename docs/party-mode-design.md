@@ -4,7 +4,7 @@
 Decisions 21–28 in [`decisions.md`](decisions.md). Implementation plan:
 [`party-mode-implementation-plan.md`](party-mode-implementation-plan.md).
 
-**Changed 2026-12-27** (decisions 280–283,
+**Changed 2026-12-27** (decisions 281–284,
 [`party-default-design.md`](party-default-design.md)): the table now opens with
 every story and goes live when a phone takes a seat, and the phone's screens
 (§4.3) are four tabs, Play, Story, Character and Table. The rules of play, what
