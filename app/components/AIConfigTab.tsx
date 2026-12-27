@@ -33,6 +33,8 @@ import TurnCostPanel from "./TurnCostPanel";
 import { SideAgentPickers } from "./ArchitectureSettingsTab";
 import ChatGptPlanPanel, { useChatGptPlan } from "./ChatGptPlanPanel";
 import { chatgptPlanBlockReason } from "@/app/misc/chatgptPlanModels";
+import AgyPanel, { useAgy } from "./AgyPanel";
+import { agyBlockReason } from "@/app/misc/agyModels";
 import ClaudeSubscriptionPanel, {
   useClaudeCliStatus,
   useOnlineSessionActive,
@@ -76,6 +78,7 @@ export function ModelSlotRow({
   const cliStatus = useClaudeCliStatus();
   const onlineSession = useOnlineSessionActive();
   useChatGptPlan();
+  useAgy();
   const [, setVersion] = useState(0);
   useEffect(() => {
     const refresh = () => setVersion((n) => n + 1);
@@ -107,6 +110,17 @@ export function ModelSlotRow({
         : planBlock === "party"
           ? "Not used in party mode"
           : "Not signed in";
+  const isAgy = config.provider === "antigravity";
+  const agyBlock = isAgy ? agyBlockReason() : null;
+  const agyProblem = !agyBlock
+    ? null
+    : agyBlock === "device"
+      ? "Desktop only"
+      : agyBlock === "online"
+        ? "Not used online"
+        : agyBlock === "party"
+          ? "Not used in party mode"
+          : "Not signed in";
   const keyField = PROVIDER_KEY_FIELD[config.provider];
   const keyConfigured = keyField ? hasKey(keyField) : true;
   // A subscription slot needs no key but a signed-in CLI, and the turn stops
@@ -127,7 +141,13 @@ export function ModelSlotRow({
         <div className="flex items-center gap-2 min-w-0">
           <span className="text-sm font-medium text-ys-text">{title}</span>
           <span className="text-[10px] font-medium uppercase tracking-wide text-ys-muted truncate">
-            {isSubscription ? "claude subscription" : isPlan ? "chatgpt plan" : config.provider}
+            {isSubscription
+              ? "claude subscription"
+              : isPlan
+                ? "chatgpt plan"
+                : isAgy
+                  ? "antigravity plan"
+                  : config.provider}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -147,6 +167,15 @@ export function ModelSlotRow({
             >
               <DynamicIcon name="TriangleAlert" className="w-3 h-3" />
               {planProblem}
+            </span>
+          )}
+          {agyProblem && (
+            <span
+              title="This slot runs on your Antigravity plan - see Use your Antigravity plan below"
+              className="flex items-center gap-1 text-[10px] text-ys-warning"
+            >
+              <DynamicIcon name="TriangleAlert" className="w-3 h-3" />
+              {agyProblem}
             </span>
           )}
           {cliProblem && (
@@ -185,6 +214,7 @@ export function ModelSlotRow({
           }}
           customModels={customModels}
           requireToolCalling
+          gameMaster
           className="flex-1 min-w-0 text-xs ys-input px-2 py-1.5"
         />
         <select
@@ -538,6 +568,7 @@ export default function AIConfigTab() {
       </div>
 
       <ChatGptPlanPanel />
+      <AgyPanel />
       <ClaudeSubscriptionPanel />
 
       {/* Custom Models */}
