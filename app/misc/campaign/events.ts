@@ -3,6 +3,11 @@
  * finding 1). A graded miss comes back with `success: false`, so `success` says
  * nothing here: the result's own type and outcome do. A result whose text opens
  * with `[ERROR` (a refused or malformed call) is no event.
+ *
+ * A `calculate` comparison is a miss only when the call declared it settles the
+ * player's own action (`player_check`) and it came out FALSE. The engine cannot
+ * tell from the numbers: an enemy's attack, a damage check and the second die of
+ * a weak hit are all comparisons that come out FALSE too.
  */
 
 import type { ClockTrigger } from "./types";
@@ -23,7 +28,13 @@ function isErrorText(r: ResultLike): boolean {
 export function turnEventsFrom(r: ResultLike): ClockTrigger[] {
   if (isErrorText(r)) return [];
   const res = r.result as
-    | { type?: string; action?: string; outcome?: string }
+    | {
+        type?: string;
+        action?: string;
+        outcome?: string;
+        playerCheck?: boolean;
+        comparison?: { isTrue: boolean };
+      }
     | undefined;
   switch (res?.type) {
     case "action_roll":
@@ -33,6 +44,8 @@ export function turnEventsFrom(r: ResultLike): ClockTrigger[] {
       return res.action === "progress_roll" && res.outcome === "miss" ? ["miss"] : [];
     case "record_challenge_result":
       return res.outcome === "failure" || res.outcome === "miss" ? ["miss"] : [];
+    case "calculate":
+      return res.playerCheck === true && res.comparison?.isTrue === false ? ["miss"] : [];
     case "take_rest":
       return r.success ? ["rest"] : [];
     case "end_session":

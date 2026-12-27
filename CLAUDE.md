@@ -735,6 +735,7 @@ report's §11.3. The ones that shape play:
   tens then ones: `["1d6","1d6"]`); refuses `*`, `/`, `×`, `÷`, `^` and `%`
   with a pointer to `calculate`; ignores words and brackets as labels, so
   `1d6+2 (Nerve)` rolls as `1d6+2`.
+- `calculate` with `player_check: true` is how a freeform story's miss ticks a "miss" clock (decision 280, `campaign/events.ts`): FALSE on that one comparison is the event. Unmarked comparisons never tick, because an enemy's attack or a damage check comes out FALSE too; the campaign brief reminds the GM only when a live miss clock needs it.
 - `calculate` — math *and comparisons*: `'17+3 >= 15'` comes back TRUE/FALSE.
   The only place a pass/fail verdict is decided, so every check is two steps.
   One comparison per call, and no functions: letters and commas are stripped
@@ -1154,7 +1155,8 @@ report's §11.3. The ones that shape play:
   note may be asked for by its name after " — " (`"Havens"` for
   `"B&B — Havens"`) when exactly one has that name; a miss reports up to
   three closest titles.
-- `search_memory` — durable recall. The GM does not write memory:
+- **`read_notes` also answers an NPC's name** (decision 280, `renderNpcRecord`, `campaign/present.ts`) with the whole record: description and, inside `[[HIDDEN_LORE]]` markers, the GM's own notes, last-seen place, want, secret and voice. An NPC-only read is not "reading the notes" for the plan gate. The campaign brief's "People here" lists the want and voice of anyone the last narration or the player's line names; the narrator's roster gets the `voice` alone, for people in the scene, withheld when it carries an unrevealed secret.
+- `search_memory` — durable recall, ranked by how many patterns an entry matches, then newest first. The GM does not write memory:
   `add_memory` was deleted (decision 128). The Memory Keeper (`memoryAgent.ts`)
   writes the turn memories, and Reflection (`reflection.ts`) appends its
   synthesised insights.

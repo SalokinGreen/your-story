@@ -126,7 +126,7 @@ export const PART_SHAPES: Record<CampaignPart, string> = {
     '{"name", "doom", "dangers": [{"name", "impulse"}] (max 3), "portents": ["in order"], "stakes": ["question"] (max 3), "clockId"?}',
   clock:
     '{"name", "segments": 4|6|8, "triggers": ["miss"|"scene"|"rest"|"session"|"manual"], "link"?: {"kind": "front"|"faction"|"thread", "id"}, "onFill"?, "visible"?}',
-  person: '{"npcId", "want"?, "secret"?, "voice"?} (the NPC must exist: add_npc first)',
+  person: '{"npcId", "want"?, "secret"?, "voice"?} (the NPC must exist: add_npc first; the narrator sees `voice`, so it says how they talk and never hints at a secret)',
   secret: '{"title", "truth", "keyPhrases"?: [..], "clues": [{"text", "where"?}]} (three clues is the rule)',
   location: '{"name", "features": [3 evocative], "noteId"?, "npcIds"?: [..]}',
   beat: '{"title", "summary"} (adventure_path style only)',

@@ -320,6 +320,10 @@ built by one function:
 - the tone, the lines and veils, and the style notes;
 - the last turns' visible prose.
 
+**Update 2026-12-27 (decision 280):** the roster also carries how the people in
+the scene talk (the record's `voice`), withheld when it names an unrevealed
+secret. Wants and NPC secrets still never reach it.
+
 It never holds the GM's reasoning, its tool arguments, read notes, secrets,
 NPC secrets or unfound clues. Its tests feed a turn whose reasoning names a
 secret and assert the narration request does not contain it.
@@ -342,6 +346,10 @@ secret and assert the narration request does not contain it.
 - **New clocks:** a clock created this turn starts ticking from the next
   event.
 - **Manual and automatic ticks add up.**
+
+**A miss in a freeform game (update 2026-12-27, decision 280).** With no system
+roll tool, a miss is a `calculate` comparison the GM marked `player_check: true`
+that came out FALSE. Unmarked comparisons are never misses.
 
 **Pausing.** A paused clock ignores triggers.
 
@@ -392,9 +400,11 @@ The brief is built in priority order, and stops at about 800 tokens:
 2. the style and tone;
 3. clocks, nearest to full first;
 4. the current beat;
-5. unrevealed secrets by fewest clues found;
-6. stakes questions;
-7. the people here.
+5. the people here (moved up on 2026-12-27, decision 280): six at most, with
+   want and voice, found by name in the last narration or the player's line, or
+   by a linked location;
+6. unrevealed secrets by fewest clues found;
+7. stakes questions.
 
 Whatever doesn't fit is named in one line: "(+3 clocks, read with campaign)".
 

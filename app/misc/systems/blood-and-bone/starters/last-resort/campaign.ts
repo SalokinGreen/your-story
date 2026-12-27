@@ -180,7 +180,7 @@ export function lastResortCampaign(): CampaignRecord {
         npcId: "npc-imelda-tuck",
         want: "To be left out of it.",
         secret: "On the service stairs she heard her own name called, and signed 'heart' to be done with it.",
-        voice: "Brisk and practical, and she goes quiet when the stairs come up.",
+        voice: "Brisk and practical. A doctor's short sentences, and no gossip.",
       }),
       starterPerson({
         npcId: "npc-lowell-quist",

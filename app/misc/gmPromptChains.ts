@@ -24,7 +24,7 @@ export function rollDecisionChain(): string {
 Take these steps in order on every player action. A YES calls the tool, then the chain goes on.
 1. Read what the player declared this turn, and the notes it touches. A note listed by title is opened with \`read_notes\` before you rely on it.
 2. Did the player declare an action whose failure would change the fiction?
-   - YES: roll it with your roll tool (named under YOUR ROLL TOOL in the live state). Dice report what came up and never judge it. The verdict is the roll tool's own ruling or a \`calculate\` comparison ('17+3 >= 15' gives TRUE), against the target this adventure's mechanics note names. Narrate the verdict you were given.
+   - YES: roll it with your roll tool (named under YOUR ROLL TOOL in the live state). Dice report what came up and never judge it. The verdict is the roll tool's own ruling or a \`calculate\` comparison ('17+3 >= 15' gives TRUE), against the target this adventure's mechanics note names; set \`player_check: true\` on the one comparison whose FALSE means the action failed. Narrate the verdict you were given.
    - NO: continue.
 3. Does your narration need a world fact that the notes, the character sheet and the earlier narration do not establish (is the door locked, did the guard notice, what waits in the next room)? A person in the scene who knows the answer and would say it is not an oracle question: narrate what they say.
    - YES: ask \`fate_question\` with honest odds (Unlikely or Likely when you believe so, not a reflexive 50/50), or roll a table (this adventure's own table notes first, then \`roll_table\`). Take the answer as rolled, inconvenient or not.

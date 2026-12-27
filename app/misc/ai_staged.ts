@@ -1703,7 +1703,7 @@ export function buildLiveBlock(input: LiveBlockInput): string {
   let out = `${STATE_RULE}\n📋 LIVE GAME STATE (this turn)\n${STATE_RULE}\n`;
   if (input.loreSection) out += "\n" + input.loreSection + "\n";
   if (input.npcList) {
-    out += `## 👥 NPCs Summary (read their notes for more details)\n- ${input.npcList}\n\n`;
+    out += `## 👥 NPCs Summary (read_notes a name for the full record)\n- ${input.npcList}\n\n`;
   }
   if (input.goalsSection) out += input.goalsSection + "\n\n";
   if (input.threadsSection) out += input.threadsSection + "\n\n";
@@ -2137,6 +2137,7 @@ ${gmStagePendingMoves.map(formatDirectorMoveLine).join("\n")}`
       if (n.relationship && n.relationship !== "Stranger")
         parts.push(`- ${n.relationship}`);
       if (n.status && n.status !== "alive") parts.push(`{${n.status}}`);
+      if (n.lastSeen?.trim()) parts.push(`· last seen: ${n.lastSeen.trim().slice(0, 80)}`);
       return parts.join(" ");
     })
     .join("\n- ");
@@ -2366,7 +2367,8 @@ ${rollDecisionChain()}
 ## VISIBILITY RULES
 **Everything you write in your reply is shown to the player as-is, with no wrapper tag.** The one exception is a <thinking>...</thinking> block, when the turn message asks for one.
 - Tool calls are invisible to the player - they just see results narratively
-- The DM Instructions, Character Sheet, and Known NPCs are already provided IN FULL below - don't spend a tool call re-reading them.
+- The DM Instructions and Character Sheet are already provided IN FULL below - don't spend a tool call re-reading them.
+- NPCs are listed with a one-line summary. When a listed NPC enters the scene or matters to this action, \`read_notes\` their name for the full record: description, your own notes on them, what they want, their secret and their voice.
 - Everything else (Game Mechanics rules, and the individual NPC/location/item/faction/lore/secret notes) is listed by TITLE only. Use read_notes to open the ones this action actually touches BEFORE you roll dice or state a fact about them - never guess their contents.
 
 ${agencyRule()}
@@ -2437,7 +2439,7 @@ You and the player can talk OOC by wrapping text in (round brackets).
 
 ### Updating Records
 - **Enemy HP changes**: Use \`update_combatant_stat\` during combat
-- **NPC attitude/relationship changes**: Use \`update_npc\`
+- **NPC attitude/relationship changes**: Use \`update_npc\`. Its \`notes\` replace the old ones, so read the record first and keep what still holds: what they know, what they were promised
 - **Character sheet changes**: Use \`edit_note\` to keep the character sheet note current (wounds, resources, gear)
 - **Small note edits**: Use \`edit_lore_replace\` (find/replace), \`edit_lore_append\` (add to end), \`edit_lore_prepend\` (add to top), or \`edit_lore_insert\` (insert near a pattern)
 - **Large note rewrites**: Use \`edit_note\` with full new content
@@ -2687,7 +2689,7 @@ Write immersive prose. The player should experience the story, not see game mech
     combatSection,
     timersSection,
     metersSection,
-    campaignBrief: formatCampaignBrief(storyData),
+    campaignBrief: formatCampaignBrief(storyData, undefined, userChoice),
     challengeSection,
     pendingEventsSection: gmStagePendingEventsSection,
     pendingMovesSection: gmStagePendingDirectorMovesSection,
