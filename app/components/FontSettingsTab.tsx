@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { DynamicIcon } from "./DynamicIcon";
+import { SettingsColumn, SettingsColumns } from "./SettingsColumns";
 import {
   DEFAULT_READING_FONT,
   DEFAULT_THEME_ID,
@@ -374,7 +375,8 @@ export default function FontSettingsTab({
   };
 
   return (
-    <div className="space-y-6">
+    <SettingsColumns>
+      <SettingsColumn>
       {/* Theme Selection */}
       <div className="space-y-3">
         <label className="text-sm font-medium text-ys-muted flex items-center gap-2">
@@ -382,7 +384,7 @@ export default function FontSettingsTab({
           Color Theme
         </label>
 
-        <div className="grid grid-cols-4 gap-2">
+        <div className="grid grid-cols-4 @4xl:grid-cols-5 gap-2">
           {THEME_PRESETS.map((themeOption) => (
             <button
               key={themeOption.id}
@@ -540,6 +542,8 @@ export default function FontSettingsTab({
         </select>
       </div>
 
+      </SettingsColumn>
+      <SettingsColumn sticky>
       {/* Font Preview */}
       <div
         className="p-4 rounded-lg border border-ys-border"
@@ -645,7 +649,8 @@ export default function FontSettingsTab({
           Fonts are stored locally on your device. Max file size: 5MB.
         </p>
       </div>
-    </div>
+      </SettingsColumn>
+    </SettingsColumns>
   );
 }
 

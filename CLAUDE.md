@@ -2065,7 +2065,9 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `FolderDetailView.tsx`), stories, adventures and the notes library.
 - `app/components/` — shared UI: the dice tray (`DiceThrowModal.tsx`,
   `ManualRollModal.tsx`), TTS/STT controls, the API key modal,
-  `PDFImporter.tsx`, the Settings tabs. During play the sheet is a pinned
+  `PDFImporter.tsx`, the Settings tabs (`APIKeysModal.tsx`: a sidebar from
+  `lg` up, a tab strip below it; each tab splits in two through
+  `SettingsColumns.tsx`, which measures the Settings body, not the window). During play the sheet is a pinned
   note on the Lore page (`app/story/lore.tsx`). The nine
   `CHARACTER_SHEET_PRESET_TEMPLATES` in `characterSheetTemplate.ts`, and the
   two lookups beside them, have no caller.
