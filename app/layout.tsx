@@ -1,3 +1,4 @@
+import CouchHost from "./components/CouchHost";
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
@@ -59,6 +60,7 @@ export default function RootLayout({
         <NotificationProvider>
           <APIKeysProvider>
             <SiteHeader />
+            <CouchHost />
             {children}
           </APIKeysProvider>
           <NotificationContainer />

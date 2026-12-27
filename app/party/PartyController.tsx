@@ -3,7 +3,7 @@
 // The phone controller (docs/party-mode-design.md §4.3): a screen for one
 // player at the table. It shows what that player may see and sends what they
 // do; the desktop decides everything. It is its own small page: no story
-// bundle, no icon set, no keys. It runs over plain HTTP from the desktop.
+// bundle or provider keys. It runs over plain HTTP from the desktop.
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { usePartySocket, type PartySocket } from "./usePartySocket";
@@ -14,6 +14,8 @@ import {
   type PartyRequestView,
   type PlayerView,
 } from "../misc/party/protocol";
+import VoiceInput from "./VoiceInput";
+import Remote from "./Remote";
 import CampaignBody, { campaignViewHasContent } from "../story/CampaignBody";
 import { DEFAULT_JOIN_COLOR } from "../misc/multiplayer/palette";
 import {
@@ -70,7 +72,7 @@ function useNow(active: boolean): number {
   return now;
 }
 
-const card = "rounded-2xl border border-ys-border bg-ys-surface p-4";
+const card = "rounded-3xl border border-ys-border bg-ys-surface/95 p-5 shadow-lg shadow-ys-bg/10";
 const primaryButton =
   "w-full min-h-12 rounded-xl bg-ys-accent px-5 py-3 text-base font-semibold text-ys-on-accent active:opacity-90 disabled:opacity-40";
 const secondaryButton =
@@ -146,7 +148,7 @@ function ThemePicker() {
 
 function Shell({ children }: { children: React.ReactNode }) {
   return (
-    <main className="min-h-dvh bg-ys-bg text-ys-text">
+    <main className="min-h-dvh bg-ys-bg bg-[radial-gradient(ellipse_at_top,var(--ys-surface-2),transparent_36rem)] text-ys-text">
       <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 pb-10 pt-[max(1rem,env(safe-area-inset-top))]">
         {children}
         <ThemePicker />
@@ -174,6 +176,11 @@ function ToastBanner({ text }: { text: string }) {
 
 export default function PartyController() {
   const token = useToken();
+  if (token && new URLSearchParams(location.search).has("remote")) return <Remote token={token} />;
+  return <Table token={token} />;
+}
+
+function Table({ token }: { token: string | null }) {
   const socket = usePartySocket(token);
   const { view, state, toast } = socket;
 
@@ -275,9 +282,10 @@ function JoinForm({ socket, view }: { socket: PartySocket; view: PlayerView }) {
 
   return (
     <>
-      <header className="mt-6">
-        <p className="text-sm text-ys-muted">You&apos;re joining</p>
-        <h1 className="text-2xl font-semibold">{view.storyName || "the table"}</h1>
+      <header className="mt-3 rounded-3xl border border-ys-accent/25 bg-linear-to-br from-ys-accent/15 to-ys-surface p-6">
+        <p className="mb-2 text-xs font-bold uppercase tracking-widest text-ys-accent">Party mode · Connected</p>
+        <h1 className="text-3xl font-semibold leading-tight">{view.storyName || "Join the table"}</h1>
+        <p className="mt-3 text-sm text-ys-muted">Take the spotlight, speak or type your action, then play the turn together.</p>
       </header>
 
       {join.openSeats.length > 0 && (
@@ -374,20 +382,20 @@ function Seated({ socket, view }: { socket: PartySocket; view: PlayerView }) {
 
   return (
     <>
-      <header className="mt-2 flex items-center gap-3">
-        <span
-          className="inline-block h-4 w-4 shrink-0 rounded-full"
-          style={{ backgroundColor: me.color }}
-          aria-hidden="true"
-        />
+      <header className="flex items-center gap-3 rounded-3xl border border-ys-accent/30 bg-linear-to-br from-ys-accent/15 to-ys-surface p-4">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full border-2 bg-ys-bg text-xl font-bold"
+          style={{ borderColor: me.color }} aria-hidden="true">{me.name.slice(0, 1).toUpperCase()}</span>
         <div className="min-w-0">
+          <p className="text-xs font-bold uppercase tracking-widest text-ys-accent" role="status">
+            {generating ? "GM narrating" : mine ? "Your spotlight" : holder ? holder.name + " has the floor" : "Open floor"}
+          </p>
           <h1 className="truncate text-xl font-semibold">{me.name}</h1>
           <p className="truncate text-sm text-ys-muted">{view.storyName}</p>
         </div>
       </header>
 
       {view.requests.map((request) => (
-        <RequestCard key={request.requestId} request={request} send={send} />
+        <RequestCard sendClip={socket.sendClip} key={request.requestId} request={request} send={send} />
       ))}
 
       <section className={`${card} space-y-3`}>
@@ -420,6 +428,7 @@ function Seated({ socket, view }: { socket: PartySocket; view: PlayerView }) {
       </section>
 
       <Composer
+        sendClip={socket.sendClip}
         enabled={mine && !generating}
         hint={
           generating
@@ -433,7 +442,7 @@ function Seated({ socket, view }: { socket: PartySocket; view: PlayerView }) {
       />
 
       <section className={`${card} space-y-3`}>
-        <h2 className="text-base font-semibold">Waiting to go</h2>
+        <h2 className="text-base font-semibold">Turn queue · {view.queue.length}</h2>
         {view.queue.length === 0 ? (
           <p className="text-sm text-ys-muted">Nothing yet. Lines from everyone appear here.</p>
         ) : (
@@ -547,11 +556,13 @@ function SpotlightButton({
 }
 
 function Composer({
+  sendClip,
   enabled,
   hint,
   choices,
   onLine,
 }: {
+  sendClip: PartySocket["sendClip"];
   enabled: boolean;
   hint: string;
   choices: string[];
@@ -568,7 +579,7 @@ function Composer({
     <section className={`${card} space-y-3`}>
       <label className="block space-y-1">
         <span className="text-sm text-ys-muted">{hint}</span>
-        <textarea
+        <textarea id="party-line"
           value={text}
           onChange={(e) => setText(e.target.value)}
           disabled={!enabled}
@@ -577,6 +588,8 @@ function Composer({
           className="w-full rounded-xl border border-ys-border bg-ys-surface px-4 py-3 text-base text-ys-text disabled:opacity-40"
         />
       </label>
+      <VoiceInput field="party-line" send={sendClip} disabled={!enabled}
+        onText={words => setText(prev => [prev, words].filter(Boolean).join(" ").slice(0, PARTY_MAX_LINE_CHARS))} />
       <button type="button" className={primaryButton} disabled={!enabled || !text.trim()} onClick={add}>
         Add to the queue
       </button>
@@ -584,15 +597,15 @@ function Composer({
         <div className="space-y-2">
           <p className="text-sm text-ys-muted">Or pick a suggestion</p>
           <div className="flex flex-col gap-2">
-            {choices.map((choice) => (
+            {choices.map((choice, index) => (
               <button
-                key={choice}
+                key={index}
                 type="button"
                 disabled={!enabled}
                 className={`${secondaryButton} text-left`}
                 onClick={() => onLine(choice, "choice")}
               >
-                {choice}
+                <span className="mr-3 font-bold text-ys-accent">{index + 1}</span>{choice}
               </button>
             ))}
           </div>
@@ -605,16 +618,18 @@ function Composer({
 // ---------------------------------------------------------------- rolls and questions
 
 function RequestCard({
+  sendClip,
   request,
   send,
 }: {
+  sendClip: PartySocket["sendClip"];
   request: PartyRequestView;
   send: PartySocket["send"];
 }) {
   return request.kind === "roll" ? (
     <RollCard request={request} send={send} />
   ) : (
-    <QuestionCard request={request} send={send} />
+    <QuestionCard sendClip={sendClip} request={request} send={send} />
   );
 }
 
@@ -664,9 +679,11 @@ function RollCard({
 }
 
 function QuestionCard({
+  sendClip,
   request,
   send,
 }: {
+  sendClip: PartySocket["sendClip"];
   request: Extract<PartyRequestView, { kind: "question" }>;
   send: PartySocket["send"];
 }) {
@@ -727,6 +744,7 @@ function QuestionCard({
           </div>
           {q.allowCustom && (
             <input
+              id={"answer-" + request.requestId + i}
               value={answers[i].customText ?? ""}
               placeholder="Or answer in your own words"
               maxLength={PARTY_MAX_LINE_CHARS}
@@ -741,6 +759,12 @@ function QuestionCard({
               className="w-full min-h-12 rounded-xl border border-ys-border bg-ys-surface px-4 text-base text-ys-text"
             />
           )}
+          {q.allowCustom && <VoiceInput field={"answer-" + request.requestId + i} send={sendClip}
+            onText={words => set(i, {
+              selectedLabels: q.multiSelect ? answers[i].selectedLabels : undefined,
+              customText: [answers[i].customText, words].filter(Boolean).join(" ").slice(0, PARTY_MAX_LINE_CHARS),
+              skipped: false,
+            })} />}
           <button
             type="button"
             className="text-sm text-ys-muted underline"

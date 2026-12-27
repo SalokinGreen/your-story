@@ -39,7 +39,7 @@ export default function PartyTableStrip({
 
   return (
     <div className="mx-auto w-full max-w-3xl px-3 pb-2" aria-label="Party table">
-      <div className="rounded-xl border border-ys-border bg-ys-surface p-3 space-y-2">
+      <div className="rounded-3xl border border-ys-accent/30 bg-linear-to-br from-ys-surface-2 to-ys-surface p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2">
           {table.players.length === 0 && (
             <p className="text-xs text-ys-muted">
@@ -59,10 +59,10 @@ export default function PartyTableStrip({
                 style={holder ? { boxShadow: `0 0 0 2px ${p.color}` } : undefined}
               >
                 <span
-                  className="inline-block w-2.5 h-2.5 rounded-full"
-                  style={{ backgroundColor: p.color }}
+                  className="grid size-7 place-items-center rounded-full border-2 bg-ys-bg font-bold text-ys-text"
+                  style={{ borderColor: p.color }}
                   aria-hidden="true"
-                />
+                >{p.name.slice(0, 1).toUpperCase()}</span>
                 <span className="text-ys-text">{p.name}</span>
                 {holder && (
                   <span className="flex items-center gap-1 text-xs text-ys-text">
@@ -160,11 +160,12 @@ export default function PartyTableStrip({
           </p>
           <button
             type="button"
+            data-remote-party-go
             onClick={onGo}
             disabled={generating || table.queue.length === 0}
-            className="px-5 py-1.5 text-sm font-semibold rounded-lg bg-ys-text text-ys-bg hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="px-6 py-2 text-base font-semibold rounded-xl bg-ys-accent text-ys-on-accent hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
           >
-            Go
+            Go · {table.queue.length}
           </button>
         </div>
       </div>

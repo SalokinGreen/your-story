@@ -401,9 +401,12 @@ export default function TTSControls({
 
   // Update volume when it changes in localStorage
   useEffect(() => {
-    if (audioRef.current) {
-      audioRef.current.volume = getVolume();
-    }
+    const update = () => {
+      if (audioRef.current) audioRef.current.volume = getVolume();
+    };
+    update();
+    window.addEventListener("ea-volume", update);
+    return () => window.removeEventListener("ea-volume", update);
   }, []);
 
   // Clean up the persistent audio element, any in-flight request, and any

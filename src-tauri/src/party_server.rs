@@ -444,6 +444,7 @@ struct Running {
 /// Tauri-managed state: the party server, while party mode is open.
 #[derive(Default)]
 pub struct PartyServer {
+    remote: tokio::sync::Mutex<Option<Running>>,
     running: tokio::sync::Mutex<Option<Running>>,
 }
 
@@ -503,8 +504,17 @@ impl PartyServer {
     /// Close the table if one is open. Also called when the webview loads a
     /// page afresh (lib.rs): a reload ends the JavaScript that owns the table,
     /// and the server must not outlive it.
+    fn slot(&self, remote: Option<bool>) -> &tokio::sync::Mutex<Option<Running>> {
+        if remote.unwrap_or(false) { &self.remote } else { &self.running }
+    }
+
     pub async fn stop(&self) {
-        if let Some(running) = self.running.lock().await.take() {
+        self.close(None).await;
+        self.close(Some(true)).await;
+    }
+
+    async fn close(&self, remote: Option<bool>) {
+        if let Some(running) = self.slot(remote).lock().await.take() {
             stop_running(running).await;
         }
     }
@@ -516,10 +526,11 @@ impl PartyServer {
 pub async fn party_start<R: Runtime>(
     app: AppHandle<R>,
     opts: PartyStartOpts,
+    remote: Option<bool>,
     on_event: Channel<PartyEvent>,
     state: tauri::State<'_, PartyServer>,
 ) -> Result<PartyInfo, PartyError> {
-    let mut running = state.running.lock().await;
+    let mut running = state.slot(remote).lock().await;
     // A fresh start replaces any party still running (a reloaded page).
     if let Some(old) = running.take() {
         stop_running(old).await;
@@ -565,6 +576,7 @@ pub async fn party_start<R: Runtime>(
 
 #[tauri::command]
 pub async fn party_send(
+    remote: Option<bool>,
     to: PartyTarget,
     json: String,
     state: tauri::State<'_, PartyServer>,
@@ -572,7 +584,7 @@ pub async fn party_send(
     if json.len() > MAX_MESSAGE_BYTES {
         return Err(PartyError::new("TOO_LARGE", "Message too large for a phone"));
     }
-    match state.running.lock().await.as_ref() {
+    match state.slot(remote).lock().await.as_ref() {
         Some(r) => {
             r.shared.send(&to, &json);
             Ok(())
@@ -583,18 +595,19 @@ pub async fn party_send(
 
 #[tauri::command]
 pub async fn party_kick(
+    remote: Option<bool>,
     client_id: String,
     state: tauri::State<'_, PartyServer>,
 ) -> Result<(), PartyError> {
-    if let Some(r) = state.running.lock().await.as_ref() {
+    if let Some(r) = state.slot(remote).lock().await.as_ref() {
         r.shared.kick(&client_id);
     }
     Ok(())
 }
 
 #[tauri::command]
-pub async fn party_stop(state: tauri::State<'_, PartyServer>) -> Result<(), PartyError> {
-    state.stop().await;
+pub async fn party_stop(remote: Option<bool>, state: tauri::State<'_, PartyServer>) -> Result<(), PartyError> {
+    state.close(remote).await;
     Ok(())
 }
 

@@ -4,6 +4,7 @@
 // React: usePartyHost (app/story/usePartyHost.ts) is the thin hook around it,
 // and tests drive it with a fake bridge.
 
+import { VoiceRelay } from "./voiceRelay";
 import type { CouchPlayer, StoryData } from "../structs";
 import type {
   AskQuestionAnswer,
@@ -77,6 +78,7 @@ export interface RuntimeDeps {
     inputKind: "freeform" | "voice",
   ) => Promise<void>;
   // Base64 chunks of one recorded take, back to text.
+  allowVoice?: (token: string) => boolean;
   transcribe: (chunks: string[], mimeType: string) => Promise<string>;
   onTable: (table: PartyTable | null) => void;
   // The server died after starting (its listener failed).
@@ -121,6 +123,7 @@ export function snapshotTable(s: PartyHostState, pending: PartyPending[], now: n
 }
 
 export class PartyRuntime {
+  private voice: VoiceRelay;
   private host: PartyHostState | null = null;
   private info: PartyInfo | null = null;
   // Events that arrive before start() has returned the token.
@@ -138,6 +141,7 @@ export class PartyRuntime {
   private submitting = 0;
 
   constructor(private deps: RuntimeDeps) {
+    this.voice = new VoiceRelay(deps.bridge, deps.transcribe);
     this.cooldownMs = deps.cooldownMs;
   }
 
@@ -362,11 +366,17 @@ export class PartyRuntime {
         this.step((s) => handleConnect(s, event.clientId));
         break;
       case "disconnected":
+        this.voice.drop(event.clientId);
         this.step((s) => handleDisconnect(s, event.clientId));
         break;
       case "message": {
+        if (this.host.clients[event.clientId]?.playerId && event.json.startsWith('{"type":"voice",')) {
+          this.voice.receive(event.clientId, event.json, !!this.info && !!this.deps.allowVoice?.(this.info.token));
+          return;
+        }
         const msg = parsePhoneMessage(event.json);
         if (!msg) return;
+        if (msg.type === "voice_chunk" && this.deps.allowVoice && (!this.info || !this.deps.allowVoice(this.info.token))) return;
         this.step((s, now) => handlePhoneMessage(s, event.clientId, msg, now));
         break;
       }

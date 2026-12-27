@@ -137,6 +137,11 @@ export default function PartyLobby({
                 <DynamicIcon name="Copy" className="w-4 h-4" />
               </button>
             </div>
+            <label className="flex items-center gap-2 text-sm text-ys-text">
+              <input type="checkbox" defaultChecked={sessionStorage.getItem("eaPartyVoice") === info.token}
+                onChange={e => sessionStorage.setItem("eaPartyVoice", e.target.checked ? info.token : "")} />
+              Allow seated players to transcribe clips with my Mistral key (paid)
+            </label>
             {!joinOnly && info.interfaces.length > 1 && (
               <label className="block text-xs text-ys-muted">
                 Network

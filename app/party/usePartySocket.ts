@@ -7,6 +7,7 @@
 // desktop gave it. Runs over plain HTTP, so it uses no crypto.subtle,
 // crypto.randomUUID, clipboard or service worker.
 
+import { deliverVoice } from "./VoiceInput";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DesktopMessage, PhoneMessage, PlayerView } from "../misc/party/protocol";
 
@@ -57,6 +58,7 @@ function clearSeat(): void {
 }
 
 export interface PartySocket {
+  sendClip: (json: string) => boolean;
   state: ConnectionState;
   view: PlayerView | null;
   // When the current view arrived, so lockouts (sent as time remaining) can
@@ -111,6 +113,7 @@ export function usePartySocket(token: string | null): PartySocket {
 
     const handle = (data: unknown) => {
       if (typeof data !== "string") return;
+      if (deliverVoice(data)) return;
       let msg: DesktopMessage;
       try {
         msg = JSON.parse(data) as DesktopMessage;
@@ -241,5 +244,10 @@ export function usePartySocket(token: string | null): PartySocket {
 
   const retry = useCallback(() => retryRef.current(), []);
 
-  return { state, view, viewAt, toast, kickedReason, send, retry };
+  return { state, view, viewAt, toast, kickedReason, send, retry, sendClip(json) {
+    const socket = socketRef.current;
+    if (socket?.readyState !== WebSocket.OPEN) return false;
+    socket.send(json);
+    return true;
+  } };
 }

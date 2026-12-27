@@ -132,6 +132,7 @@ export default async function Home() {
 
           {/* Auth Section - Client component */}
           <LandingAuthSection />
+          <div id="couch-pair" />
         </div>
 
         {/* Guided freeform story - the default way to play - Client component */}
