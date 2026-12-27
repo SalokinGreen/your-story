@@ -157,7 +157,13 @@ import {
 } from "../misc/turnKeepAlive";
 import { useState, useEffect, useRef, useCallback, useMemo, Suspense } from "react";
 import { useNotification } from "../misc/NotificationContext";
-import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import { getEffectiveSlot, getSubscriptionFallbacks } from "../misc/reasoningTiers";
+import {
+  isAgyModel,
+  isAgyPlatform,
+  refreshAgyModels,
+  refreshAgyStatus,
+} from "../misc/agyModels";
 import { isStoppedTurnError } from "../misc/stoppedTurn";
 import {
   CHATGPT_PLAN_EVENT,
@@ -1019,9 +1025,9 @@ function StoryPageContent() {
         : Promise.reject(new Error("No story is loaded")),
     mistralKey,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),
-    onPlanBlocked: (slots) =>
+    onPlanBlocked: (plan, slots) =>
       addNotification(
-        `Party mode: your ChatGPT plan is not used while the table is open (${slots.join(", ")} run on other models instead).`,
+        `Party mode: your ${plan} plan is not used while the table is open (${slots.join(", ")} run on other models instead).`,
         "info",
       ),
   });
@@ -1102,7 +1108,18 @@ function StoryPageContent() {
         "info",
       );
     }
-    const online = offline.filter((f) => !isChatGptPlanModel(f.modelKey));
+    const agySlots = offline.filter((f) => isAgyModel(f.modelKey));
+    if (agySlots.length > 0) {
+      addNotification(
+        `Online play: your Antigravity plan is not used while this game is online (${agySlots
+          .map((f) => f.slot)
+          .join(", ")} run on other models instead).`,
+        "info",
+      );
+    }
+    const online = offline.filter(
+      (f) => !isChatGptPlanModel(f.modelKey) && !isAgyModel(f.modelKey),
+    );
     if (online.length === 0) return;
     addNotification(
       `Online play: your Claude subscription models are not used while this game is online (${online
@@ -1136,6 +1153,38 @@ function StoryPageContent() {
     void refreshPlanStatus().then(notice);
     window.addEventListener(CHATGPT_PLAN_EVENT, notice);
     return () => window.removeEventListener(CHATGPT_PLAN_EVENT, notice);
+  }, [addNotification]);
+
+  // A saved Antigravity choice: ask `agy` whether it is signed in, so a
+  // synced or lapsed one is known before the first turn. Nothing is run for a
+  // player who never chose it.
+  useEffect(() => {
+    const chosen =
+      getSubscriptionFallbacks().some((f) => isAgyModel(f.modelKey)) ||
+      (["default", "advanced"] as const).some((slot) => isAgyModel(getEffectiveSlot(slot).modelKey));
+    if (!chosen || !isAgyPlatform()) return;
+    void refreshAgyStatus()
+      .then(async (status) => {
+        if (status.signedIn) await refreshAgyModels();
+        // A slot that fell back now runs on a model that may bill a key.
+        const slots = getSubscriptionFallbacks().filter((f) => isAgyModel(f.modelKey));
+        if (slots.length > 0) {
+          addNotification(
+            `Your Antigravity plan is not being used (${
+              status.signedIn ? "agy no longer lists the model" : "it is not signed in"
+            }): ${slots.map((f) => f.slot).join(", ")} run on other models, which may bill your API keys.`,
+            "warning",
+          );
+        } else if (!status.signedIn) {
+          addNotification(
+            status.error
+              ? `Could not check your Antigravity plan: ${status.error}`
+              : "Your Antigravity plan is not signed in: run agy login, then check again in Settings.",
+            "warning",
+          );
+        }
+      })
+      .catch(() => {});
   }, [addNotification]);
 
   // Live GM streaming state - chronological thinking/tool/text blocks,

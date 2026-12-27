@@ -33,6 +33,7 @@ import {
 } from "../ai_prices";
 import { canRunClaudeCliModel, isClaudeCliModel } from "../claudeCliModels";
 import { canHelpersUsePlanModel, isChatGptPlanModel } from "../chatgptPlanModels";
+import { isAgyModel } from "../agyModels";
 import type { ObserverApiOptions, ObserverSettings } from "../observer";
 import type { ProviderKeys } from "../sideModelCall";
 import { DEFAULT_REASONING_EFFORT, type ReasoningEffort } from "../reasoningTiers";
@@ -99,8 +100,9 @@ export function resolveConfirmModel(args: {
   const judgeFamily = confirmModelFamily(args.judgeModel);
   let failure: Extract<ConfirmModelResolution, { ok: false }>;
   // The ChatGPT plan and the Claude subscription have no key: they run or not.
-  const keyless = isClaudeCliModel(model) || isChatGptPlanModel(model);
+  const keyless = isClaudeCliModel(model) || isChatGptPlanModel(model) || isAgyModel(model);
   if (
+    isAgyModel(model) ||
     (isClaudeCliModel(model) && !canRunClaudeCliModel()) ||
     (isChatGptPlanModel(model) && !canHelpersUsePlanModel(model))
   ) {

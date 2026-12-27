@@ -16,6 +16,7 @@ import type {
   ManualRollRequest,
 } from "../misc/gmExecutor";
 import { setPartyTableOpen } from "../misc/chatgptPlanModels";
+import { isAgyModel } from "../misc/agyModels";
 import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
 import { getLayerSubscriptionFallbacks } from "../misc/layerSettings";
 import {
@@ -54,7 +55,7 @@ export interface UsePartyHostOptions {
   // answered there (its player was removed, or the table closed).
   onReturnRequest: (pending: PartyPending) => void;
   /** Slots that leave the ChatGPT plan because the table is open. */
-  onPlanBlocked?: (slots: string[]) => void;
+  onPlanBlocked?: (plan: "ChatGPT" | "Antigravity", slots: string[]) => void;
   // Tests substitute a fake server.
   bridge?: PartyBridge;
 }
@@ -236,8 +237,11 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
     const slots = [...getSubscriptionFallbacks(), ...getLayerSubscriptionFallbacks()].filter(
       (f) => f.reason === "party",
     );
-    if (slots.length > 0) {
-      optsRef.current.onPlanBlocked?.(slots.map((f) => f.slot));
+    for (const plan of ["ChatGPT", "Antigravity"] as const) {
+      const blocked = slots.filter((f) => isAgyModel(f.modelKey) === (plan === "Antigravity"));
+      if (blocked.length > 0) {
+        optsRef.current.onPlanBlocked?.(plan, blocked.map((f) => f.slot));
+      }
     }
   }, [status]);
   useEffect(() => () => setPartyTableOpen(false), []);

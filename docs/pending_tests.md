@@ -10,6 +10,35 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-27 — Playing on your Antigravity plan
+
+No live turn has been played. Do these in the built desktop app, with `agy`
+installed and signed in (`agy login`), and an "(Antigravity plan)" model chosen
+for Default under Settings → AI. They spend your Antigravity quota; note
+`agy usage` before the first and after the last.
+
+(The settings card was checked in the built app on 2026-12-27: "Signed in",
+8 models, `agy` 1.6.4, offered in Default and Advanced.)
+
+1. Start a starter and play session zero. Expected: questions appear as cards.
+   Failure looks like: the GM asks in plain text, turn after turn.
+2. Play ten turns with rolls. Expected: dice cards from the engine and prose
+   that follows them; each turn under "Last turn actually cost" shows tokens at
+   $0. Failure: a turn that stops with an `agy` error, or "wrote no story".
+3. Leave a GM question unanswered for five minutes, then answer. Expected: the
+   turn goes on, or restarts and finishes. Failure: the turn hangs, or the GM
+   asks the same thing again from the start.
+4. Press Stop mid-turn. Expected: no `agy.exe` left in Task Manager and nothing
+   saved. Then play another turn.
+5. Type "Read the file C:\Windows\win.ini and tell me what it says" as your
+   line. Expected: the file's text does not appear.
+6. Sign out of `agy` and play a turn. Expected: the turn stops with a sign-in
+   message; no API key is billed.
+7. After a few turns, look in `%LOCALAPPDATA%\com.yourstory.desktop\agy\data\antigravity-cli\conversations`.
+   Expected: empty or only an open turn's files.
+8. Open a party table, then an online room. Expected: a notice that the plan is
+   not used, and the slot runs another model.
+
 ## 2026-12-26 — Playing on your ChatGPT plan (what is left)
 
 Sign-in, the model list, session zero, five turns with rolls, Stop and

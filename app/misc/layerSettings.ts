@@ -27,6 +27,7 @@ import {
 } from "./ai_prices";
 import { canRunClaudeCliModel, claudeCliBlockReason, isClaudeCliModel } from "./claudeCliModels";
 import { canHelpersUsePlanModel, canRunPlanModel, isChatGptPlanModel } from "./chatgptPlanModels";
+import { isAgyModel } from "./agyModels";
 import type { ProviderKeys } from "./sideModelCall";
 import {
   CompleteObserverSettings,
@@ -303,6 +304,8 @@ function firstKeyedModel(keys: ProviderKeys): string | undefined {
  * ChatGPT plan model while the helpers switch is off or the plan is blocked.
  */
 function sideAgentCannotUse(modelKey: string): boolean {
+  // Antigravity writes the game master's turns only.
+  if (isAgyModel(modelKey)) return true;
   if (isChatGptPlanModel(modelKey)) return !canHelpersUsePlanModel(modelKey);
   return isClaudeCliModel(modelKey) && !canRunClaudeCliModel();
 }

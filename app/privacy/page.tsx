@@ -165,6 +165,16 @@ export default function PrivacyPolicy() {
                   your plan only if you switch that on.
                 </Bullet>
                 <Bullet>
+                  <strong className="text-ys-text">
+                    Your Antigravity plan (desktop app only)
+                  </strong>{" "}
+                  - if you pick an Antigravity plan model, the app runs the{" "}
+                  <code>agy</code> program you installed, which sends the game
+                  master&apos;s prompt to Google under your account. The app
+                  never reads your sign-in, and deletes that conversation&apos;s
+                  files on your computer after the turn.
+                </Bullet>
+                <Bullet>
                   <strong className="text-ys-text">Optional features</strong>,
                   only when you use them - voice narration goes to Cartesia or
                   ElevenLabs, voice input and PDF import go to Mistral, and

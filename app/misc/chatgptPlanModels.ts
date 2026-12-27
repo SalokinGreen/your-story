@@ -231,6 +231,11 @@ export async function refreshPlanModels(): Promise<PlanModel[]> {
 
 let partyTableOpen = false;
 
+/** Also read by agyModels.ts: no plan is used while a table is open. */
+export function isPartyTableOpen(): boolean {
+  return partyTableOpen;
+}
+
 /** Called by usePartyHost whenever its table opens or closes. */
 export function setPartyTableOpen(open: boolean): void {
   if (partyTableOpen === open) return;

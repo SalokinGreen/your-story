@@ -591,6 +591,28 @@ use it only when the player switches that on
 (`chatgptPlanHelpers`, `canHelpersUsePlanModel`). An ended sign-in keeps the
 choice and errors the turn, rather than silently moving to a paid model.
 
+**The player's Antigravity plan is a third keyless route, desktop only and for
+the game master only** (decisions 273–277, `docs/agy-design.md` and its
+implementation plan). Model keys are `agy:<slug>` from `agy`'s own list
+(cached on the device, in neither `AI_MODELS` nor `getAvailableModels`; only
+the Default and Advanced pickers offer them). Antigravity runs its own loop, so
+`providerFetch` sends these to the bridge in `agy.ts`, which holds one `agy`
+turn open and hands the ordinary GM loop one step at a time: the model's tool
+calls come back as the request's tool calls, and the next request's results
+answer them; a gate message is a further prompt in the same session, and a
+request that no longer continues it restarts `agy` with the conversation
+rendered as text. Rust (`src-tauri/src/antigravity.rs`, `agy_*` commands) runs
+the player's installed `agy acp` with its own data folder and a cleared
+environment, serves the game's tools on a loopback port with a random key, and
+**the permission rules live there**: strict mode, a deny list, and only the
+served tools and their definition files are allowed; the conversation's files
+are deleted after the turn. **Never read `agy`'s sign-in, patch or bundle the
+binary, or call Google's endpoints.** No tier fallback, no paid narrator call
+(a turn with no prose asks `agy` again, then fails), no output-cap retry, 25
+rounds. Narration voice, choices, side agents, judges, classifier and Designer
+never resolve to an `agy:` key. Off in online play, party mode and off the
+desktop. No live turn had been played when it merged (`docs/pending_tests.md`).
+
 **Every AI side call goes through `callSideModel()`** (`sideModelCall.ts`):
 it uses `providerFetch`, forwards all six provider keys, records the turn
 cost, and logs failures to the Debug Logs instead of swallowing them.
@@ -1914,7 +1936,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   it is refused without a prompt. Every host the
   desktop app calls must be in `src-tauri/capabilities/default.json`; the
   opener plugin is scoped to `https://*`. The app's own Rust commands (the
-  `claude_cli_*`, `chatgpt_*` and `party_*` ones) are named in `src-tauri/build.rs`'s app
+  `claude_cli_*`, `chatgpt_*`, `agy_*` and `party_*` ones) are named in `src-tauri/build.rs`'s app
   manifest, so each needs an explicit `allow-*` permission in that file; a
   new command must be added in both places.
 - **Android keeps a turn alive** (decision 132, `docs/android-background-design.md`
@@ -2054,7 +2076,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

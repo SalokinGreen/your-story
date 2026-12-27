@@ -500,3 +500,13 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 |---|---|---|
 | 271 | "Should stories already started get the built-in portraits?" | **"Include them (Recommended)."** On load, a starter NPC with the same id and name and no picture set gains it, and so does a pre-made hero. Rejected: new stories only. |
 | 272 | "May the GM repaint a character who has a built-in portrait?" | **"No (Recommended)."** `generate_image` refuses; the player's own portrait buttons still work and win. Rejected: the GM may, for instance after a change of looks. |
+
+### Playing on the Antigravity plan
+
+| # | question | decision |
+|---|---|---|
+| 273 | With the ChatGPT route built, the author turned to Antigravity | **"now to agy".** [`agy-design.md`](agy-design.md): Antigravity runs its own loop over the game's tools, as its terms require; draft, nothing built. |
+| 274 | "Run the test script on your Antigravity plan?" | **"Run the test".** Results in [`agy-design.md`](agy-design.md) section 6: works, needs its own data folder with deny rules; tool arguments unreliable. |
+| 275 | "Run a second test with the real game tools and prompt?" | **"Run it".** Results in [`agy-design.md`](agy-design.md) section 6: playable; strict mode on its own data folder; heavy token use per turn. |
+| 276 | "Should I write the implementation plan for Antigravity?" | **"Write the plan".** [`agy-implementation-plan.md`](agy-implementation-plan.md); not yet approved to build. |
+| 277 | "May I build it? `docs/agy-implementation-plan.md`, five slices." | **"Build it"** (author). One branch, one PR; merging waits for the author (decision 5). |
