@@ -1996,8 +1996,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   "Copy invite link" copies a text invite with the room code (decision 7).
 - **Party mode** (desktop app only; `docs/party-mode-design.md`, decisions
   21–28, 30 and 31): the desktop is the **table** and every player plays from their own
-  phone on the home Wi-Fi. `src-tauri/src/party_server.rs` runs only while the
-  table is open: it serves the phone page (`/party`, `app/party/`, a page of
+  phone on the home Wi-Fi. `src-tauri/src/party_server.rs` runs while the
+  table is open, and a second instance for the phone remote (below): it serves the phone page (`/party`, `app/party/`, a page of
   the static export) and a WebSocket, and **only relays text; Rust never
   parses a message or makes a game decision** (the four `party_*` commands are
   granted to the `main` window alone, through an app manifest in `build.rs`).
@@ -2017,7 +2017,17 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   and `/_next/static/*`, and a phone on plain HTTP has no `crypto.subtle`,
   `crypto.randomUUID` or clipboard. Couch mode is untouched: its 4 s cooldown
   and PlayerBubbles' Generate payload (now `turnText.ts`) are byte-identical.
-  The Android app joining and voice from phones are PR P2.
+  The Android app joining is PR P2.
+- **The phone remote** (desktop app only; `docs/phone-remote.md`): one phone,
+  paired by a QR code on Home, drives the whole app on the PC's screen.
+  `CouchHost.tsx` (mounted in the root layout) runs its own server through
+  `remoteBridge` (the `remote: true` slot of the `party_*` commands), and
+  `remoteControls.ts` turns its messages into clicks, typing and scrolling. It
+  is **on by default**: opening Home starts the server until the player picks
+  "Turn off remote" (localStorage `eaRemote`). The first phone to pair owns it.
+  Voice clips from a phone go through `voiceRelay.ts` to the desktop's Mistral
+  key; a party guest's only when the host ticks the box in the lobby, for that
+  table.
 - **Environment**: the only env vars are `NEXT_PUBLIC_SITE_URL` (the
   OpenRouter HTTP-Referer), `NEXT_PUBLIC_STANDALONE` and
   `NEXT_PUBLIC_SYNC_API_URL`. Node ≥ 20.9.

@@ -516,3 +516,4 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 | # | question | decision |
 |---|---|---|
 | 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |
+| 279 | The phone remote, committed as work in progress on `claude/phone-remote`: "Want me to commit the phone-remote work … and merge the latest `master` into it?", then the author's own ask | **"Merge to main directly".** Merged without a PR, before any test on a phone. |

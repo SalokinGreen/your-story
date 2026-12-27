@@ -10,6 +10,17 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-27 — The phone remote (`docs/phone-remote.md`)
+
+Never tried with a phone. Use the built desktop app and two phones on the same
+Wi-Fi, and work through "Verification with two phones" in that document. Also:
+
+1. Open the app on a PC that has never run it. Expected: a Windows firewall
+   prompt, because the remote listens as soon as Home opens. Allow private
+   networks only. Failure: the QR shows but the phone never connects.
+2. With phone A paired, scan the same QR on phone B. Expected: B is refused and
+   A keeps control.
+
 ## 2026-12-27 — ElevenLabs only, on the v4 models
 
 No request has been made to ElevenLabs. These need an ElevenLabs key and spend
