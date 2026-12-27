@@ -277,7 +277,7 @@ export default function TermsOfService() {
               <ul className="space-y-2">
                 <Bullet>
                   You bring your own keys (OpenRouter, DeepSeek, Google,
-                  Mistral, DeepInfra, and the voice providers Cartesia and
+                  Mistral, DeepInfra, and the voice provider
                   ElevenLabs) and are billed directly by those providers
                 </Bullet>
                 <Bullet>

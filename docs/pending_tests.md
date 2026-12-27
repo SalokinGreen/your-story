@@ -10,6 +10,24 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-27 — ElevenLabs only, on the v4 models
+
+No request has been made to ElevenLabs. These need an ElevenLabs key and spend
+its characters (Settings → Voice).
+
+1. With nothing changed since the last build, press Read aloud on a story turn.
+   Expected: it speaks, on Eleven v4 Turbo, and Settings shows the replacement
+   of your old voice. Failure: a 4xx error naming the voice (its ID in
+   `app/misc/ttsVoices.ts` is wrong) or the plan (library voices need a paid
+   plan through the API).
+2. Pick each bundled voice once and play a short line. Expected: every one
+   speaks and matches its name. The IDs come from ElevenLabs' table, Janet's
+   from a third party.
+3. Read a turn of 2,000 characters or more aloud on **Eleven v4**. Expected: it
+   reads to the end. Failure: it stops early, with `RATE_LIMIT` in the console.
+   A turn is sent as parallel 500-character pieces, and ElevenLabs does not
+   publish v4's limit on simultaneous requests.
+
 ## 2026-12-27 — Playing on your Antigravity plan
 
 No live turn has been played. Do these in the built desktop app, with `agy`
@@ -1326,7 +1344,7 @@ No phone was connected to this PC, so the APK was built but not run.
   speak, and the words should appear in the action box (needs a Mistral key).
   Failure: no prompt and a "microphone not allowed" message means the
   manifest permissions did not reach the build.
-- **TTS plays.** With a Cartesia or ElevenLabs key and TTS on, play a story
+- **TTS plays.** With an ElevenLabs key and TTS on, play a story
   part. It should be read aloud. Failure: silence, or a decode error in the
   Debug Logs, means the audio still comes through the patched fetch as text.
 - **iOS microphone prompt** (needs a Mac or `build-apps.yml`): the same mic
@@ -1678,16 +1696,6 @@ are covered by tests with a faked `fetch`; none was sent to a provider.
   not found" line. The PDF importer has its own saved id: set
   `pdfImporterSettings` to `{"aiModel":"mistral-small-2506"}`; the importer's
   model picker should open on Mistral Small 4.
-- **A narration line on Cartesia.** With a Cartesia key and a voice ID (try
-  the bundled Barbershop Man, and a Professional Voice Clone if you have one),
-  switch the voice model to Cartesia and play a narration line. The request
-  now carries `Cartesia-Version: 2026-08-14`, `model_id: "sonic-3.6"` and
-  `voice` as a string. *Expected:* audio plays. *Failure looks like:* a 400
-  with `voice_model_mismatch` on a Professional Voice Clone (Cartesia wants one
-  of the voice's own models, `sonic-3.5-2026-05-04` or `sonic-3.6-2026-08-27`,
-  and the app sends the undated `sonic-3.6`; if so, the voice needs a model
-  field), a 400 naming `voice` or `model_id`, or silence. If it fails for every
-  voice, revert `CARTESIA_VERSION` and `CARTESIA_MODEL_ID` in `ttsCall.ts`.
 - **One Nano Banana Pro image.** With an OpenRouter key, generate a lore image
   on "Nano Banana Pro" (now `google/gemini-3-pro-image`). *Expected:* an image,
   at about $0.13 in the OpenRouter activity page (the picker shows ~$0.134).
@@ -1861,16 +1869,6 @@ are covered by tests with a faked `fetch`; none was sent to a provider.
   not found" line. The PDF importer has its own saved id: set
   `pdfImporterSettings` to `{"aiModel":"mistral-small-2506"}`; the importer's
   model picker should open on Mistral Small 4.
-- **A narration line on Cartesia.** With a Cartesia key and a voice ID (try
-  the bundled Barbershop Man, and a Professional Voice Clone if you have one),
-  switch the voice model to Cartesia and play a narration line. The request
-  now carries `Cartesia-Version: 2026-08-14`, `model_id: "sonic-3.6"` and
-  `voice` as a string. *Expected:* audio plays. *Failure looks like:* a 400
-  with `voice_model_mismatch` on a Professional Voice Clone (Cartesia wants one
-  of the voice's own models, `sonic-3.5-2026-05-04` or `sonic-3.6-2026-08-27`,
-  and the app sends the undated `sonic-3.6`; if so, the voice needs a model
-  field), a 400 naming `voice` or `model_id`, or silence. If it fails for every
-  voice, revert `CARTESIA_VERSION` and `CARTESIA_MODEL_ID` in `ttsCall.ts`.
 - **One Nano Banana Pro image.** With an OpenRouter key, generate a lore image
   on "Nano Banana Pro" (now `google/gemini-3-pro-image`). *Expected:* an image,
   at about $0.13 in the OpenRouter activity page (the picker shows ~$0.134).
@@ -2283,7 +2281,7 @@ real money), a second person or device, an Android SDK, or a Mac.
   the creator and send one message. The Designer should reply, and its tool
   calls should edit the draft.
 - **TTS and sync in the desktop app (PR #191 added the allowlist hosts).**
-  Play a line through Cartesia or ElevenLabs; push and pull through Settings
+  Play a line through ElevenLabs; push and pull through Settings
   → Sync. *Failure looks like:* `url not allowed on the configured scope`
   in the console — a host missing from `src-tauri/capabilities/default.json`.
   A custom sync domain needs its own entry there.

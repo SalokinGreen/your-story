@@ -1626,19 +1626,21 @@ export interface AIModelConfig {
 
 export type AIModelKey = keyof typeof AI_MODELS;
 
-// TTS pricing - all BYOK (user supplies their own provider key in Settings)
+// ElevenLabs text-to-speech, BYOK. Each key is the model_id sent to ElevenLabs.
+// Prices are its API list prices (https://elevenlabs.io/pricing/api, read
+// 2026-12-27); what a player pays depends on their plan.
 export const TTS_MODELS = {
-  cartesia: {
-    name: "Cartesia Sonic-3.6",
-    provider: "Cartesia",
-    pricePerMillionChars: 30.0, // approximate - actual cost depends on your Cartesia plan tier
-    description: "Very low-latency, natural-sounding TTS built for real-time narration",
-  },
-  elevenlabs: {
-    name: "ElevenLabs Flash v2.5",
+  eleven_v4_turbo: {
+    name: "Eleven v4 Turbo",
     provider: "ElevenLabs",
-    pricePerMillionChars: 50.0, // approximate - actual cost depends on your ElevenLabs plan tier
-    description: "Best-in-class expressiveness and emotional range, still low-latency",
+    pricePerMillionChars: 40.0,
+    description: "Starts speaking fastest, at half the price of v4",
+  },
+  eleven_v4: {
+    name: "Eleven v4",
+    provider: "ElevenLabs",
+    pricePerMillionChars: 80.0,
+    description: "The most expressive, slower to start",
   },
 } as const;
 
