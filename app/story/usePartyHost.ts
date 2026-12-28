@@ -33,6 +33,7 @@ import {
   type PartyTable,
   type RosterChange,
 } from "../misc/party/partyRuntime";
+import type { PartySetupForm } from "../misc/party/setupSplit";
 import { hasPhoneSeat, nextLive } from "../misc/party/partyLive";
 import { withPartyNote } from "../misc/party/partyNote";
 import { loadAutoOpen, loadCooldownMs, saveCooldownMs } from "../misc/party/partySettings";
@@ -90,6 +91,11 @@ export interface PartyHostApi {
     onAnswer: (answer: AskQuestionAnswer | null) => void,
   ) => string | null;
   cancelRequest: (requestId: string) => void;
+  // A setup form split between phones and the PC (setupSplit.ts).
+  setupForm: PartySetupForm | null;
+  answerSetupForm: (id: string, answer: AskQuestionAnswer) => void;
+  takeSetupPart: (requestId: string) => void;
+  decideSetupPart: (requestId: string) => void;
 }
 
 // How long the story must sit still before phones are sent a fresh view.
@@ -113,6 +119,7 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
   const [error, setError] = useState<PartyError | null>(null);
   const [table, setTable] = useState<PartyTable | null>(null);
   const [live, setLive] = useState(false);
+  const [setupForm, setSetupForm] = useState<PartySetupForm | null>(null);
   const liveRef = useRef(false);
   // Read once from this device. The Menu is only drawn after the story has
   // loaded, so this never meets the prerendered page.
@@ -156,6 +163,7 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
           setTable(next);
         },
         onReturnRequest: (pending) => optsRef.current.onReturnRequest(pending),
+        onSetupForm: setSetupForm,
         onError: (e) => {
           setError(e);
           setInfo(null);
@@ -290,5 +298,12 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
       [],
     ),
     cancelRequest: useCallback((id: string) => runtimeRef.current?.cancelRequest(id), []),
+    setupForm,
+    answerSetupForm: useCallback(
+      (id: string, answer: AskQuestionAnswer) => runtimeRef.current?.answerSetupForm(id, answer),
+      [],
+    ),
+    takeSetupPart: useCallback((id: string) => runtimeRef.current?.takeSetupPart(id), []),
+    decideSetupPart: useCallback((id: string) => runtimeRef.current?.decideSetupPart(id), []),
   };
 }

@@ -1274,7 +1274,19 @@ steps for up to two players at once, each item with its `target_player_name`.
   (`pickKeptSetup`, `applyKeptSetup`). Undo asks again.
 - **The PC's form** is `SetupFormModal.tsx` (logic in `setupForm.ts`): a tab per
   player, closing it minimises to a bar, and nothing is sent until every tab is
-  done. It is never offered to a party phone (slice 4, not built).
+  done.
+- **On party phones** (slice 4, `party/setupSplit.ts`): a live table splits the
+  form. A question naming a connected player goes to that phone (with one
+  character, its own untargeted player steps too); shared questions and those
+  for anyone not on a phone stay on the PC. `PartyRuntime` holds the split and
+  answers the GM once every question has an answer, in the order asked. The
+  PC's form shows who is answering or done; a dropped phone's part waits, with
+  "Answer here" and "Decide for them". "Finish it for me" stays on the PC and
+  delegates the phones' open questions. A closed table leaves the rest to the
+  PC. The phone's form has "You decide" and "Decide the rest for me" instead of
+  Skip, and no "You decide" on lines and veils. A phone gets only its own
+  questions (`party.redaction.test.ts`); a phone's answers reach the story only
+  when the whole form is in.
 
 **The steps** are derived by `getSetupProgress(story, players?)`
 (`campaignPlan.ts`), which returns the five flags, `next`, the first step
@@ -2124,7 +2136,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (274 files and 4,673 tests on 2026-12-28 after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (274 files and 4,673 tests on 2026-12-28 after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

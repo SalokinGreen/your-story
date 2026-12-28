@@ -377,6 +377,36 @@ describe("buildPlayerView: the redaction boundary", () => {
     ]);
   });
 
+  it("sends a phone only its own part of a setup form, never another player's", () => {
+    const part = (requestId: string, playerId: string, mark: string) => ({
+      requestId,
+      playerId,
+      kind: "question" as const,
+      request: {
+        setup: true as const,
+        questions: [
+          {
+            question: `${mark}_QUESTION`,
+            setup_step: "history",
+            intro: `${mark}_INTRO`,
+            options: [{ label: `${mark}_OPTION`, description: `${mark}_WHAT` }],
+          },
+          { question: `${mark}_LINES`, no_delegate: true, options: [] },
+        ],
+      },
+    });
+    const split: PartyHostState = { ...s, requests: [part("a", "mara", "MARA"), part("b", "tom", "TOM")] };
+    const mara = buildPlayerView(split, story(), "mara", 0);
+    const tom = buildPlayerView(split, story(), "tom", 0);
+    expect(mara.requests.map((r) => r.requestId)).toEqual(["a"]);
+    expect(mara.requests[0]).toMatchObject({ setup: true, questions: [{}, { noDelegate: true }] });
+    expect(Object.keys(mara).sort()).toEqual(ALLOWED_KEYS);
+    // The engine's tags and flags stay on the PC.
+    expect(JSON.stringify(mara)).not.toMatch(/TOM_(QUESTION|INTRO|OPTION|WHAT|LINES)|setup_step|no_delegate/);
+    expect(JSON.stringify(tom)).not.toMatch(/MARA_(QUESTION|INTRO|OPTION|WHAT|LINES)/);
+    expect(JSON.stringify(buildPlayerView(split, story(), null, 0))).not.toMatch(/(MARA|TOM)_QUESTION/);
+  });
+
   it("shows a player their own sheet, the narration and the choices", () => {
     const json = JSON.stringify(views.mara);
     expect(views.mara.sheet).toEqual({ title: "Character: Mara", content: MARA_SHEET });

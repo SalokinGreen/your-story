@@ -169,7 +169,7 @@ carries `approval`, `referenceTitles` or `refusedForm`.
   `handleChooseSetupStyle` sets the mode. Not for online guests.
 - `tests/themeTokensOnly.test.ts` lists the new files.
 
-## Slice 4: phones (not now)
+## Slice 4: phones (built 2026-12-28, see the decisions below)
 
 Design §3.2: split a form by player in `PartyRuntime.offerQuestion`, answers
 limit 12, "Answer here" and "Decide for them", and the redaction test.
@@ -260,3 +260,23 @@ These replace what the slices above say on the same points.
   turn's record goes when the turn ends, and a failed turn is not saved.
 - "Decide the rest for me" scrolls to the lines-and-veils question it leaves
   open.
+
+**2026-12-28, slice 4**
+
+- The split and the merge live in `PartyRuntime`, with the pure parts in
+  `app/misc/party/setupSplit.ts`. `offerQuestion` returns one id for the whole
+  form; the PC's share goes through `answerSetupForm`, so the split survives a
+  closed table.
+- The PC shows who is done inside the setup form (`SetupFormModal`), which
+  stays open (or minimised) even when every question is on a phone. "Answer
+  here" and "Decide for them" show there once a phone drops; the table strip
+  keeps its own "Answer here" for any waiting phone.
+- With one character in the story, its untargeted player steps go to its
+  phone, since the GM need not name a lone player.
+- "Decide for them" and "Finish it for me" never delegate a `no_delegate`
+  question: an open one moves to the PC.
+- A phone's setup form is refused while incomplete (a toast, the form stays).
+- The protocol version stays 1: the phone page is served by the same build.
+- A phone's answered part is saved with the story only when the whole form is
+  in, because `onSetupAnswered` fires per `ask_question` call. A Stop or a
+  crash before then asks the form again.

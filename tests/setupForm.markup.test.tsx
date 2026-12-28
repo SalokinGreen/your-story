@@ -60,6 +60,47 @@ describe("setup form markup", () => {
     expect(html).not.toContain("You decide");
   });
 
+  it("in party mode asks only what isn't on a phone, and shows who is done", () => {
+    const phone = { requestId: "p", color: "#ec4899", count: 1 };
+    const withParty = (status: "answering" | "offline" | "done") =>
+      renderToStaticMarkup(
+        createElement(SetupFormModal, {
+          request,
+          onAnswer: () => {},
+          party: {
+            id: "f",
+            request,
+            answered: [],
+            onPhone: [2],
+            phones: [{ ...phone, name: "Nik", status }],
+          },
+        }),
+      );
+    const answering = withParty("answering");
+    expect(answering).toContain("answering 1 on their phone");
+    expect(answering).not.toContain('>Nik</button>');
+    expect(answering).not.toContain("Answer here");
+    expect(withParty("done")).toContain("done");
+    const offline = withParty("offline");
+    expect(offline).toContain("Answer here");
+    expect(offline).toContain("Decide for them");
+  });
+
+  it("waits for the phones when this screen has nothing left", () => {
+    const html = renderToStaticMarkup(
+      createElement(SetupFormModal, {
+        request,
+        onAnswer: () => {},
+        party: { id: "f", request, answered: [0, 1], onPhone: [2], phones: [] },
+      }),
+    );
+    expect(html).toContain("Waiting for the answers from the phones.");
+    expect(html).toContain("2 of 3 answered");
+    expect(html).toContain("Finish it for me");
+    expect(html).not.toContain(">Continue</button>");
+    expect(html).not.toContain("Decide the rest for me");
+  });
+
   it("keeps Continue disabled until the tab is answered", () => {
     expect(render(request)).toMatch(/<button[^>]*disabled=""[^>]*>Continue<\/button>/);
   });

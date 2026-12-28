@@ -10,6 +10,26 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: setup forms on party phones (slice 4)
+
+Checked in the browser with a stand-in table (the real runtime, the built
+`/party` page, the real form), not in the desktop app or on real phones.
+
+- Desktop app, two real phones seated, a two-player step-by-step setup: each
+  phone gets only its own questions at the same time, the PC gets the shared
+  ones and lists who is answering and who is done, and the GM goes on once all
+  are in. Failure: a phone shows the other player's questions, the PC asks
+  everything, or the turn never goes on.
+- Lock one phone's screen or close its browser mid-form: within about 20 s the
+  PC should show it as disconnected with "Answer here" and "Decide for them".
+  Unlocking should bring its questions back (what was typed but not sent may be
+  gone).
+- Stop while both phones are answering: both forms should disappear.
+- Close the table (the lobby) mid-form: the phones' questions should appear as
+  tabs in the PC's form.
+- iPhone and Android phone: with the keyboard open, the question being answered
+  and "Send my answers" should be reachable; dictating into a box works.
+
 ## 2026-12-27: faster setup, the PC's form (slice 3)
 
 - Android app: during a setup form, the back gesture should shrink it to a
@@ -18,9 +38,7 @@ session cannot do".
   gone, or the pill covers a header button.
 - Android app: type and dictate in a form's own-words boxes with the keyboard
   open. The question being answered and Continue should stay reachable.
-- Party mode with a phone seated: a setup form should open on the PC and
-  nothing should appear on the phone. Normal play questions still go to the
-  phone.
+- (Replaced 2026-12-28: phones now get their part of the form, see below.)
 
 ## 2026-12-27: faster setup, engine and saved answers (slices 1 and 2)
 
