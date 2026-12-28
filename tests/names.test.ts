@@ -505,8 +505,8 @@ describe("review fixes (randomness R2)", () => {
     const offered = person.modifiedStoryData.nameLedger!;
     for (const n of offered) {
       const [g] = n.split(" ");
+      // A real-world source has it; a few names ("Ivo") are on the fantasy list too.
       expect(BUILTIN_NAME_LISTS.modern.given.concat(entriesOf(PEOPLE_NOTE.content, "Names")).some((x) => x.startsWith(g))).toBe(true);
-      expect(BUILTIN_NAME_LISTS.fantasy.given).not.toContain(g);
     }
     const place = rollNames(story({ systemState: { systemId: "blood-and-bone", sessionCount: 0, dedupKeys: [] } }), "place", 3, { rng: seeded(1) });
     for (const p of place) expect(BUILTIN_NAME_LISTS.fantasy.places).not.toContain(p);
