@@ -10,6 +10,20 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: keeping the scene record true (living world W2)
+
+- With a real side-agent model, play a turn where someone walks in and someone
+  else leaves without the GM calling `increment_scene`. Next turn's "## SCENE"
+  section should list the newcomer and not the leaver, and the leaver's "last
+  seen" should show on the NPCs page. Failure: people who were only talked
+  about appear as present, the place flips between two wordings of the same
+  room, or the Debug Logs show the Memory Keeper failing to parse.
+- With a real GM model, get it to write "the next morning ..." without a tool
+  call. The Debug Logs should show "Rung 1 hit (time_skip)", the calendar should
+  move, and the turn should read once, as first written. Failure: the GM
+  rewrites the passage, ignores the message, or is reminded when nothing
+  skipped.
+
 ## 2026-12-28: the scene record and calendar (living world W1)
 
 - Play a few turns with a real model, change place and say "we wait until

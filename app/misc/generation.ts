@@ -135,7 +135,13 @@ import {
 } from "@/app/misc/turnEndChecks";
 import { askTurnEndJudge } from "@/app/misc/judges/turnEndJudge";
 import { collectTurnFacts, snapshotJudgeView } from "@/app/misc/judges/facts";
-import { buildReask, pacingNoteFor, runRung1, secretHits } from "@/app/misc/judges/rung1";
+import {
+  buildReask,
+  pacingNoteFor,
+  runRung1,
+  secretHits,
+  timeBoundaryOf,
+} from "@/app/misc/judges/rung1";
 import { pickMajorFlag } from "@/app/misc/judges/combined";
 import { confirmAndRewrite } from "@/app/misc/judges/correction";
 import { resolveConfirmModel } from "@/app/misc/judges/confirm";
@@ -145,7 +151,7 @@ import type { ConfirmedFinding, Fact } from "@/app/misc/judges/types";
 import { deAiifyText } from "@/app/misc/deAiify";
 import { newTurnLedger } from "@/app/misc/campaign/clocks";
 import { newTurnTime } from "@/app/misc/scene/time";
-import { isNewScene } from "@/app/misc/scene/state";
+import { playerNames, isNewScene } from "@/app/misc/scene/state";
 import { newNameTurn, pushDrawerNames, type NameTurnState } from "@/app/misc/names/accept";
 import { drawDrawer, type DiceDrawer } from "@/app/misc/diceDrawer";
 import { applyTripwireRoll, evaluateTripwire, tripwireLogLine } from "@/app/misc/tripwires";
@@ -246,6 +252,55 @@ const DICE_TOOLS = [
   "feat_roll",
   "initiative_roll",
 ];
+
+/**
+ * The saved copy of a turn whose re-ask (at `askIndex`) made tool calls and was
+ * answered by no new prose: the draft's prose moves to a prose-only message
+ * after the last result. Its reasoning and calls stay where they were; the live
+ * conversation, already sent, is untouched. `releasedBefore` marks the messages
+ * a pause already released, which keep their place in the list (the pause's
+ * "Undo revision" counts them).
+ */
+function endOnDraftProse(history: ChatMessage[], askIndex: number, releasedBefore: number): ChatMessage[] {
+  const after = history.slice(askIndex + 1);
+  const hasProse = (m: ChatMessage) => m.role === "assistant" && extractVisibleText(m.content || "") !== "";
+  if (!after.some((m) => m.tool_calls?.length) || after.some(hasProse)) return history;
+  let at = askIndex - 1;
+  while (at >= 0 && !hasProse(history[at])) at--;
+  if (at < 0) return history;
+  const draft = history[at];
+  const prose = extractVisibleText(draft.content);
+  const thought = extractGmReasoning(draft.content);
+  const out = [...history];
+  if (!draft.tool_calls?.length && at >= releasedBefore) {
+    out.splice(at, 1);
+    // Signed reasoning_details are not carried to a new place; the text is.
+    out.push({ role: "assistant", content: draft.content, reasoning: draft.reasoning });
+  } else {
+    out[at] = { ...draft, content: thought ? `<thinking>\n${thought}\n</thinking>` : "" };
+    out.push({ role: "assistant", content: prose });
+  }
+  return out;
+}
+
+/**
+ * The time reminder's round may move the calendar and correct the record, never
+ * start a scene: that would roll a scene check after the scene has been told.
+ */
+function keepScene<T extends { function: { name: string; arguments?: unknown } }>(tc: T): T {
+  if (tc.function.name !== "increment_scene") return tc;
+  try {
+    const raw = tc.function.arguments;
+    const args = typeof raw === "string" ? JSON.parse(raw || "{}") : (raw ?? {});
+    return {
+      ...tc,
+      function: { ...tc.function, arguments: JSON.stringify({ ...(args as object), same_scene: true }) },
+    };
+  } catch {
+    // Unreadable arguments: nothing it says can be trusted to start a scene.
+    return { ...tc, function: { ...tc.function, arguments: JSON.stringify({ same_scene: true }) } };
+  }
+}
 
 /**
  * A re-ask round may not roll (judge layer rung 2): the calls that were left
@@ -2244,6 +2299,17 @@ export async function generateStoryTurn(
     // The Director Assistant mutates its state in place, so compare by value.
     const directorAssistantBefore = snapshotValue(storyData.directorAssistant);
     const progressCounterBefore = storyData.turnsSinceStoryProgressCheck;
+    // The story as this turn left it, for the Memory Keeper's scene upkeep:
+    // taken now, since the next turn works on the same object, and without
+    // this turn's reply, whose names must not prove themselves.
+    const keeperView: StoryData = {
+      ...storyData,
+      scene: {
+        ...storyData.scene,
+        parts: (storyData.scene?.parts ?? []).filter((p) => p.id !== backgroundPartId),
+      },
+    };
+    let sceneUpkeep: BackgroundLayersDelta["scene"];
     let progressPartNotes: BackgroundLayersDelta["partNotes"];
 
     const runBackgroundLayers = async () => {
@@ -2383,12 +2449,14 @@ export async function generateStoryTurn(
             sideCallApiOptions,
           ),
         };
-        await runMemoryAgent(
+        const kept = await runMemoryAgent(
           storyData,
           result.content,
           playerLine,
           memoryKeeperApiOptions,
+          keeperView,
         );
+        sceneUpkeep = kept.scene;
       } catch (memoryAgentError) {
         logger.action("Memory agent failed, skipping (fail open)", {
           error:
@@ -2508,6 +2576,7 @@ export async function generateStoryTurn(
           turnsSinceStoryProgressCheck: storyData.turnsSinceStoryProgressCheck,
         }),
         ...(progressPartNotes && { partNotes: progressPartNotes }),
+        ...(sceneUpkeep && { scene: sceneUpkeep }),
       };
       if (!isEmptyLayersDelta(layersDelta)) {
         callbacks.onBackgroundLayersUpdate?.(layersDelta);
@@ -2610,6 +2679,13 @@ async function generateStoryTurnOnce(
     let gmResults: GMToolResult[] = [];
     // The story as this attempt found it, for the judge layer's rung-1 checks.
     const storyBeforeJudgeView = snapshotJudgeView(storyData);
+    // Read before this turn's reply can reach the parts (the time reminder).
+    // Off in session zero and where the turn's tools are replayed.
+    const timeBoundary =
+      storyData.sessionZeroActive || options.precomputedGMResults
+        ? undefined
+        : timeBoundaryOf(storyData.scene?.parts ?? []);
+    const previousProse = [...(storyData.scene?.parts ?? [])].reverse().find((p) => !p.user)?.content;
     // Tripwires (tripwires.ts): the pending events the turn began with, and
     // whether the turn is one they stay off for (session zero, read before
     // start_game flips it, or a repetitive round).
@@ -2984,6 +3060,8 @@ async function generateStoryTurnOnce(
         let reask: {
           armedRound: number;
           replacesProse: boolean;
+          /** Only the time reminder: its round may correct the scene, never start one. */
+          timeOnly: boolean;
           resolved: boolean;
           /** Lengths of the text stores before the draft round wrote to them. */
           before: { thinking: number; accumulated: number; context: number };
@@ -3084,6 +3162,17 @@ async function generateStoryTurnOnce(
               allGMContextParts.push(...r.stash.context);
             }
           } else {
+            // The acknowledgement leaves the saved conversation too, or the
+            // saved turn would no longer read as the narration it is.
+            for (let i = conversationHistory.length - 1; i > r.askIndex && r.askIndex >= 0; i--) {
+              const m = conversationHistory[i];
+              if (m.role !== "assistant" || extractVisibleText(m.content || "") === "") continue;
+              if (!m.tool_calls?.length) conversationHistory.splice(i, 1);
+              else {
+                const reasoning = extractGmReasoning(m.content);
+                m.content = reasoning ? `<thinking>\n${reasoning}\n</thinking>` : "";
+              }
+            }
             gmThinking.length = Math.min(gmThinking.length, r.after.thinking);
             gmAccumulatedStory.length = Math.min(gmAccumulatedStory.length, r.after.accumulated);
             allGMContextParts.length = Math.min(allGMContextParts.length, r.after.context);
@@ -3579,7 +3668,9 @@ async function generateStoryTurnOnce(
             }
             if (event.type === "content" && event.content) {
               gmContent += event.content;
-              if (!liveTextHeld()) {
+              // A tools-only re-ask's words are dropped, so none are shown.
+              const acknowledging = reask !== null && !reask.resolved && !reask.replacesProse;
+              if (!liveTextHeld() && !acknowledging) {
                 // Stream GM content to callback for real-time display
                 callbacks.onGMContent?.(event.content, gmContent);
                 // Same accumulation gmFinalStoryContent uses below, computed
@@ -3924,7 +4015,7 @@ async function generateStoryTurnOnce(
                 )
               : gmResult.toolCalls;
             const rawExecution = await executeGMTools(
-              callsToRun,
+              reaskBlocking && reask?.timeOnly ? callsToRun.map(keepScene) : callsToRun,
               storyData,
               {
                 enabled: options.enableEmbeddings,
@@ -4553,6 +4644,10 @@ async function generateStoryTurnOnce(
                     results: gmResults,
                     prose: unreleasedProse,
                     system: resolveSystem(storyData).system,
+                    timeBoundary,
+                    previousProse,
+                    fullProse: extractVisibleText(gmAccumulatedStory.join("\n\n")),
+                    playerNames: playerNames(storyData),
                   }),
                 );
               } catch (rung1Error) {
@@ -4573,6 +4668,7 @@ async function generateStoryTurnOnce(
                 reask = {
                   armedRound: gmRound,
                   replacesProse: plan.replacesProse,
+                  timeOnly: plan.hits.every((h) => h.check === "time_skip"),
                   resolved: false,
                   before: {
                     thinking: pauseThinkingMark,
@@ -4694,6 +4790,11 @@ async function generateStoryTurnOnce(
           }),
           ...(entry.tool_call_id && { tool_call_id: entry.tool_call_id }),
         }));
+        // A re-ask that made calls and kept the draft: the saved turn must end
+        // on that prose, or history replays it twice (renderHistoryPart).
+        if (reask) {
+          gmConversationHistory = endOnDraftProse(gmConversationHistory, reask.askIndex, pauseHistoryMark);
+        }
 
         // NEW: Combine accumulated story from all rounds as the final story content
         // This allows GM to write prose incrementally while calling tools
@@ -5393,6 +5494,9 @@ async function generateStoryTurnOnce(
         storyAfter: storyData,
         results: options.precomputedGMResults ? [] : gmResults,
         prose: storyContent,
+        timeBoundary,
+        previousProse,
+        playerNames: playerNames(storyData),
         nameCheck: {
           story: storyData,
           turnStartLore: lastTurnStartLore,

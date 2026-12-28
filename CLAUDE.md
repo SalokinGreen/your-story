@@ -1089,24 +1089,19 @@ report's §11.3. The ones that shape play:
   rest and a scene change in one turn count once. A system says how long its
   rests take (`BuiltinSystem.restTimes`) and its `end_session`
   (`sessionEndTime`; Blood & Bone: until dawn, only from evening, night or
-  small hours). `start_game` creates the record.
-- **The scene record and calendar** (`app/misc/scene/`, `StoryData.sceneState`,
-  `docs/living-world-plan.md` W1, decisions 287–292). `increment_scene` takes
-  `place`, `until`, `days`, `present`, `hidden`, `in_play`, `question` and
-  `same_scene`. A `same_scene` call only edits the record (and may pass time):
-  no counter, scene check, chaos, director, boundary, `scene` clock tick or
-  Director Assistant, and the narrator is told nothing but visible clock lines.
-  Every listener asks `isNewScene`. A bad name, a dead person or a place or
-  label holding an unrevealed secret is left out, not refused. **Hidden people,
-  the facts in play and the question travel only in `gmOnlyContext`** (and the
-  GM's live block); narrator, judges and guests read `publicScene`. **Time is a
-  day and a part (dawn to small hours, the day changes at dawn), never goes
-  back, and moves in one place**, at the tool boundary in `executeGMTools`
-  (`time.ts`, a `TurnTime` carried across rounds like the clock ledger), so a
-  rest and a scene change in one turn count once. A system says how long its
-  rests take (`BuiltinSystem.restTimes`) and its `end_session`
-  (`sessionEndTime`; Blood & Bone: until dawn, only from evening, night or
-  small hours). `start_game` creates the record.
+  small hours). `start_game` creates the record. **W2 keeps it true:** the
+  Memory Keeper's one call, only when a record exists, is also shown the public
+  scene and reports who arrived, who left and whether the place changed
+  (`scene/upkeep.ts`; never the time or anything hidden), applied as a
+  background patch that is dropped once the turn is gone or the GM has written
+  the scene since (`rev`); memories carry `day`, which `search_memory` shows.
+  And rung 1's `time_skip` sends the GM back once (the judge layer's one
+  re-ask; it yields to any other hit, and its round's `increment_scene` is
+  forced to `same_scene`) when the prose skips time and the calendar moved
+  neither this turn nor the one before. It reads the turn's whole prose with
+  stricter patterns than the tripwires (`timeSkipIn`), and stays quiet when the
+  previous reply already held a skip. A re-ask that made calls saves the
+  draft's prose after the last result, so history holds it once.
 - `start_combat` / `add_combatant` / `remove_combatant` /
   `update_combatant_stat` / `toggle_combatant_condition` / `npc_roll` /
   `advance_turn` / `end_combat` — turn-based combat with per-combatant stat
@@ -2160,7 +2155,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (279 files and 4,737 tests on 2026-12-28 after the living world's W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (281 files and 4,827 tests on 2026-12-28 after living world W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

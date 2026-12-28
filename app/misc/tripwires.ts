@@ -12,6 +12,8 @@
  */
 import type { PendingRandomEvent, StoryData } from "./structs";
 import { MAX_PENDING_RANDOM_EVENTS } from "./structs";
+import { hasWholeWord } from "./campaign/present";
+import type { DayPart } from "./scene/time";
 import { generateEventFocus, generateEventMeaning } from "./mythic";
 import { currentTint, rollPortent, selectFrame } from "./primaMateria";
 
@@ -66,11 +68,73 @@ const ON_THE_ROAD = /\bspen(?:d|ds|t) the (?:day|night|week|month|days|nights|we
 const TIME_SKIP_AT_START =
   /^(?:the next (?:morning|day|evening)|at dawn the next day|by (?:nightfall|evening|dawn|noon|midday|dusk)|(?:an hour|a few hours|several hours|hours|a day|two days|three days|a few days|several days|days|a week|two weeks|a few weeks|weeks|a month) later)\b/i;
 
+function statesTimeSkip(sentence: string): boolean {
+  return TIME_SKIP_AT_START.test(sentence) || ON_THE_ROAD.test(sentence);
+}
+
+// The time reminder (judges/rung1.ts) reads stricter patterns of its own than a
+// tripwire does: a reminder that nags is worse than a missed one.
+
+const COUNT = "(?:\\d+|a few|several|a couple of|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
+// "The next morning", but not "the next morning's tide" or "the next evening is the feast".
+const NEXT_DAY = "(?:the next|the following) (?:morning|day|evening)(?![\\w'’])(?!\\s+(?:is|are|brings?)\\b)";
+
+const SKIPS: readonly RegExp[] = [
+  new RegExp(`^${NEXT_DAY}`, "i"),
+  new RegExp(`\\band (?=(?:the next|the following) morning)${NEXT_DAY}`, "i"),
+  /^at dawn the next day\b/i,
+  // Nothing shorter than a part of the day: no "an hour later".
+  new RegExp(`^(?:(?:a few |several |many )?hours|several hours pass(?:es)?|a day|a week|a month|(?:${COUNT} )?(?:days|weeks|months))(?: later)\\b`, "i"),
+  /^several hours pass(?:es)?\b/i,
+  /\byou sleep (?:on )?(?:until|till) (?:dawn|morning)\b/i,
+  ON_THE_ROAD,
+];
+
+// Another time than now, a habit, a plan or a comparison.
+const NOT_NOW =
+  /\b(?:had|tomorrow|yesterday|ago|than|always|usually|often|every|still)\b|\b\w+['’](?:ll|d)\b|\b(?:next|by) \w+['’]s\b|^by \w+,?\s+(?:bring|be|come|meet|take|return|have|get|go|find|deliver|leave|make)\b/i;
+
+const BY_PART = /^by (nightfall|dusk|evening|noon|midday|dawn)\b/i;
+/** The calendar parts in which "by <word>" is no skip. */
+const ALREADY: Record<string, readonly DayPart[]> = {
+  nightfall: ["evening", "night"],
+  dusk: ["evening"],
+  evening: ["evening"],
+  noon: ["afternoon"],
+  midday: ["afternoon"],
+  dawn: ["dawn"],
+};
+
+export interface TimeSkipReading {
+  /** The calendar's part of the day now. */
+  part?: DayPart;
+  /** The players' characters, who count as "you" in a "by <part>" sentence. */
+  names?: readonly string[];
+}
+
+/**
+ * The first sentence of the GM's prose that says time has passed, or null, with
+ * the crossing's filters (speech, plans, questions, recaps) and stricter ones.
+ */
+export function timeSkipIn(prose: string, reading: TimeSkipReading = {}): string | null {
+  const skips = (s: string): boolean => {
+    if (NOT_A_CROSSING.test(s) || NOT_NOW.test(s)) return false;
+    if (SKIPS.some((re) => re.test(s))) return true;
+    const by = BY_PART.exec(s);
+    if (!by) return false;
+    if (reading.part && ALREADY[by[1].toLowerCase()].includes(reading.part)) return false;
+    return (
+      /\b(?:you|we)\b/i.test(s) ||
+      (reading.names ?? []).some((n) => hasWholeWord(s, n, "i"))
+    );
+  };
+  return sentencesOf(stripQuotes(prose.replace(/[*_]+/g, ""))).find(skips) ?? null;
+}
+
 function sentenceCrossesTravel(sentence: string, fromPlayer: boolean): boolean {
   if (NOT_A_CROSSING.test(sentence)) return false;
   void fromPlayer;
-  if (TIME_SKIP_AT_START.test(sentence)) return true;
-  if (ON_THE_ROAD.test(sentence)) return true;
+  if (statesTimeSkip(sentence)) return true;
   for (const m of sentence.matchAll(JOURNEY_VERB)) {
     if (isDestination(m[2])) return true;
   }

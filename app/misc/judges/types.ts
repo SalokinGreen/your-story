@@ -78,7 +78,8 @@ export type Rung1Check =
   | "pacing_clock"
   | "pacing_spotlight"
   | "repeated_phrase"
-  | "unrolled_name";
+  | "unrolled_name"
+  | "time_skip";
 
 export interface Rung1Hit {
   check: Rung1Check;
