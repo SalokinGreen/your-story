@@ -93,6 +93,17 @@ export function advance(from: SceneTime, req: TimeRequest): SceneTime {
 }
 
 /**
+ * The clock as a request states it while nothing has been played in the scene
+ * (session zero and the start turn): a correction of the opening, not time
+ * passing. `days` is the day's number, as for a story with no calendar;
+ * what the request does not say stays.
+ */
+export function setClock(now: SceneTime, req: TimeRequest): SceneTime {
+  const day = count(req.days, MAX_SKIP_DAYS);
+  return { day: day > 0 ? day : now.day, part: req.until ?? now.part };
+}
+
+/**
  * Applies one call's request to the calendar. The story's time is the later of
  * what was and what this call reaches. A bare `until` (no days or parts) is
  * measured from the current time, for a scene and a rest alike. Days and parts

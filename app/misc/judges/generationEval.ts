@@ -116,6 +116,14 @@ export function checkArgumentRules(rules: GenerationArgumentRules, calls: readon
     }
     if (rules.setupStepIn && tags.size === 0) failures.push(`${rules.tool} call carries no setup_step`);
   }
+  const wanted = Object.entries(rules.argMatches ?? {});
+  if (wanted.length > 0) {
+    const matches = (args: Record<string, unknown>): boolean =>
+      wanted.every(([key, source]) => args[key] !== undefined && new RegExp(source, "i").test(String(args[key])));
+    if (!calls.some((c) => c.name === rules.tool && matches(c.args))) {
+      failures.push(`no ${rules.tool} call matches ${wanted.map(([k, v]) => `${k} /${v}/`).join(", ")}`);
+    }
+  }
   return failures;
 }
 

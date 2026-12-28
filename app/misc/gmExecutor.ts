@@ -108,6 +108,7 @@ import {
 } from "@/app/misc/scene/state";
 import {
   applyTime,
+  setClock,
   formatTime,
   newTurnTime,
   stepsOf,
@@ -1810,9 +1811,20 @@ export async function executeGMTools(
     // a tick in a call that crosses a dawn is time passing.
     const asked = timeRequestFrom(result, modified);
     const before = modified.sceneState?.time;
-    const moved = asked
-      ? applyTime(before, asked.request, asked.source, turnTime, asked.heroes)
-      : null;
+    // Nothing is played yet in session zero or in the turn that started the
+    // game: a request corrects the opening's clock and no time passes. A rest
+    // there moves nothing.
+    const opening =
+      !!before && (modified.sessionZeroActive === true || modified.sceneState?.openingTurn === true);
+    const moved = !asked
+      ? null
+      : opening
+        ? {
+            time: asked.source === "scene" ? setClock(before!, asked.request) : before!,
+            turn: turnTime,
+            dawns: 0,
+          }
+        : applyTime(before, asked.request, asked.source, turnTime, asked.heroes);
 
     // Campaign clocks tick here, at the tool boundary and in call order, so a
     // pause earlier in a batch is honoured by a miss later in it (design
@@ -1866,11 +1878,12 @@ export async function executeGMTools(
           modified.sceneState = {
             ...(modified.sceneState ?? emptyScene(parts)),
             time: moved.time,
-            timeMovedAtPart: parts,
+            // A correction of the opening is not time having moved.
+            ...(opening ? {} : { timeMovedAtPart: parts }),
             // A GM write: a Keeper patch from before it is stale.
             rev: (modified.sceneState?.rev ?? 0) + 1,
           };
-          const line = before
+          const line = before && !opening
             ? `[Time: ${formatTime(before)} → ${formatTime(moved.time)}]`
             : `[Time: ${formatTime(moved.time)}]`;
           result.contextForStory = [result.contextForStory, line].filter(Boolean).join("\n");
@@ -4879,10 +4892,21 @@ function executeStartGame(
   // The scene record starts with the game, unless the story shipped with one.
   // Turns are counted from the start of play, a shipped scene's included.
   const parts = storyData.scene?.parts?.length ?? 0;
-  storyData.sceneState = { ...(storyData.sceneState ?? emptyScene(parts)), startedAtPart: parts };
+  storyData.sceneState = {
+    ...(storyData.sceneState ?? emptyScene(parts)),
+    startedAtPart: parts,
+    ...(storyData.sceneState?.time ? { openingTurn: true } : {}),
+  };
   if (!storyData.sceneState.place) {
     gmOnly.push(
       "[Set the opening scene: increment_scene with same_scene: true, place, until (the part of day) and present.]",
+    );
+  } else {
+    // A starter's own opening scene, or one set during setup. The live block
+    // of this turn was built before it showed, so say what it holds: the
+    // opening may have moved (the player's changes, another authored opening).
+    gmOnly.push(
+      `[The opening scene is recorded: ${publicSceneLines(storyData).join(". ")}. If your opening differs, correct it: increment_scene with same_scene: true and place, until or present.]`,
     );
   }
 

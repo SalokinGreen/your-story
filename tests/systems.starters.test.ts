@@ -18,6 +18,7 @@ import { hasPremadeCharacters } from "@/app/misc/presets";
 import type { StoryData } from "@/app/misc/structs";
 import { BLOOD_AND_BONE } from "@/app/misc/systems/blood-and-bone";
 import { BLOOD_AND_BONE_KINDS } from "@/app/misc/systems/blood-and-bone/kindList";
+import { FANTASTIC_REALMS } from "@/app/misc/systems/fantastic-realms";
 import { EUROPE_TABLE_FAMILY_IDS } from "@/app/misc/systems/blood-and-bone/starters/shared";
 import {
   addMissingBuiltinNotes,
@@ -221,5 +222,54 @@ describe("Grave Watcher's town (decision 172)", () => {
     expect(visitors).toHaveLength(2);
     const entries = visitors.flatMap((v) => v.content.split("\n").filter((ln) => /^\d+\. \*\*/.test(ln)));
     expect(entries).toHaveLength(35);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// The opening scene (living world W5)
+// ---------------------------------------------------------------------------
+
+describe("the starters' opening scenes come from their openings", () => {
+  const starterById = (id: string) =>
+    [...sys.starters, ...FANTASTIC_REALMS.starters].find((s) => s.id === id)!;
+
+  it.each([
+    ["builtin:blood-and-bone:hollow-hour", /caf\u00e9/, {}, ["the caf\u00e9 owner", "the owner does not look up"]],
+    [
+      "builtin:blood-and-bone:grave-watcher",
+      /Main Street/,
+      {
+        "npc-walt-pruitt": "Walt Pruitt",
+        "npc-marisol-ochoa": "Marisol Ochoa",
+        "npc-june-abernathy": "June Abernathy",
+        "npc-cora-pruitt": "Cora Pruitt",
+      },
+    ],
+    ["builtin:blood-and-bone:last-resort", /front steps/, {}, ["the lawyer", "a lawyer in a summer suit"]],
+    [
+      "builtin:fantastic-realms:wolfwillow-crossing",
+      /Wolfwillow Crossing/,
+      // The opening shows these two by description.
+      { "npc-hettie-marlow": "flour-white apron", "npc-orrin-fash": "lean old man on the ferry-house steps" },
+    ],
+  ] as [string, RegExp, Record<string, string>, [string, string]?][])("%s", (id, place, cast, extra) => {
+    const tpl = starterById(id).adventure.storyTemplate!;
+    expect(tpl.intro).toMatch(place);
+    const present = tpl.sceneState!.present;
+    expect(present.flatMap((p) => (p.npcId ? [p.npcId] : []))).toEqual(Object.keys(cast));
+    expect(present.flatMap((p) => (p.label ? [p.label] : []))).toEqual(extra ? [extra[0]] : []);
+    if (extra) expect(tpl.intro).toContain(extra[1]);
+    for (const [npcId, shown] of Object.entries(cast)) {
+      expect(tpl.npcs!.some((n) => n.id === npcId), npcId).toBe(true);
+      expect(tpl.intro).toContain(shown);
+    }
+  });
+
+  it("no starter's note tells the GM to tick a clock the engine ticks", () => {
+    for (const id of ["builtin:blood-and-bone:grave-watcher", "builtin:blood-and-bone:last-resort"]) {
+      const text = (starterById(id).adventure.storyTemplate!.lore ?? []).map((l) => l.content).join("\n");
+      expect(text).toContain("tick neither for time");
+      expect(text).not.toContain("Tick the clocks by hand");
+    }
   });
 });

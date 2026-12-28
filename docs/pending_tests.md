@@ -10,6 +10,23 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: the starters' opening scenes and eval cases (living world W5)
+
+- With a real GM model, start each of the four starters and finish session
+  zero. The line under the title should read the opening (The Hollow Hour "The
+  all-night café · Day 1, night", Grave Watcher "Main Street · Day 1,
+  morning", The Last Resort "The Belhaven's front steps · Day 1, afternoon",
+  Wolfwillow "Wolfwillow Crossing · Day 1, evening"), and nothing before the
+  game starts. Failure: the GM sets the scene again with a new scene (people
+  vanish from "Here now"), or the line disagrees with the opening text.
+- In session zero of one starter, ask to begin somewhere else (the tunnels).
+  After the game starts the line should follow, still on Day 1. Failure: it
+  still says the café (the GM ignored the recorded-scene note), or says Day 2.
+- In The Last Resort, let a week pass: "The bank's deadline" should move once
+  by itself, and the GM should not also tick it.
+- `node scripts/eval-generation.mjs --go --only scene-absent-npc-stays-silent,scene-wait-until-nightfall,world-sign-shown-after-a-week`
+  (the author's keys): note each case's failing runs as its baseline.
+
 ## 2026-12-28: the world turn (living world W4)
 
 - With a real GM model, in a story whose campaign has a faction with a goal:

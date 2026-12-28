@@ -117,6 +117,11 @@ export interface GenerationArgumentRules {
   everyFirstItemPerTagHas?: string[];
   /** Every `setup_step` tag used is one of these. */
   setupStepIn?: string[];
+  /**
+   * At least one call to `tool` has every named argument matching its regular
+   * expression (case-insensitive). No call at all fails it.
+   */
+  argMatches?: Record<string, string>;
 }
 
 /** What a generation case asserts about the GM's turn. Every listed rule must hold. */
@@ -358,6 +363,20 @@ function parseGenerationFixture(o: Record<string, unknown>, errors: string[]): G
         const v = r[key];
         if (v !== undefined && (!Array.isArray(v) || v.some((x) => typeof x !== "string"))) {
           errors.push(`expectArguments.${key} must be a list of strings`);
+        }
+      }
+      if (r.argMatches !== undefined) {
+        const m = r.argMatches;
+        if (!isRecord(m) || Object.values(m).some((x) => typeof x !== "string")) {
+          errors.push("expectArguments.argMatches must map argument names to regular expressions");
+        } else {
+          for (const source of Object.values(m)) {
+            try {
+              new RegExp(String(source), "i");
+            } catch {
+              errors.push(`expectArguments.argMatches holds an invalid regular expression: ${String(source)}`);
+            }
+          }
         }
       }
     }
