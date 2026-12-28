@@ -62,6 +62,7 @@ import {
   isDown,
 } from "@/app/misc/systems/fantastic-realms/engine";
 import { formatCampaignBrief } from "@/app/misc/campaign/brief";
+import { formatSigns } from "@/app/misc/campaign/worldTurn";
 import { formatScene } from "@/app/misc/scene/state";
 import {
   STYLE_SPECS,
@@ -1277,6 +1278,8 @@ export interface LiveBlockInput {
   campaignBrief?: string;
   challengeSection?: string;
   pendingEventsSection: string;
+  /** Off-screen moves waiting to be shown (campaign/worldTurn.ts). */
+  worldSignsSection?: string;
   pendingMovesSection: string;
   freshStorySetupBlock: string;
   // The adventure's character sheet template, for as long as session zero lasts.
@@ -1768,6 +1771,7 @@ export function buildLiveBlock(input: LiveBlockInput): string {
   if (input.challengeSection) out += input.challengeSection + "\n";
   // Pending random events / director moves - must be addressed
   if (input.pendingEventsSection) out += input.pendingEventsSection + "\n\n";
+  if (input.worldSignsSection) out += input.worldSignsSection + "\n\n";
   if (input.pendingMovesSection) out += input.pendingMovesSection + "\n\n";
 
   // Per-turn nudges, kept verbatim (they used to sit inside the system
@@ -2744,6 +2748,7 @@ Write immersive prose. The player should experience the story, not see game mech
     campaignBrief: formatCampaignBrief(storyData, undefined, userChoice),
     challengeSection,
     pendingEventsSection: gmStagePendingEventsSection,
+    worldSignsSection: inSessionZero ? "" : formatSigns(storyData),
     pendingMovesSection: gmStagePendingDirectorMovesSection,
     sessionZeroBlock: inSessionZero ? buildSessionZeroBlock(storyData) : "",
     freshStorySetupBlock: inSessionZero ? "" : freshStorySetupBlock,

@@ -143,8 +143,8 @@ export function fateThresholds(target: number): {
 /**
  * Roll a d100 (1-100)
  */
-function rollD100(): number {
-  return Math.floor(Math.random() * 100) + 1;
+function rollD100(rng: () => number = Math.random): number {
+  return Math.floor(rng() * 100) + 1;
 }
 
 /**
@@ -1154,14 +1154,14 @@ const EVENT_SUBJECTS = [
 /**
  * Generate event meaning (Action + Subject)
  */
-export function generateEventMeaning(): {
+export function generateEventMeaning(rng: () => number = Math.random): {
   action: string;
   subject: string;
   actionRoll: number;
   subjectRoll: number;
 } {
-  const actionRoll = rollD100();
-  const subjectRoll = rollD100();
+  const actionRoll = rollD100(rng);
+  const subjectRoll = rollD100(rng);
 
   const actionIndex = Math.min(actionRoll - 1, EVENT_ACTIONS.length - 1);
   const subjectIndex = Math.min(subjectRoll - 1, EVENT_SUBJECTS.length - 1);

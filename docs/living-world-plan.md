@@ -596,3 +596,69 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
    entries, an NPC's exact name and a campaign location's name are left as
    written. The GM is told in `gmOnlyContext`, without the cut words. An aside
    worded without brackets or those openings, and naming no NPC, still shows.
+
+### 2026-12-28, slice W4
+
+1. **A waiting warning holds its clock whatever else is true**, visible or
+   announced. "Warned once" is read from the sign itself, so a warning that is
+   lost (Restart, a condensed copy) is raised again and no clock sticks.
+2. **`tickOffscreen` also takes the world state** (signs and turn), and returns what the sign
+   should be instead of building it (the caller has the route, day and words).
+3. **A move whose tick raises a warning or a doom is that one sign**, not a
+   move sign plus another. It counts toward the turn's moves, not the cap.
+4. **A doom sign has its own field, `fate`** (the clock's `onFill` or the
+   front's doom). A day tick's warning or doom takes its owner from the
+   clock's front or faction link.
+5. **An owner's clock** is one linked from either side. Its `world` clocks
+   decide whether it may move when it has any; otherwise all of its clocks.
+6. **Day ticks wait out session zero** along with the moves; combat stops only
+   the moves. A paused or full clock does not count days, and owed ticks past
+   a warning's stop are dropped.
+7. **The player sees only a visible `day` clock's fill** ("1/6 → 2/6 (day)"),
+   with no portent or doom text. A `world` tick writes no player line at all,
+   even for a visible clock (design 7: off-screen moves are never announced);
+   the Campaign panel still shows its new fill. Every off-screen tick line goes
+   to the GM in `gmOnlyContext`, and only the bare day lines join
+   `clockReports`.
+8. **No cap on the sign list beyond the two waiting moves**: warnings and dooms
+   are bounded by the clocks, so nothing is ever evicted. A warning whose clock
+   filled, was cancelled or removed, and a move whose owner was removed, are
+   dropped.
+9. **The no-harm sentence is on each move and warning sign**, and a warning
+   names the clock or its owner and the fill.
+10. **The campaign brief adds one line** (do not tick day or world clocks for
+    time passing) only when a live clock has one of those triggers.
+11. **Known remainders.** A front or faction named only by part of its name
+    ("Ashcombe" for "Ashcombe Holdings") is not seen as on screen, and a
+    one-word name that is also an ordinary word over-matches. A running story
+    with a campaign record starts getting
+    moves when its calendar next crosses a dawn. Online guests still receive
+    the GM's calls and results in `gmConversation` (status report 6.12).
+
+After the engine review (these replace the plan's "resolving a sign marks the
+owner's clocks announced" and its `Clock.announced`):
+
+12. **Only a warning announces, and only its own clock** (decision 290 over the
+    looser bullet in design 6.4, which now carries a note).
+13. **It counts from the next GM turn.** `Clock.announcedTurn` holds the turn it
+    was shown in; `tickClock` clears it on a fill or an untick. A new story, an
+    adventure, Restart and a condensed copy drop it, and it is out of the
+    approval hash. In the turn it was shown, a second skip stops short without
+    a second warning.
+14. **GM turns are counted, not story parts** (`WorldState.turn`, moved by
+    `advanceGMTurn` at the start of each generated turn, never for a rewrite
+    over saved results). Couch turns with several player lines and compaction
+    cannot shift it.
+15. **Unresolved signs:** `MOVE_SIGN_TURNS` 8, then dropped, announcing
+    nothing; `WARNING_URGE_TURNS` 5, then pressed, and never dropped;
+    `DOOM_SIGN_TURNS` 8, saying "It lands now" for the first. Every line carries
+    its own `resolve_random_event` call, and the tool's description names mv_
+    signs.
+16. **A front that is not active ticks no days.** A resolved front's signs are
+    dropped; a doomed one keeps its signs.
+17. **A changed `everyDays` drops the days counted**, in play and in the
+    Designer (one executor).
+18. **A day or world clock that still owes a warning** (`heldShort`) is not
+    filled by a scene, rest or session tick in a call that crosses a dawn. The
+    tick is lost; no warning is added by it. Ticks with no dawn, and clocks
+    with neither trigger, are as before.

@@ -36,6 +36,7 @@ import {
 import { createCharacterSheetTemplate } from "@/app/misc/characterSheetTemplate";
 import { migrateCustomTablesToNotes } from "@/app/misc/tableNotes";
 import { applyDesignerCampaignWrite } from "@/app/misc/campaign/designer";
+import { withoutAnnouncements } from "@/app/misc/campaign/clocks";
 import type { CampaignRecord } from "@/app/misc/campaign/types";
 import type { SceneState } from "@/app/misc/scene/state";
 import { campaignWarnings } from "@/app/misc/campaign/validate";
@@ -633,7 +634,7 @@ export function draftToAdventure(draft: AdventureDraft): Partial<Adventure> {
     ...(draft.progressTracks?.length
       ? { progressTracks: draft.progressTracks }
       : {}),
-    ...(draft.campaign ? { campaign: structuredClone(draft.campaign) } : {}),
+    ...(draft.campaign ? { campaign: withoutAnnouncements(draft.campaign) } : {}),
     ...(draft.sceneState ? { sceneState: structuredClone(draft.sceneState) } : {}),
     ...(draft.systemState?.usesSystemTools !== undefined ||
     draft.systemState?.setting !== undefined ||
@@ -761,7 +762,7 @@ function summarizeCampaign(draft: AdventureDraft): string[] {
   list(
     "Clocks",
     c.clocks.map(
-      (k) => `${k.id} "${k.name}" ${k.filled}/${k.segments} [${k.triggers.join("/")}]${k.visible ? "" : " hidden"}`,
+      (k) => `${k.id} "${k.name}" ${k.filled}/${k.segments} [${k.triggers.join("/")}]${k.everyDays ? ` every ${k.everyDays} days` : ""}${k.visible ? "" : " hidden"}`,
     ),
   );
   list(

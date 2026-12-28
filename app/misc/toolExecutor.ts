@@ -58,6 +58,7 @@ import {
   sceneTimeRequest,
   type SceneArgs,
 } from "@/app/misc/scene/state";
+import { resolveSign } from "@/app/misc/campaign/worldTurn";
 
 const VISIBILITY_RESTRICTION: Record<string, number> = {
   always_reveal: 0,
@@ -2019,6 +2020,20 @@ export function executeTools(
 
         const events = storyData.pendingRandomEvents || [];
         const eventIndex = events.findIndex((e) => e.id === id);
+
+        // An off-screen sign (living world W4). The message is all the
+        // player and the narrator see, so it names nobody.
+        if (eventIndex === -1 && resolveSign(storyData, id)) {
+          logger.action("World sign shown", { toolCallId: toolId, id, howIncorporated });
+          responses.push({
+            command: `/resolve_random_event: ${id}`,
+            success: true,
+            message: "✓ Sign shown",
+            timestamp: Date.now(),
+            toolCallId: toolCall.id,
+          });
+          continue;
+        }
 
         if (eventIndex === -1) {
           responses.push({

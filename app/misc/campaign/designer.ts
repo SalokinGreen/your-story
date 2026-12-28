@@ -233,6 +233,8 @@ export function resetCampaignPlayState(record: CampaignRecord): CampaignRecord {
     c.crossed = [];
     c.paused = false;
     delete c.cancelled;
+    delete c.announcedTurn;
+    delete c.dayCount;
   }
   for (const f of copy.fronts) f.status = "active";
   for (const s of copy.secrets) {

@@ -150,6 +150,7 @@ import { kindOnlyFlag } from "@/app/misc/judges/publicView";
 import type { ConfirmedFinding, Fact } from "@/app/misc/judges/types";
 import { deAiifyText } from "@/app/misc/deAiify";
 import { newTurnLedger } from "@/app/misc/campaign/clocks";
+import { advanceGMTurn } from "@/app/misc/campaign/worldTurn";
 import { newTurnTime } from "@/app/misc/scene/time";
 import { playerNames, isNewScene } from "@/app/misc/scene/state";
 import { newNameTurn, pushDrawerNames, type NameTurnState } from "@/app/misc/names/accept";
@@ -2686,6 +2687,9 @@ async function generateStoryTurnOnce(
         ? undefined
         : timeBoundaryOf(storyData.scene?.parts ?? []);
     const previousProse = [...(storyData.scene?.parts ?? [])].reverse().find((p) => !p.user)?.content;
+    // Off-screen signs age by GM turns. A rewrite over saved tool results is
+    // the same turn.
+    if (!options.precomputedGMResults && !options.precomputedGMConversation) advanceGMTurn(storyData);
     // Tripwires (tripwires.ts): the pending events the turn began with, and
     // whether the turn is one they stay off for (session zero, read before
     // start_game flips it, or a repetitive round).

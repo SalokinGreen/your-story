@@ -219,7 +219,7 @@ function CampaignSection({
           row(
             c.id,
             c.name,
-            `${c.segments} segments · ${c.triggers.join(", ")}${c.visible ? "" : " · hidden"}`,
+            `${c.segments} segments · ${c.triggers.join(", ")}${c.everyDays ? ` · every ${c.everyDays} days` : ""}${c.visible ? "" : " · hidden"}`,
             () => remove("clock", c.id),
           ),
         ),
