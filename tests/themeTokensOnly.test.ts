@@ -75,6 +75,8 @@ const TOKENISED_TSX: string[] = [
   "app/components/AskQuestionModal.tsx",
   "app/components/SetupConfirmModal.tsx",
   "app/components/SetupStrip.tsx",
+  "app/components/SetupFormModal.tsx",
+  "app/misc/setupForm.ts",
   "app/components/PlayerBubbles.tsx",
   "app/components/OOCChatPanel.tsx",
   "app/components/TurnLobbyOverlay.tsx",

@@ -79,7 +79,7 @@ describe("the block's order", () => {
     const mode = at("MODE: step by step");
     const asking = at("TAGGING");
     const next = at("NEXT: the setup steps");
-    const stepToAsk = at("NEXT STEP TO ASK");
+    const stepToAsk = at("NEXT FORM TO ASK");
     expect(creation).toBeLessThan(reference);
     expect(reference).toBeLessThan(sheet);
     expect(sheet).toBeLessThan(campaign);
@@ -92,16 +92,17 @@ describe("the block's order", () => {
 
   it("the next-step lines are the block's last, and there is one NEXT line", () => {
     const tail = block.slice(block.indexOf("NEXT: the setup steps"));
-    expect(tail.trim().split("\n")).toHaveLength(2);
-    expect(tail).toContain("NEXT STEP TO ASK: kind (Nik).");
+    // The NEXT line, the form's heading, then one line per step of the form.
+    expect(tail.trim().split("\n")).toHaveLength(6);
+    expect(tail).toContain("NEXT FORM TO ASK, in one ask_question call:\n- setup_step \"kind\" for Nik:");
     expect(block.match(/\nNEXT: /g)).toHaveLength(1);
-    expect(block).toContain("(What to do next is the last line of this block.)");
+    expect(block).toContain("(What to do next is at the end of this block.)");
   });
 
-  it("states the batching rule once, as a chain by scope", () => {
-    expect(block.match(/Batching, by scope/g)).toHaveLength(1);
-    expect(block).toContain("a table step may share one `ask_question` with other table steps");
-    expect(block).toContain("a player step is asked alone");
+  it("states the one-call-per-form rule once", () => {
+    expect(block.match(/Ask by form/g)).toHaveLength(1);
+    expect(block).toContain("one `ask_question` call holds the whole next form");
+    expect(block).not.toContain("asked alone");
     expect(block).not.toContain("asked one at a time");
     expect(block).not.toContain("set allow_custom true");
   });
@@ -158,7 +159,8 @@ describe("CreationStep.kind", () => {
 });
 
 describe("prepareSetupQuestions", () => {
-  const full = story({ mode: "full" });
+  // The form check has had its one refusal (gmTools.setupForm.test.ts).
+  const full = story({ mode: "full", refusedForm: "table:1" });
   const q = (extra: Partial<AskQuestionItem> = {}): AskQuestionItem => ({
     question: "Which?",
     options: OPTS,
@@ -174,7 +176,7 @@ describe("prepareSetupQuestions", () => {
   });
 
   it("leaves a choice step, an untagged question and an unknown tag alone", () => {
-    const withBB = story({ mode: "full" }, [note(BB_CORE)]);
+    const withBB = story({ mode: "full", refusedForm: "table:1" }, [note(BB_CORE)]);
     const out = prepareSetupQuestions(withBB, [
       q({ setup_step: "kind", intro: "Which Kind." }),
       q(),
@@ -230,7 +232,7 @@ describe("executeAskQuestion in session zero", () => {
         return { answers: [{ selectedLabel: "A", skipped: false }] };
       },
     };
-    const s = story({ mode: "full" });
+    const s = story({ mode: "full", refusedForm: "table:1" });
     const noIntro = await executeGMTools(
       [call([{ question: "Where?", options: OPTS, setup_step: "setting" }])],
       s,
@@ -256,7 +258,7 @@ describe("executeAskQuestion in session zero", () => {
 });
 
 describe("the behavioural case", () => {
-  it("full-mode setup asks one player step per call: the fixture parses", () => {
+  it("full-mode setup asks the next form: the fixture parses", () => {
     const text = readFileSync("evals/generation/setup-full-one-player-step-per-call.json", "utf8");
     const parsed = parseFixtureText(text);
     expect(parsed.ok).toBe(true);

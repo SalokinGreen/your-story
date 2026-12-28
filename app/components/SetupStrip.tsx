@@ -12,6 +12,8 @@ interface SetupStripProps {
   storyData: StoryData;
   /** Set on the host only; omitted for online guests, who see the strip read-only. */
   onChooseSetupStyle?: (mode: "quick" | "full") => void;
+  /** "Finish it for me". Host only, and omitted while a turn runs. */
+  onFinishSetup?: () => void;
   /** Opens a note on the Notes page by title. Omitted for read-only viewers. */
   onOpenNote?: (kind: "lore" | "npc", id: string) => void;
 }
@@ -23,6 +25,7 @@ interface SetupStripProps {
 export default function SetupStrip({
   storyData,
   onChooseSetupStyle,
+  onFinishSetup,
   onOpenNote,
 }: SetupStripProps) {
   const state = setupStripState(storyData);
@@ -103,6 +106,15 @@ export default function SetupStrip({
         </ol>
         {state.awaitingApproval && (
           <span className="ml-auto text-xs text-ys-muted">your OK is next</span>
+        )}
+        {onFinishSetup && state.canFinish && (
+          <button
+            type="button"
+            onClick={onFinishSetup}
+            className="ml-auto rounded-lg border border-ys-border px-3 py-1 text-sm text-ys-text"
+          >
+            Finish it for me
+          </button>
         )}
       </div>
     </div>

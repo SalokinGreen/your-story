@@ -121,7 +121,9 @@ afterEach(() => {
 
 /** A full-mode story with no system: six steps (setting, tone, campaign, name_look, history, drives). */
 const fullStory = (overrides: Partial<StoryData> = {}) =>
-  story({ setup: { mode: "full" }, ...overrides });
+  // The first form (setting, tone) has had its one refusal: these tests ask one
+  // step at a time (the form check is gmTools.setupForm.test.ts).
+  story({ setup: { mode: "full", refusedForm: "table:1" }, ...overrides });
 
 describe("a setup turn shows only its latest words", () => {
   it("the export's case: answers, then an empty round - the gate fires and no stale step line shows", async () => {
@@ -272,19 +274,22 @@ describe("approval starts the game", () => {
 
   it("hitting the round limit on chained answered questions ends on the engine line, not the last round's text", async () => {
     const s = story({ setup: { mode: "quick" } });
-    const { fetchMock } = createMockGMFetch([
+    // Answered questions extend the limit, up to the ceiling of 40 rounds.
+    const { fetchMock, gmStageCalls } = createMockGMFetch([
       { content: "Where is it set? (stale)", toolCalls: [askStep("setting")] },
       { content: "And the tone? (stale)", toolCalls: [askStep("tone")] },
       { content: "Any lines? (stale)", toolCalls: [askStep("tone_safety")] },
+      ...Array.from({ length: 37 }, () => ({ content: "More? (stale)", toolCalls: [askStep("setting")] })),
     ]);
     global.fetch = fetchMock as unknown as typeof fetch;
     const { cb, rec } = callbacksWith();
 
     const result = await generateStoryTurn(s, "hi", { ...baseOptions, maxToolLoops: 3 }, cb);
 
+    expect(gmStageCalls()).toHaveLength(40);
     expect(s.sessionZeroActive).toBe(true);
     expect(result.content).not.toContain("stale");
-    expect(result.content).toBe(setupEngineLine("character", { covered: 3, total: 3, missing: [] }));
+    expect(result.content).toBe(setupEngineLine("character", { covered: 3, total: 3, missing: [], form: null }));
     expect(rec.storyComplete.join("")).not.toContain("stale");
   });
 

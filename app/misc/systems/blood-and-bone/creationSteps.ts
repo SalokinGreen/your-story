@@ -6,6 +6,18 @@
  */
 import type { CreationStep } from "../../setupSteps";
 
+// Forms (docs/session-zero-fast-design.md 3.1): the archetype and power need
+// the Kind, and the vow and connections build on the rest.
+const FORMS: Record<string, number> = {
+  archetype: 2,
+  power: 2,
+  stats: 2,
+  burden: 2,
+  gear: 2,
+  vow: 3,
+  connections: 3,
+};
+
 const step = (
   id: string,
   label: string,
@@ -13,6 +25,7 @@ const step = (
   kind: "choice" | "creative" = "choice",
 ): CreationStep => ({
   id,
+  form: FORMS[id] ?? 1,
   label,
   group: "character",
   scope: "player",

@@ -39,6 +39,7 @@ import {
 } from "@/app/misc/gmPromptChains";
 import {
   getCreationProgress,
+  getCreationSteps,
   getRequiredSteps,
   isPremade,
   isStepCovered,
@@ -1366,13 +1367,12 @@ function setupChecklist(p: SetupProgress): string {
  * the mode requires none.
  */
 function creationStepList(story: StoryData): string {
-  const { missing, total } = getCreationProgress(story);
+  const { total, form } = getCreationProgress(story);
   if (total === 0) return "";
-  const first = missing[0];
   const people = setupParticipants(story);
   const mark = (step: CreationStep, playerId?: string): string => {
     if (isStepCovered(story, step, playerId)) return "✓";
-    return first && first.step.id === step.id && first.playerId === playerId
+    return form?.items.some((m) => m.step.id === step.id && m.playerId === playerId)
       ? "→"
       : "·";
   };
@@ -1381,10 +1381,10 @@ function creationStepList(story: StoryData): string {
       ? `- ${step.id}: ${mark(step)}`
       : `- ${step.id}: ${people.map((p) => `${p.name} ${isPremade(story, p.id) ? "(covered by the pre-made sheet)" : mark(step, p.id)}`).join(", ")}`,
   );
-  return `SETUP STEPS (✓ asked and answered, → ask next, · still to come):\n${rows.join("\n")}`;
+  return `SETUP STEPS (✓ asked and answered, → in the next form, · still to come):\n${rows.join("\n")}`;
 }
 
-/** The rules for asking the steps (the step to ask now is the block's last line). */
+/** The rules for asking the steps (the form to ask now ends the block). */
 function creationRules(mode: "quick" | "full"): string {
   const lines: string[] = [];
   lines.push(
@@ -1392,23 +1392,36 @@ function creationRules(mode: "quick" | "full"): string {
   );
   if (mode === "full") {
     lines.push(
-      "- Batching, by scope: a table step may share one `ask_question` with other table steps, each under its own tag; a player step is asked alone, one tag in the call; several questions under one tag are fine (all must be answered).",
+      "- Ask by form: one `ask_question` call holds the whole next form (listed at the end of this block), every item with its `setup_step`; a step may have several questions (all must be answered); 12 questions at most.",
       "- Always give `intro` on a tagged question (the engine refuses one without): one or two sentences on what is being chosen and why it matters. Give 2-4 options whose descriptions say what each does in play, mechanics and flavour. On a creative step (the player's own words) the engine always allows a custom answer. Tone is a multi_select.",
-      "- With several players, a player step carries target_player_name (the player it is for) on every item; table steps are untargeted. Table steps first, then each player in turn.",
+      "- With several players, a player step carries target_player_name (the player it is for) on every item; table steps are untargeted.",
     );
   }
   return lines.join("\n");
 }
 
-/** The creation step to ask now, or the all-covered line; "" in quick mode with none left. */
+/** The form to ask now, or the all-covered line; "" in quick mode with none left. */
 function creationNextStep(
   progress: SetupProgress,
   mode: "quick" | "full",
   shipped: boolean,
 ): string {
-  const next = progress.creation.missing[0];
-  if (next) {
-    return `NEXT STEP TO ASK: ${next.step.id}${next.player ? ` (${next.player})` : ""}. ${next.step.hint}`;
+  const form = progress.creation.form;
+  if (form) {
+    // One line per step, so a hint two players share is written once.
+    const lines = new Map<string, { players: string[]; hint: string }>();
+    for (const m of form.items) {
+      const line = lines.get(m.step.id) ?? { players: [], hint: m.step.hint };
+      if (m.player) line.players.push(m.player);
+      lines.set(m.step.id, line);
+    }
+    return [
+      "NEXT FORM TO ASK, in one ask_question call:",
+      ...[...lines].map(
+        ([id, l]) =>
+          `- setup_step "${id}"${l.players.length > 0 ? ` for ${l.players.join(", ")}` : ""}: ${l.hint}`,
+      ),
+    ].join("\n");
   }
   if (mode === "full") {
     return shipped
@@ -1418,6 +1431,31 @@ function creationNextStep(
   return "";
 }
 
+/**
+ * The answers so far, so a form's answers stay in view once history stubs the
+ * tool result, and the rule for what the player left to the GM.
+ */
+function answersSoFar(story: StoryData): string {
+  const answers = story.setup?.answers ?? [];
+  let out = "";
+  if (answers.length > 0) {
+    const labels = new Map(getCreationSteps(story).map((s) => [s.id, s.label]));
+    const lines = answers.map(
+      (a) =>
+        `- ${labels.get(a.step) ?? a.step}${a.player ? ` (${a.player})` : ""}: ${
+          a.items.length === 1
+            ? a.items[0].answer
+            : a.items.map((i) => `${i.question} → ${i.answer}`).join("; ")
+        }`,
+    );
+    out += `\nANSWERS SO FAR:\n${lines.join("\n")}\n`;
+  }
+  if (story.setup?.finish || answers.some((a) => a.delegated)) {
+    out += `\nWhere the player left a choice to you ("you decide", or anything still open after they asked you to finish): make it yourself, mark it "(chosen for you)" on the sheet, and do not ask about it.\n`;
+  }
+  return out;
+}
+
 function setupNextStep(
   progress: SetupProgress,
   mode: "quick" | "full",
@@ -1425,11 +1463,11 @@ function setupNextStep(
   switch (progress.next) {
     case "interview":
       return mode === "full"
-        ? `NEXT: the setup steps, one at a time (list and rules above). Do not write the sheet or the plan, and do not call confirm_setup, until every step is covered.`
+        ? `NEXT: the setup steps, form by form (list and rules above). Do not write the sheet or the plan, and do not call confirm_setup, until every step is covered.`
         : `NEXT: ask the setup questions, tagged, with \`ask_question\` (2-4 short questions in all; choices the player can tap, a custom answer allowed). Then move on to the character.`;
     case "concept":
       return mode === "full"
-        ? `NEXT: the concept. Ask the player the first creation step with \`ask_question\` (2-4 options plus a custom answer; allow several answers where that fits (multi_select)). One question per step.`
+        ? `NEXT: the concept. Ask the next form with \`ask_question\` (2-4 options plus a custom answer; allow several answers where that fits (multi_select)).`
         : `NEXT: the concept. Ask 2-4 short questions with \`ask_question\` (genre or setting, tone, the kind of character) - choices the player can tap, with a custom answer allowed; allow several answers where that fits (multi_select). Then move on to the character.`;
     case "character": {
       const who =
@@ -1451,14 +1489,23 @@ function setupNextStep(
   }
 }
 
-function setupModeLines(mode: "quick" | "full", shipped = false): string {
+function setupModeLines(
+  mode: "quick" | "full",
+  shipped = false,
+  finish = false,
+): string {
   const campaignWord = shipped ? "review the shipped campaign" : "build the campaign";
+  if (finish) {
+    return `MODE: finish it for me. The player asked you to finish the setup.
+- Ask only what is still missing, then write the sheets, ${shipped ? "keep the shipped campaign" : "build the campaign"} and call \`confirm_setup\`.
+- Keep each reply short: the question or the proposal, no story.`;
+  }
   if (mode === "full") {
     return `MODE: step by step.
-- Ask the setup steps (listed above) in order before writing anything, batched as the asking rules below say.
+- Ask the setup steps (listed above) form by form before writing anything, as the asking rules below say.
 - Each question offers 2-4 options and a custom answer; never fill in a choice the player did not make.
 - Write the sheet only after every step is covered, then ${campaignWord} ${shipped ? "with the player" : "from what you learned"}.
-- Keep each reply short: the question, no story.`;
+- Keep each reply short: the questions, no story.`;
   }
   return `MODE: quick setup.
 - Ask only 2-4 short questions with \`ask_question\`, then PROPOSE: make the choices the player left open yourself.
@@ -1601,9 +1648,10 @@ export function buildSessionZeroBlock(story: StoryData): string {
   // material (the system's creation rules, the notes read, the sheet template,
   // the campaign guide), then how to ask (the rule, the mode, the asking
   // rules), and the one next-step line LAST, where attention is highest.
-  let out = `\n## 🎭 SESSION ZERO - SETTING UP THE STORY\n${setupChecklist(progress)}\n(What to do next is the last line of this block.)\n`;
+  let out = `\n## 🎭 SESSION ZERO - SETTING UP THE STORY\n${setupChecklist(progress)}\n(What to do next is at the end of this block.)\n`;
   const stepList = creationStepList(story);
   if (stepList) out += `\n${stepList}\n`;
+  out += answersSoFar(story);
 
   const creationId = resolved.system?.creationNoteId;
   if (creationId) {
@@ -1627,13 +1675,13 @@ export function buildSessionZeroBlock(story: StoryData): string {
   out += `\n${campaignSetupGuide(story)}\n`;
 
   out += `\nRULE: until \`start_game\` succeeds you never narrate the story. Every turn you either ask the player (\`ask_question\`), do a setup step (write the sheet or ${shipped ? "review the campaign" : "build the campaign"}) or call \`confirm_setup\`. A short out-of-character line is fine. Do not describe scenes, play out events or roll for the story yet.\n\n`;
-  out += setupModeLines(mode, shipped) + "\n";
+  out += setupModeLines(mode, shipped, story.setup?.finish) + "\n";
   out += `\n${creationRules(mode)}\n`;
 
   const asked = story.setup?.questionsAsked ?? 0;
   // Step by step has its own end: every step covered (creationNextStep). The
   // nudge to propose is for quick setup only.
-  if (mode !== "full" && asked >= SETUP_QUESTION_NUDGE_AT) {
+  if (mode !== "full" && !story.setup?.finish && asked >= SETUP_QUESTION_NUDGE_AT) {
     out += `\nYou have asked ${asked} setup questions. Enough: stop asking, make the remaining choices yourself and propose the character and the campaign now.\n`;
   }
 

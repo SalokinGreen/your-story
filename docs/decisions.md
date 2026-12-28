@@ -517,3 +517,12 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 |---|---|---|
 | 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |
 | 279 | The phone remote, committed as work in progress on `claude/phone-remote`: "Want me to commit the phone-remote work … and merge the latest `master` into it?", then the author's own ask | **"Merge to main directly".** Merged without a PR, before any test on a phone. |
+
+### Setup is too slow for two players (2026-12-27)
+
+The author: "Trying to play this game with my girlfriend and we have the same issue. The start is so slow and painful." Numbers 280–283 belong to `claude/party-mode-pc-improvements-10ebe4`.
+
+| # | question | decision |
+|---|---|---|
+| 284 | "Is setup the slow part you mean, and should I write that design?" | **"Write the full design. Covers all four fixes for your approval; no code changes yet".** The design is [`session-zero-fast-design.md`](session-zero-fast-design.md); building it needs its own yes. |
+| 285 | "Do you approve this design, so I can write the implementation plan and start on the engine part?" | **"Approve it all".** Includes the four choices in the design's §9. Built from [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md); the phone part (slice 4) waits for the party-mode branch. |

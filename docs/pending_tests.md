@@ -10,6 +10,36 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-27: faster setup, the PC's form (slice 3)
+
+- Android app: during a setup form, the back gesture should shrink it to a
+  "Setup form: open" pill under the header, not leave the app; tapping the
+  pill should bring it back with everything typed. Failure: the answers are
+  gone, or the pill covers a header button.
+- Android app: type and dictate in a form's own-words boxes with the keyboard
+  open. The question being answered and Continue should stay reachable.
+- Party mode with a phone seated: a setup form should open on the PC and
+  nothing should appear on the phone. Normal play questions still go to the
+  phone.
+
+## 2026-12-27: faster setup, engine and saved answers (slices 1 and 2)
+
+The form, the player tabs, minimising, Stop, a reload mid-form and a failed
+Retry were checked in the browser with a scripted stand-in for the model, in a
+two-player Wolfwillow Crossing. No real model was called, so these need a real
+setup and spend the author's key:
+
+- Step by step, two players: the GM should ask one whole form per call (four
+  for Blood & Bone's starters, three for Wolfwillow Crossing). Failure looks
+  like a refusal in the Debug Logs followed by one step at a time.
+- Time from "Step by step" to the opening scene, against how long it used to
+  take. The Debug Logs' "Setup round timing" lines show where the time went:
+  effort `low` on question rounds, full while the sheets are written.
+- The questions and options should still be good at `low` effort.
+- Press "Finish it for me" halfway. The GM should write both sheets without
+  another form (lines and veils excepted) and mark its own picks "(chosen for
+  you)". Failure: another form opens.
+
 ## 2026-12-27 — The phone remote (`docs/phone-remote.md`)
 
 Never tried with a phone. Use the built desktop app and two phones on the same

@@ -210,6 +210,7 @@ export const BLOOD_AND_BONE: BuiltinSystem = {
   ],
   creationNoteId: "builtin:blood-and-bone:character-creation",
   creationSteps: BLOOD_AND_BONE_CREATION_STEPS,
+  stepForms: { drives: 1, history: 3 },
   meterSets: BLOOD_AND_BONE_METER_SETS,
   turnEndChecks: BLOOD_AND_BONE_TURN_END_CHECKS,
   tools: ["manage_meter", "manage_track", "end_session", "action_roll"],

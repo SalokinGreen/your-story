@@ -141,6 +141,7 @@ interface StoryProps {
   // Session zero: the player picked a setup style on the strip. The page sets
   // setup.mode and sends the matching line in one step.
   onChooseSetupStyle?: (mode: "quick" | "full") => void;
+  onFinishSetup?: () => void;
   // The last user choice that was submitted (shown while GM is thinking)
   pendingUserChoice?: string;
   // Chronological thinking/tool/text blocks for the turn currently
@@ -641,6 +642,7 @@ export default function Story({
   onResetToCurrentPart,
   onOpenNote,
   onChooseSetupStyle,
+  onFinishSetup,
   pendingUserChoice,
   liveGMEntries,
   liveNarrationText,
@@ -1527,6 +1529,9 @@ export default function Story({
             storyData={storyData}
             onChooseSetupStyle={
               netSession?.role === "guest" ? undefined : onChooseSetupStyle
+            }
+            onFinishSetup={
+              netSession?.role === "guest" ? undefined : onFinishSetup
             }
             onOpenNote={netSession?.role === "guest" ? undefined : onOpenNote}
           />

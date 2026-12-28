@@ -140,6 +140,9 @@ export interface BuiltinSystem {
   // Per-system hints for the shared creation steps ("history"), applied over
   // the shared hint by getCreationSteps.
   stepHints?: Partial<Record<string, string>>;
+  // Which form asks a shared creation step (CreationStep.form), where this
+  // system's differs.
+  stepForms?: Partial<Record<string, number>>;
   // Realm id to the condition of a rest there (take_rest).
   rests?: Record<string, string>;
   // Where a new person's or place's name is rolled from (names/sources.ts).

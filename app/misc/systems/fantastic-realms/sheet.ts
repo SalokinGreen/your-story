@@ -32,8 +32,9 @@ export const FANTASTIC_REALMS_SHEET_TEMPLATE = `# {{Name | Your hero's name | Un
 
 // Every Fantastic Realms step is the player's own words, so each is creative
 // and a custom answer is always allowed.
-const step = (id: string, label: string, hint: string): CreationStep => ({
+const step = (id: string, label: string, hint: string, form = 1): CreationStep => ({
   id,
+  form,
   label,
   group: "character",
   scope: "player",
@@ -51,6 +52,7 @@ export const FANTASTIC_REALMS_CREATION_STEPS: CreationStep[] = [
     "feats",
     "Feats",
     "Four feats, words or short phrases: at least one about who they are and one about something they carry. Suggest a few drawn from the concept and the realm, say what each is good for, and tell them a magic power is a feat too (a spell), and a good item you carry is one (an item). Offer a calling (FR — Callings) as an option: a calling's kit is its signature feat plus three from its five suggestions, and a freeform hero picks one personal move of the same size, a once-per-rest flourish of their own, instead. Ask for all four feats in one go, under this tag.",
+    2,
   ),
   step(
     "realm_tie",

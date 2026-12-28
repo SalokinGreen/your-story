@@ -24,12 +24,17 @@ export type SetupStripState =
       steps: SetupStripStep[];
       /** The plan and sheet are done and only the player's OK is missing. */
       awaitingApproval: boolean;
+      /** Something is left that "Finish it for me" can hand to the GM. */
+      canFinish: boolean;
     };
 
 export const SETUP_STYLE_LINES = {
   quick: "Let's do a quick setup.",
   full: "Let's build my character step by step.",
 } as const;
+
+/** The line the strip's "Finish it for me" sends. */
+export const SETUP_FINISH_LINE = "Finish the setup for me.";
 
 export function setupStripState(
   story: StoryData,
@@ -56,6 +61,9 @@ export function setupStripState(
   return {
     kind: "checklist",
     awaitingApproval: progress.character && progress.campaign && !progress.approved,
+    canFinish:
+      !story.setup.finish &&
+      (progress.creation.missing.length > 0 || !progress.character || !progress.campaign),
     steps: [
       { id: "concept", label: "Concept", done: progress.concept },
       ...setupItem,

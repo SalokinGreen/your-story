@@ -7,6 +7,7 @@
 // device's process, not the story.
 
 import type { StoryData } from "./structs";
+import { applyKeptSetup, type KeptSetup } from "./setupSteps";
 
 export interface InterruptedTurn {
   storyId: string;
@@ -19,6 +20,8 @@ export interface InterruptedTurn {
   /** scene.parts.length before the turn touched anything. */
   partsBefore: number;
   startedAt: number;
+  /** Session zero: the answers given during this turn, which outlive it. */
+  setup?: KeptSetup;
 }
 
 /** A record older than this is stale: dropped on read instead of offered. */
@@ -50,6 +53,25 @@ export function markTurnStarted(rec: InterruptedTurn): void {
     storage()?.setItem(keyFor(rec.storyId), JSON.stringify(rec));
   } catch {
     // Storage full or blocked: the turn still runs, it just can't be recovered.
+  }
+}
+
+/** Adds the answered setup to the record, if it still belongs to `turnId`. */
+export function recordTurnSetup(
+  storyId: string,
+  turnId: string,
+  kept: KeptSetup,
+): void {
+  try {
+    const store = storage();
+    if (!store) return;
+    const raw = store.getItem(keyFor(storyId));
+    if (!raw) return;
+    const rec = JSON.parse(raw) as Partial<InterruptedTurn> | null;
+    if (rec?.turnId !== turnId) return;
+    store.setItem(keyFor(storyId), JSON.stringify({ ...rec, setup: kept }));
+  } catch {
+    // Storage full or blocked: the turn still runs.
   }
 }
 
@@ -124,5 +146,7 @@ export function repairInterruptedStory(
       story.scene.parts.pop();
     }
   }
+  // The answered forms survive the lost turn.
+  if (rec.setup) applyKeptSetup(story, rec.setup);
   return story;
 }

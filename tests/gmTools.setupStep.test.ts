@@ -11,6 +11,7 @@ import {
   type GMInteractionHandlers,
 } from "@/app/misc/gmExecutor";
 import { getSetupProgress } from "@/app/misc/campaignPlan";
+import { currentSetupForm } from "@/app/misc/setupSteps";
 import { BLOOD_AND_BONE } from "@/app/misc/systems/blood-and-bone";
 import type { SetupState, StoryData, StoryLore } from "@/app/misc/structs";
 
@@ -87,8 +88,11 @@ function answering(answer: AskQuestionAnswer | ((r: AskQuestionRequest) => AskQu
   return h;
 }
 
+// These tests are about recording, so the form check (one call holds the whole
+// form, gmTools.setupForm.test.ts) has already had its one refusal.
 async function run(s: StoryData, calls: ReturnType<typeof call>[], h: GMInteractionHandlers, players?: { id: string; name: string }[]) {
-  return executeGMTools(calls, s, {}, h, { setupPlayers: players });
+  const let_through = { ...s, setup: { ...s.setup, refusedForm: currentSetupForm(s, players)?.key } };
+  return executeGMTools(calls, let_through, {}, h, { setupPlayers: players });
 }
 
 describe("recording a step", () => {
@@ -96,7 +100,7 @@ describe("recording a step", () => {
     const s = story({ mode: "full", covered: { table: ["setting", "tone", "style", "tone_safety", "campaign"], players: {} } }, [BB]);
     const out = await run(s, [ask(q({ setup_step: "kind" }))], answering(answered()));
     expect(out.modifiedStoryData.setup?.covered?.players).toEqual({ solo: ["kind"] });
-    expect(out.results[0].contextForStory).toContain("Recorded: kind (Nik). Next: archetype (Nik).");
+    expect(out.results[0].contextForStory).toContain("Recorded: kind (Nik). Next: path (Nik), name_look (Nik), drives (Nik).");
     // The input story is not mutated; the working copy carries the record.
     expect(s.setup?.covered?.players).toEqual({});
     // Still counted as an answered setup question.
@@ -108,7 +112,7 @@ describe("recording a step", () => {
     const s = story({ mode: "quick" });
     const out = await run(s, [ask(q({ setup_step: "setting" }))], answering(answered()));
     expect(out.modifiedStoryData.setup?.covered).toEqual({ table: ["setting"], players: {} });
-    expect(out.results[0].contextForStory).toContain("Recorded: setting. Next: tone.");
+    expect(out.results[0].contextForStory).toContain("Recorded: setting. Next: tone, tone_safety.");
   });
 
   it("says when every required step is covered", async () => {
@@ -161,7 +165,7 @@ describe("recording a step", () => {
     expect(out.results[0].contextForStory).toContain("Recorded: setting, tone");
   });
 
-  it("full mode records batched table steps but refuses a player step mixed in", async () => {
+  it("full mode records table and player steps sharing a call", async () => {
     const s = story({ mode: "full" });
     const out = await run(
       s,
@@ -169,19 +173,17 @@ describe("recording a step", () => {
       answering(answered(3)),
     );
     expect(out.modifiedStoryData.setup?.covered?.table).toEqual(["setting", "tone"]);
-    expect(out.modifiedStoryData.setup?.covered?.players).toEqual({});
-    expect(out.results[0].contextForStory).toContain("Ask one setup step at a time");
+    expect(out.modifiedStoryData.setup?.covered?.players).toEqual({ solo: ["drives"] });
   });
 
-  it("full mode records none when two player steps share a call", async () => {
+  it("full mode records two player steps that share a call", async () => {
     const s = story({ mode: "full" });
     const out = await run(
       s,
       [ask(q({ setup_step: "drives" }), q({ setup_step: "history" }))],
       answering(answered(2)),
     );
-    expect(out.modifiedStoryData.setup?.covered).toBeUndefined();
-    expect(out.results[0].contextForStory).toContain("Ask one setup step at a time");
+    expect(out.modifiedStoryData.setup?.covered?.players).toEqual({ solo: ["drives", "history"] });
   });
 
   it("records one step for three items under one tag, once all are answered", async () => {
@@ -269,7 +271,7 @@ describe("per player on the couch", () => {
     }
   });
 
-  it("records nothing when one tagged item's target differs from the others", async () => {
+  it("records each player's items under one tag as their own", async () => {
     const s = couchStory({ mode: "full" });
     const out = await run(
       s,
@@ -281,7 +283,7 @@ describe("per player on the couch", () => {
       ],
       answering(answered(2)),
     );
-    expect(out.modifiedStoryData.setup?.covered).toBeUndefined();
+    expect(out.modifiedStoryData.setup?.covered?.players).toEqual({ a: ["history"], b: ["history"] });
   });
 
   it("records a table step untargeted, whoever answers (party mode)", async () => {

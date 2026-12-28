@@ -115,13 +115,14 @@ import type { PartyPending } from "../misc/party/partyRuntime";
 import ManualRollModal from "../components/ManualRollModal";
 import DiceThrowModal from "../components/DiceThrowModal";
 import AskQuestionModal from "../components/AskQuestionModal";
+import SetupFormModal from "../components/SetupFormModal";
 import SetupConfirmModal from "../components/SetupConfirmModal";
 import {
   SETUP_DISMISSED,
   SETUP_STOPPED,
   settleSetupResolver,
 } from "../misc/setupConfirmAnswer";
-import { SETUP_STYLE_LINES } from "../misc/setupStrip";
+import { SETUP_FINISH_LINE, SETUP_STYLE_LINES } from "../misc/setupStrip";
 import { premadePlayerIds } from "../misc/campaignPlan";
 import type {
   ManualRollRequest,
@@ -145,9 +146,15 @@ import {
   clearTurn,
   markTurnEnded,
   markTurnStarted,
+  recordTurnSetup,
   readInterruptedTurn,
   repairInterruptedStory,
 } from "../misc/interruptedTurn";
+import {
+  applyKeptSetup,
+  pickKeptSetup,
+  type KeptSetup,
+} from "../misc/setupSteps";
 import {
   beginTurnKeepAlive,
   endTurnKeepAlive,
@@ -577,6 +584,14 @@ function StoryPageContent() {
   const keptTurnRecordRef = useRef<{ storyId: string; turnId: string } | null>(
     null,
   );
+  // Session zero: what the turn in flight had answered, so Stop's restore of
+  // the pre-turn story does not lose it (docs/session-zero-fast-design.md 3.7).
+  const turnSetupRef = useRef<{ storyId: string | null; kept: KeptSetup } | null>(
+    null,
+  );
+  // Online host: "Finish it for me" was pressed and its turn is still waiting
+  // for the table. That turn's undo snapshot must not hold the flag.
+  const bufferedFinishRef = useRef<{ storyId: string | null } | null>(null);
   // The one boundary every generating turn crosses. `turn` says how a killed
   // turn is recovered: "new" resends `text`; "retry" (a reroll or reword)
   // runs Retry again. partsBefore is scene.parts.length before the turn
@@ -595,6 +610,7 @@ function StoryPageContent() {
     // A banner never survives a new turn.
     setInterruptedTurn(null);
     interruptedTurnIdRef.current = null;
+    turnSetupRef.current = null;
     // Android: keep the process alive while the player is away (decision 132).
     // Ended only after the final save has settled, so "ready" means saved.
     const turnId = newTurnId();
@@ -627,7 +643,20 @@ function StoryPageContent() {
         args[0],
         args[1],
         args[2],
-        { ...args[3], onTurnPhase: setTurnPhase },
+        {
+          ...args[3],
+          onTurnPhase: setTurnPhase,
+          onSetupAnswered: (kept) => {
+            turnSetupRef.current = { storyId: recordStoryId, kept };
+            if (!recordStoryId) return;
+            recordTurnSetup(recordStoryId, turnId, kept);
+            // Into the saved story too: the record goes when the turn ends,
+            // and a stopped or failed turn is not saved.
+            void import("@/app/misc/localStoryManager")
+              .then(({ saveSetupAnswers }) => saveSetupAnswers(recordStoryId, kept))
+              .catch((error) => logger.error("Saving the setup answers failed", { error: String(error) }));
+          },
+        },
       );
       lastTurnCostIdRef.current = result.meta?.costTurnId ?? null;
       let saved = false;
@@ -2502,6 +2531,21 @@ function StoryPageContent() {
     );
   }
 
+  // The strip's "Finish it for me": the GM fills in what is left and goes to
+  // the setup card (docs/session-zero-fast-design.md 3.4).
+  function handleFinishSetup(): void {
+    if (turnInFlightRef.current || loading || netSession?.role === "guest") return;
+    void handleCustomInput(
+      SETUP_FINISH_LINE,
+      undefined,
+      undefined,
+      "freeform",
+      false,
+      undefined,
+      true,
+    );
+  }
+
   async function handleCustomInput(
     customText: string,
     playerComment?: string,
@@ -2514,6 +2558,8 @@ function StoryPageContent() {
     // is chosen means quick. It is written to the story object this turn
     // generates from, so the mode and the turn cannot disagree.
     setupMode?: "quick" | "full",
+    // "Finish it for me": written to the same object, the same way.
+    finishSetup: boolean = false,
   ) {
     if (!storyData) return;
     // One turn at a time, held until the outer onComplete (turnLock.ts): an
@@ -2528,6 +2574,10 @@ function StoryPageContent() {
           (storyData.sessionZeroActive && !storyData.setup?.mode
             ? "quick"
             : undefined));
+    const finishNow =
+      finishSetup &&
+      netSession?.role !== "guest" &&
+      storyData.sessionZeroActive === true;
 
     // Host in a networked room: don't generate on the host's own submit -
     // buffer it and wait for the rest of the table (see recordSeatInput).
@@ -2538,6 +2588,10 @@ function StoryPageContent() {
           mode: modeToSet,
           premadeFor: premadePlayerIds(storyData, setupRoster()),
         };
+      }
+      if (finishNow) {
+        storyData.setup = { ...storyData.setup, finish: true };
+        bufferedFinishRef.current = { storyId: storyDbId };
       }
       recordSeatInput({
         playerId: netSession.myLocalPlayerId,
@@ -2557,6 +2611,14 @@ function StoryPageContent() {
     // pop that left mechanical state (NPCs, stats, combat, etc.) intact.
     try {
       const snapshot = structuredClone(storyData);
+      // Undo takes the finish back with the turn that carried it.
+      if (
+        bufferedFinishRef.current?.storyId === storyDbId &&
+        snapshot.setup
+      ) {
+        delete snapshot.setup.finish;
+      }
+      bufferedFinishRef.current = null;
       undoStackRef.current = [...undoStackRef.current, snapshot].slice(
         -MAX_UNDO_STACK_SIZE,
       );
@@ -2580,6 +2642,9 @@ function StoryPageContent() {
 
     logger.action("User custom input", { customText });
 
+    if (finishNow) {
+      storyData.setup = { ...storyData.setup, finish: true };
+    }
     if (modeToSet) {
       // A sheet that exists now is a pre-made character: its owner skips the
       // per-character steps.
@@ -4044,10 +4109,11 @@ function StoryPageContent() {
   function requestPlayerAnswer(request: AskQuestionRequest) {
     return new Promise<AskQuestionAnswer | null>((resolve) => {
       askQuestionResolveRef.current = resolve;
-      // Party mode: questions for a player on a phone go to their phone.
-      const partyId = party.offerQuestion(request, (answer) =>
-        resolveAskQuestion(answer),
-      );
+      // Party mode: questions for a player on a phone go to their phone. A
+      // setup form stays on this screen: a phone takes 3 answers at most.
+      const partyId = request.setup
+        ? null
+        : party.offerQuestion(request, (answer) => resolveAskQuestion(answer));
       if (partyId) {
         partyQuestionRequestIdRef.current = partyId;
         return;
@@ -4178,6 +4244,11 @@ function StoryPageContent() {
           delete (storyData as unknown as Record<string, unknown>)[key];
         }
         Object.assign(storyData, snapshot);
+        // The setup answers given before the Stop stay.
+        const answered = turnSetupRef.current;
+        if (answered && answered.storyId === storyDbId) {
+          applyKeptSetup(storyData, answered.kept);
+        }
         undoStackRef.current = undoStackRef.current.slice(0, -1);
         persistUndoStack();
         setStoryData({ ...storyData });
@@ -4234,7 +4305,16 @@ function StoryPageContent() {
     const pending = interruptedTurn;
     forgetInterruptedTurn();
     if (!pending) return;
-    if (pending.mode === "new") void handleCustomInput(pending.text);
+    if (pending.mode === "new")
+      void handleCustomInput(
+        pending.text,
+        undefined,
+        undefined,
+        "freeform",
+        false,
+        undefined,
+        pending.text === SETUP_FINISH_LINE,
+      );
     else void handleRetry();
   }
 
@@ -4292,11 +4372,14 @@ function StoryPageContent() {
       const userChoiceContent = userChoicePart.content;
       const savedPlayerComment = userChoicePart.playerComment;
       const savedSpeakerIds = userChoicePart.speakerIds;
+      // Setup answers are not rerolled: Retry goes on at the next form.
+      const answeredSetup = pickKeptSetup(storyData);
 
       for (const key of Object.keys(storyData)) {
         delete (storyData as unknown as Record<string, unknown>)[key];
       }
       Object.assign(storyData, snapshot);
+      applyKeptSetup(storyData, answeredSetup);
 
       storyData.scene.parts.push({
         content: userChoiceContent,
@@ -5361,6 +5444,7 @@ function StoryPageContent() {
             onResetToCurrentPart={resetToCurrentPart}
             onOpenNote={handleOpenNote}
             onChooseSetupStyle={handleChooseSetupStyle}
+            onFinishSetup={handleFinishSetup}
             pendingUserChoice={pendingUserChoice}
             liveGMEntries={liveGMEntries}
             liveNarrationText={liveNarrationText}
@@ -5595,10 +5679,17 @@ function StoryPageContent() {
       {/* Ask-question tool: the GM asked one or more predefined-choice +
           free-text questions - generation is paused until answered/skipped */}
       <AskQuestionModal
-        request={askQuestionRequest}
+        request={askQuestionRequest?.setup ? null : askQuestionRequest}
         couchPlayers={storyData?.multiplayer?.couchPlayers}
         onAnswer={resolveAskQuestion}
         onSkipAll={() => resolveAskQuestion(null)}
+      />
+
+      {/* Session zero: the same pause, shown as one form (minimisable) */}
+      <SetupFormModal
+        request={askQuestionRequest?.setup ? askQuestionRequest : null}
+        couchPlayers={storyData?.multiplayer?.couchPlayers}
+        onAnswer={resolveAskQuestion}
       />
 
       {/* Session zero: the setup card (confirm_setup) - generation is paused
