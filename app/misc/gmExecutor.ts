@@ -9,6 +9,7 @@ import { isHiddenFromPlayerNote } from "./noteVisibility";
 import { authoredOpeningForStart } from "./presets";
 import {
   StoryData,
+  SetupAnswer,
   SceneChallenge,
   Combatant,
   CombatState,
@@ -225,8 +226,10 @@ import {
 import {
   getCreationProgress,
   getCreationSteps,
+  pickKeptSetup,
   setupParticipants,
   stepKind,
+  type KeptSetup,
   type MissingCreationStep,
 } from "./setupSteps";
 
@@ -929,6 +932,7 @@ export interface ManualRollAnswer {
 // the same order, or null if the whole batch was skipped/cancelled.
 export interface AskQuestionRequest {
   questions: AskQuestionItem[];
+  setup?: true; // asked during session zero
 }
 
 export interface AskQuestionAnswerItem {
@@ -936,10 +940,12 @@ export interface AskQuestionAnswerItem {
   selectedLabels?: string[]; // Every option picked, for a multi_select question
   customText?: string; // Free-text answer, if that's what was given instead
   skipped: boolean;
+  delegated?: boolean; // "You decide": left to the GM (setup forms)
 }
 
 export interface AskQuestionAnswer {
   answers: AskQuestionAnswerItem[]; // Same length/order as request.questions
+  finish?: true; // the player asked the GM to finish the setup
 }
 
 // A request to physically throw dice (e.g. via a 3D physics dice UI) and
@@ -978,6 +984,9 @@ export interface GMInteractionHandlers {
   requestSetupConfirmation?: (
     request: SetupConfirmationRequest
   ) => Promise<SetupConfirmationAnswer>;
+  // What must survive a Stop or a crash, after an answered setup question
+  // (docs/session-zero-fast-design.md 3.7).
+  onSetupAnswered?: (kept: KeptSetup) => void;
 }
 
 export interface GMExecutionResult {
@@ -1327,6 +1336,15 @@ export async function executeGMTools(
               conceptDone: true,
               questionsAsked: (modified.setup?.questionsAsked ?? 0) + 1,
             };
+          }
+          // Told before any later tool runs, so a Stop or a crash in the rest
+          // of the batch keeps the answers. A Stop during the pause does not.
+          if (
+            modified.sessionZeroActive === true &&
+            !signal?.aborted &&
+            (result.success || (modified.setup?.finish && !storyData.setup?.finish))
+          ) {
+            interaction.onSetupAnswered?.(pickKeptSetup(modified));
           }
           break;
         case "opposed_formula":
@@ -2664,49 +2682,133 @@ async function executeAskForRoll(
   };
 }
 
+/** Most questions one `ask_question` call may carry, in play and in setup. */
+const MAX_PLAY_QUESTIONS = 3;
+const MAX_SETUP_QUESTIONS = 12;
+
+/** How a "You decide" answer is stored and shown. */
+const DELEGATED_ANSWER = "You decide";
+
+/** What the GM reads for a "You decide" answer. */
+const DELEGATED_LINE =
+  'you decide: choose something that fits, and mark it "(chosen for you)" on the sheet';
+
+/** The player a setup question is for: the solo player, or its target. */
+function setupTarget(
+  question: AskQuestionItem,
+  people: { id: string; name: string }[]
+): { id: string; name: string } | undefined {
+  if (people.length === 1) return people[0];
+  const wanted = (question.target_player_name ?? "").trim().toLowerCase();
+  return people.find((p) => p.name.trim().toLowerCase() === wanted);
+}
+
+/**
+ * Step by step asks a whole form per call: the (step, player) pairs of the
+ * current form this call leaves out, and the player steps it carries from
+ * outside it. Null when the call is fine as it is.
+ */
+function formProblem(
+  story: StoryData,
+  questions: AskQuestionItem[],
+  setupPlayers?: { id: string; name: string }[]
+): { key: string; text: string } | null {
+  const form = getCreationProgress(story, setupPlayers).form;
+  if (!form || story.setup?.refusedForm === form.key) return null;
+  const steps = getCreationSteps(story, setupPlayers);
+  const people = setupParticipants(story, setupPlayers);
+  const tagged = questions.flatMap((q) => {
+    const step = steps.find((s) => s.id === q.setup_step?.trim());
+    return step ? [{ step, who: step.scope === "player" ? setupTarget(q, people) : undefined }] : [];
+  });
+  if (tagged.length === 0) return null;
+
+  const missing = form.items.filter(
+    (m) =>
+      !tagged.some(
+        (t) => t.step.id === m.step.id && (m.step.scope === "table" || t.who?.id === m.playerId)
+      )
+  );
+  const outside = [
+    ...new Set(
+      tagged
+        .filter(
+          (t) =>
+            t.step.scope === "player" &&
+            !form.items.some((m) => m.step.id === t.step.id && (!t.who || m.playerId === t.who.id))
+        )
+        .map((t) => (t.who ? `${t.step.id} (${t.who.name})` : t.step.id))
+    ),
+  ];
+  if (missing.length === 0 && outside.length === 0) return null;
+  const parts: string[] = [];
+  if (missing.length > 0) parts.push(`Left out: ${missing.map(stepRef).join(", ")}.`);
+  if (outside.length > 0) parts.push(`Not part of this form: ${outside.join(", ")}.`);
+  return {
+    key: form.key,
+    text: `One call holds the whole next form: ${form.items.map(stepRef).join(", ")}. ${parts.join(" ")}${
+      people.length > 1 ? " Every player step needs target_player_name." : ""
+    }`,
+  };
+}
+
 /**
  * Session zero's questions, set up by code rather than by the model
  * (gm-prompt-plan slice 3): an item tagged with a creative step gets
- * `allow_custom: true` whatever the model sent, and in full mode the first
- * item under each known tag must carry an `intro` or the call is refused
- * (`error`) before the player sees anything. Untagged items and items under an
+ * `allow_custom: true` whatever the model sent, a lines-and-veils item gets
+ * `no_delegate`, and in full mode the first item under each known tag must
+ * carry an `intro` and the call must hold the current form, or it is refused
+ * (`error`) before the player sees anything. A form is refused only once
+ * (`refusedForm`, which the caller stores). Untagged items and items under an
  * unknown tag are left alone. Never mutates its input.
  */
 export function prepareSetupQuestions(
   story: StoryData,
   questions: AskQuestionItem[],
   setupPlayers?: { id: string; name: string }[]
-): { questions: AskQuestionItem[]; error?: string } {
+): { questions: AskQuestionItem[]; error?: string; refusedForm?: string } {
   const steps = getCreationSteps(story, setupPlayers);
   const fullMode = story.setup?.mode === "full";
   const seenTags = new Set<string>();
   const missingIntro: string[] = [];
-  const prepared = questions.map((q) => {
+  const prepared = questions.map((raw) => {
+    // The engine alone decides what cannot be delegated.
+    const q = { ...raw };
+    delete q.no_delegate;
     const tag = q.setup_step?.trim() ?? "";
     const step = tag ? steps.find((s) => s.id === tag) : undefined;
     if (!step) return q;
+    if (step.id === "tone_safety") q.no_delegate = true;
     if (fullMode && !seenTags.has(tag)) {
       seenTags.add(tag);
       if (!q.intro?.trim()) missingIntro.push(tag);
     }
-    return stepKind(step) === "creative" && q.allow_custom !== true
-      ? { ...q, allow_custom: true }
-      : q;
+    if (stepKind(step) === "creative") q.allow_custom = true;
+    return q;
   });
+  const form =
+    fullMode && !story.setup?.finish ? formProblem(story, questions, setupPlayers) : null;
+  const errors: string[] = [];
+  if (form) errors.push(form.text);
   if (missingIntro.length > 0) {
-    return {
-      questions: prepared,
-      error: `[ERROR: Step-by-step setup needs an \`intro\` on the first question of each setup step: one or two sentences on what is being chosen and why it matters. Missing for: ${missingIntro.join(", ")}. Nothing was asked; ask again with the intro.]`,
-    };
+    errors.push(
+      `Step-by-step setup needs an \`intro\` on the first question of each setup step: one or two sentences on what is being chosen and why it matters. Missing for: ${missingIntro.join(", ")}.`
+    );
   }
-  return { questions: prepared };
+  if (errors.length === 0) return { questions: prepared };
+  return {
+    questions: prepared,
+    error: `[ERROR: ${errors.join(" ")} Nothing was asked; ask again.]`,
+    ...(form ? { refusedForm: form.key } : {}),
+  };
 }
 
 /**
  * Execute ask_question: pause the GM loop and wait for the player(s) to
- * answer one or more questions (predefined option, free text, or skipped).
- * The injected `interaction.requestPlayerAnswer` handler resolves with one
- * answer per question, or null if the whole batch was skipped/cancelled.
+ * answer one or more questions (predefined option, free text, skipped or, in
+ * setup, left to the GM). The injected `interaction.requestPlayerAnswer`
+ * handler resolves with one answer per question, or null if the whole batch
+ * was skipped/cancelled.
  */
 async function executeAskQuestion(
   toolCallId: string,
@@ -2724,44 +2826,47 @@ async function executeAskQuestion(
       skipped: true,
     })),
   };
+  const refuse = (contextForStory: string): GMToolResult => ({
+    toolName: "ask_question",
+    toolCallId,
+    success: false,
+    result: emptyResult,
+    contextForStory,
+  });
 
   if (!interaction.requestPlayerAnswer) {
-    return {
-      toolName: "ask_question",
-      toolCallId,
-      success: false,
-      result: emptyResult,
-      contextForStory:
-        "[ERROR: Can't ask the player questions right now - proceed and narrate your best judgment instead.]",
-    };
+    return refuse(
+      "[ERROR: Can't ask the player questions right now - proceed and narrate your best judgment instead.]"
+    );
+  }
+
+  const inSetup = storyData?.sessionZeroActive === true;
+  const limit = inSetup ? MAX_SETUP_QUESTIONS : MAX_PLAY_QUESTIONS;
+  if (params.questions.length > limit) {
+    return refuse(
+      `[ERROR: ${params.questions.length} questions in one call; the most is ${limit}. Nothing was asked.]`
+    );
   }
 
   let questions = params.questions;
-  if (storyData && storyData.sessionZeroActive === true) {
+  if (storyData && inSetup) {
     const prepared = prepareSetupQuestions(storyData, questions, setupPlayers);
     if (prepared.error) {
-      return {
-        toolName: "ask_question",
-        toolCallId,
-        success: false,
-        result: emptyResult,
-        contextForStory: prepared.error,
-      };
+      if (prepared.refusedForm) {
+        storyData.setup = { ...storyData.setup, refusedForm: prepared.refusedForm };
+      }
+      return refuse(prepared.error);
     }
     questions = prepared.questions;
   }
 
-  const answer = await interaction.requestPlayerAnswer({ questions });
+  const answer = await interaction.requestPlayerAnswer({
+    questions,
+    ...(inSetup ? { setup: true as const } : {}),
+  });
 
   if (answer === null) {
-    return {
-      toolName: "ask_question",
-      toolCallId,
-      success: false,
-      result: emptyResult,
-      contextForStory:
-        "[Player skipped answering. Proceed using your best judgment.]",
-    };
+    return refuse("[Player skipped answering. Proceed using your best judgment.]");
   }
 
   const answers = questions.map((q, i) => {
@@ -2769,7 +2874,11 @@ async function executeAskQuestion(
     let text = "";
     // How the answer reads in the GM's context: every pick quoted.
     let shown = "";
-    if (item && !item.skipped) {
+    const delegated = !!item?.delegated && !q.no_delegate;
+    if (delegated) {
+      text = DELEGATED_ANSWER;
+      shown = DELEGATED_LINE;
+    } else if (item && !item.skipped && !item.delegated) {
       const picks = q.multi_select ? validPicks(q, item) : [];
       if (picks.length > 0) {
         const custom = item.customText?.trim();
@@ -2787,6 +2896,7 @@ async function executeAskQuestion(
       answer: text,
       skipped: !text,
       shown,
+      delegated,
     };
   });
 
@@ -2800,10 +2910,17 @@ async function executeAskQuestion(
   ].join("\n");
 
   // Session zero: count the answered creation step and say where setup stands.
-  const progressNote =
-    storyData && storyData.sessionZeroActive === true
-      ? recordCreationSteps(storyData, params.questions, answers, setupPlayers)
-      : "";
+  let progressNote = "";
+  if (storyData && inSetup) {
+    // Before recording: it decides which steps are still required.
+    if (answer.finish) storyData.setup = { ...storyData.setup, finish: true };
+    progressNote = recordCreationSteps(storyData, questions, answers, setupPlayers);
+    if (answer.finish) {
+      progressNote = [progressNote, "[Setup: The player asked you to finish the setup]"]
+        .filter(Boolean)
+        .join("\n");
+    }
+  }
 
   return {
     toolName: "ask_question",
@@ -2830,20 +2947,36 @@ function stepRef(m: MissingCreationStep): string {
 }
 
 /**
+ * `answers` with `entry` merged into any earlier one for the same step and
+ * player: the same question asked again replaces its answer, another question
+ * is added, so a step asked over two calls loses nothing.
+ */
+function withAnswer(answers: SetupAnswer[], entry: SetupAnswer): SetupAnswer[] {
+  const old = answers.find((a) => a.step === entry.step && a.playerId === entry.playerId);
+  if (!old) return [...answers, entry];
+  const key = (q: string) => q.trim().toLowerCase();
+  const asked = new Set(entry.items.map((i) => key(i.question)));
+  const items = [...old.items.filter((i) => !asked.has(key(i.question))), ...entry.items];
+  const merged: SetupAnswer = { ...old, ...entry, items };
+  if (items.some((i) => i.answer === DELEGATED_ANSWER)) merged.delegated = true;
+  else delete merged.delegated;
+  return answers.map((a) => (a === old ? merged : a));
+}
+
+/**
  * Records the creation steps an answered ask_question covered, on the working
  * copy (docs/session-zero-detail-design.md 3.2), and returns the line the GM
- * reads: what was recorded and what is next. Each tag counts only when every
- * item carrying it was answered and, for a player step, the engine can name
- * the player (the question's target, or solo). Table steps may be batched, and
- * in quick mode so may anything; in full mode a player step (the per-character
- * build) is asked one at a time, so a call mixing it with other tags records
- * the table tags and refuses the player ones. Returns "" when no question
- * carried a tag.
+ * reads: what was recorded and what is next. Items are grouped by step and,
+ * for a player step, by the player they are for (the question's target, or
+ * solo), so a form's answers all count however they were batched. A step is
+ * covered only when every item of its group was answered; what was answered is
+ * kept in `setup.answers` either way. Returns "" when no question carried a
+ * tag.
  */
 function recordCreationSteps(
   story: StoryData,
   questions: AskQuestionItem[],
-  answers: { skipped: boolean }[],
+  answers: { answer: string; skipped: boolean; delegated: boolean }[],
   setupPlayers?: { id: string; name: string }[]
 ): string {
   const tagged = questions
@@ -2851,17 +2984,16 @@ function recordCreationSteps(
     .filter((x) => x.tag);
   if (tagged.length === 0) return "";
 
-  const tags = [...new Set(tagged.map((x) => x.tag))];
   const steps = getCreationSteps(story, setupPlayers);
   const people = setupParticipants(story, setupPlayers);
-  const fullMode = story.setup?.mode === "full";
 
   const prev = story.setup?.covered ?? { table: [], players: {} };
   const covered = { table: [...prev.table], players: { ...prev.players } };
+  let kept = story.setup?.answers ?? [];
   const recordedList: string[] = [];
   const notes: string[] = [];
 
-  for (const tag of tags) {
+  for (const tag of new Set(tagged.map((x) => x.tag))) {
     const mine = tagged.filter((x) => x.tag === tag);
     const step = steps.find((s) => s.id === tag);
     if (!step) {
@@ -2870,55 +3002,54 @@ function recordCreationSteps(
       );
       continue;
     }
-    if (fullMode && tags.length > 1 && step.scope === "player") {
-      notes.push(
-        `${tag} not recorded - this call carried ${tags.length} different setup_step tags (${tags.join(", ")}). Ask one setup step at a time.`
-      );
-      continue;
+    const groups = new Map<{ id: string; name: string } | undefined, typeof mine>();
+    for (const x of mine) {
+      const who = step.scope === "player" ? setupTarget(x.q, people) : undefined;
+      groups.set(who, [...(groups.get(who) ?? []), x]);
     }
-    if (mine.some((x) => answers[x.i]?.skipped !== false)) {
-      notes.push(`${tag} not recorded - the player skipped it. Ask it again.`);
-      continue;
+    for (const [who, items] of groups) {
+      const given = items.filter((x) => answers[x.i]?.skipped === false);
+      if (given.length > 0) {
+        kept = withAnswer(kept, {
+          step: step.id,
+          ...(who ? { playerId: who.id, player: who.name } : {}),
+          items: given.map((x) => ({
+            question: x.q.question,
+            answer: answers[x.i].answer,
+          })),
+          ...(given.some((x) => answers[x.i].delegated) ? { delegated: true as const } : {}),
+        });
+      }
+      if (step.scope === "player" && !who) {
+        notes.push(
+          `${tag} not recorded - say which player it is for with target_player_name on every ${tag} question (${people.map((p) => p.name).join(", ")}).`
+        );
+        continue;
+      }
+      const ref = who ? `${step.id} (${who.name})` : step.id;
+      if (given.length < items.length) {
+        notes.push(`${ref} not recorded - the player skipped it. Ask it again.`);
+        continue;
+      }
+      if (!who) {
+        if (!covered.table.includes(step.id)) covered.table.push(step.id);
+      } else {
+        const have = covered.players[who.id] ?? [];
+        covered.players[who.id] = have.includes(step.id) ? have : [...have, step.id];
+      }
+      recordedList.push(ref);
     }
-    if (step.scope === "table") {
-      if (!covered.table.includes(step.id)) covered.table.push(step.id);
-      recordedList.push(step.id);
-      continue;
-    }
-    let who: { id: string; name: string } | undefined;
-    if (people.length === 1) {
-      who = people[0];
-    } else {
-      const named = new Set(
-        mine.map((x) =>
-          people.find(
-            (p) =>
-              p.name.trim().toLowerCase() ===
-              (x.q.target_player_name ?? "").trim().toLowerCase()
-          )?.id
-        )
-      );
-      const id = named.size === 1 ? [...named][0] : undefined;
-      who = people.find((p) => p.id === id);
-    }
-    if (!who) {
-      notes.push(
-        `${tag} not recorded - say which player it is for with target_player_name on every ${tag} question (${people.map((p) => p.name).join(", ")}).`
-      );
-      continue;
-    }
-    const have = covered.players[who.id] ?? [];
-    covered.players[who.id] = have.includes(step.id) ? have : [...have, step.id];
-    recordedList.push(`${step.id} (${who.name})`);
   }
 
+  if (kept.length > 0) story.setup = { ...story.setup, answers: kept };
   if (recordedList.length === 0) return `[Setup: nothing recorded - ${notes.join(" ")}]`;
 
   story.setup = { ...story.setup, covered };
-  const progress = getCreationProgress(story, setupPlayers);
-  const next = progress.missing[0];
-  const tail = next
-    ? `Next: ${stepRef(next)}.`
+  const form = getCreationProgress(story, setupPlayers).form;
+  const tail = form
+    ? // With the hints: the prompt's block is built once per turn, so this
+      // is where the turn's later forms are explained.
+      `Next: ${form.items.map(stepRef).join(", ")}. ${[...new Set(form.items.map((m) => `${m.step.id}: ${m.step.hint}`))].join(" ")}`
     : story.setup?.mode === "full"
       ? "Every step is covered: write the sheet and build the campaign."
       : "Every required step is covered.";
@@ -4690,7 +4821,7 @@ async function executeConfirmSetup(
     return make(
       false,
       "refused",
-      `[ERROR: Not yet: you haven't asked ${parts.join("; ")}. Ask the next one with ask_question (setup_step "${progress.creation.missing[0].step.id}"), one step per call, then call confirm_setup.]`
+      `[ERROR: Not yet: you haven't asked ${parts.join("; ")}. Ask the next form in one ask_question call (${(progress.creation.form?.items ?? []).map(stepRef).join(", ")}), then call confirm_setup.]`
     );
   }
   const missing: string[] = [];

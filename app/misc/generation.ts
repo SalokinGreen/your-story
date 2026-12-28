@@ -205,6 +205,8 @@ import {
   getEffectiveNarrationEffort,
   applyTierEscalation,
   TOP_TIER,
+  atMostEffort,
+  SETUP_LIGHT_EFFORT,
 } from "@/app/misc/reasoningTiers";
 import {
   isPlanAwaitingNextBeat,
@@ -218,7 +220,7 @@ import {
 } from "@/app/misc/campaignPlan";
 import { getCustomModelIfUUID, CustomModel } from "@/app/misc/user_settings";
 import { rollGateMessage } from "@/app/misc/gateMessages";
-import { setupParticipants } from "@/app/misc/setupSteps";
+import { setupParticipants, type KeptSetup } from "@/app/misc/setupSteps";
 
 // ============================================================
 // TYPES
@@ -688,6 +690,9 @@ export interface GenerationCallbacks {
   // part it is building; the picture settles in the background and the card
   // finds it by the ref's id. Cleared again by onObserverReset's page handler.
   onSceneImageRequested?: (ref: SceneImageRef) => void;
+  // Session zero: an answered setup question, with what must survive a Stop
+  // or a crash (docs/session-zero-fast-design.md 3.7).
+  onSetupAnswered?: (kept: KeptSetup) => void;
   // Fired when the observer ran in the BACKGROUND (see generateStoryTurn's
   // resetPossible gate) and found flags it could not fix, after the turn had
   // already completed and handed control back to the player. Advisory only.
@@ -1020,6 +1025,12 @@ function parseChoices(content: string): Choice[] {
 // attempt, then fail open (accept the turn, keep the flag attached for
 // display) rather than risk looping the player forever.
 const MAX_OBSERVER_RESETS = 1;
+
+/**
+ * A session-zero turn's rounds that make progress are not counted against the
+ * player's round limit, up to this many in all.
+ */
+const SETUP_ROUND_CEILING = 40;
 
 /** The GM round limit for Antigravity (docs/agy-implementation-plan.md). */
 const AGY_MAX_ROUNDS = 25;
@@ -3099,6 +3110,50 @@ async function generateStoryTurnOnce(
         // True once the gate's prompts ran out (or the round limit hit with no
         // progress): the turn ends on the engine line, with no narration.
         let setupGateExhausted = false;
+        // Faster setup (docs/session-zero-fast-design.md 3.5): a round that
+        // only asks questions thinks less, on the same model. "confirm" keeps
+        // the full effort: the campaign counts as ready from its first part,
+        // so the GM may still be writing the rest. So does everything after a
+        // rejected round.
+        const capSetupEffort = (effort: ReasoningEffort): ReasoningEffort => {
+          if (
+            !sessionZeroTurn ||
+            startGameSucceededThisTurn ||
+            setupPrompts > 0 ||
+            isAgyModel(gmModel)
+          ) {
+            return effort;
+          }
+          const next = getSetupProgress(storyData, options.setupPlayers).next;
+          const asking = next === "interview" || next === "concept";
+          return asking ? atMostEffort(effort, SETUP_LIGHT_EFFORT) : effort;
+        };
+        // One Debug Logs line per setup round, so the wait can be measured:
+        // the model's time and the players' time.
+        let setupTiming: {
+          round: number;
+          effort: ReasoningEffort;
+          aiMs: number;
+          playerMs: number;
+        } | null = null;
+        let setupRequestStartedAt = 0;
+        const logSetupTiming = () => {
+          if (setupTiming) logger.action("Setup round timing", { ...setupTiming });
+          setupTiming = null;
+        };
+        const timedPause = <A extends unknown[], R>(
+          fn: ((...args: A) => Promise<R>) | undefined,
+        ): ((...args: A) => Promise<R>) | undefined =>
+          fn
+            ? async (...args: A) => {
+                const from = Date.now();
+                try {
+                  return await fn(...args);
+                } finally {
+                  if (setupTiming) setupTiming.playerMs += Date.now() - from;
+                }
+              }
+            : undefined;
         // Until start_game succeeds, a session-zero turn's prose is held back
         // from every live callback (the feed, the guest broadcast, read-aloud):
         // the gate may still reject it, and streamed text cannot be taken
@@ -3273,6 +3328,7 @@ async function generateStoryTurnOnce(
         if (turnDrawer) pushDrawerNames(storyData, turnDrawer.names);
 
         gmRoundLoop: while (gmRound < MAX_GM_ROUNDS && !isComplete) {
+          logSetupTiming();
           gmRound++;
 
           // Consume this round's forced tool_choice (if the M2 gate set one
@@ -3290,7 +3346,7 @@ async function generateStoryTurnOnce(
             storyData.reasoningTierState?.currentTier ?? SCENE_BASELINE_TIER,
           );
           gmModel = roundTier.modelKey;
-          gmReasoningEffort = roundTier.reasoningEffort;
+          gmReasoningEffort = capSetupEffort(roundTier.reasoningEffort);
           // A turn that moves to Antigravity part way gets its limit too.
           if (isAgyModel(gmModel)) MAX_GM_ROUNDS = Math.max(MAX_GM_ROUNDS, AGY_MAX_ROUNDS);
           logger.action(`GM stage round ${gmRound}`, {
@@ -3415,6 +3471,15 @@ async function generateStoryTurnOnce(
                 : {}),
             });
 
+          if (sessionZeroTurn && !startGameSucceededThisTurn) {
+            setupTiming = {
+              round: gmRound,
+              effort: gmReasoningEffort,
+              aiMs: 0,
+              playerMs: 0,
+            };
+            setupRequestStartedAt = Date.now();
+          }
           let gmResponse = await providerFetch(
             "/api/generate-stream",
             buildGmRequestBody(gmModel, gmReasoningEffort),
@@ -3446,7 +3511,10 @@ async function generateStoryTurnOnce(
                 },
               );
               gmModel = fallbackResolved.modelKey;
-              gmReasoningEffort = fallbackResolved.reasoningEffort;
+              gmReasoningEffort = capSetupEffort(
+                fallbackResolved.reasoningEffort,
+              );
+              if (setupTiming) setupTiming.effort = gmReasoningEffort;
               storyData.reasoningTierState = {
                 ...getTierState(storyData),
                 currentTier: fallbackResolved.tier,
@@ -3589,6 +3657,9 @@ async function generateStoryTurnOnce(
           };
 
           logger.action(`GM stage round ${gmRound} raw response`, gmResult);
+          if (setupTiming) {
+            setupTiming.aiMs = Date.now() - setupRequestStartedAt;
+          }
 
           // Length diagnostic: distinguish "the model chose to write long"
           // (finishReason "stop"/"end_turn" - a verbosity/prompt problem) from
@@ -3857,12 +3928,19 @@ async function generateStoryTurnOnce(
                 token,
               },
               {
-                requestManualRoll: beforePausing(callbacks.onAskForRoll),
-                requestDiceThrow: beforePausing(callbacks.onRequestDiceThrow),
-                requestPlayerAnswer: beforePausing(callbacks.onAskQuestion),
-                requestSetupConfirmation: beforePausing(
-                  callbacks.onRequestSetupConfirmation,
+                requestManualRoll: beforePausing(
+                  timedPause(callbacks.onAskForRoll),
                 ),
+                requestDiceThrow: beforePausing(
+                  timedPause(callbacks.onRequestDiceThrow),
+                ),
+                requestPlayerAnswer: beforePausing(
+                  timedPause(callbacks.onAskQuestion),
+                ),
+                requestSetupConfirmation: beforePausing(
+                  timedPause(callbacks.onRequestSetupConfirmation),
+                ),
+                onSetupAnswered: callbacks.onSetupAnswered,
               },
               {
                 imageJobs: options.imageToolContext,
@@ -3921,6 +3999,7 @@ async function generateStoryTurnOnce(
             // a game that started.
             if (sessionZeroTurn && setupHashesBefore) {
               const startedBeforeBatch = startGameSucceededThisTurn;
+              let roundWroteSetup = false;
               for (const r of gmExecution.results) {
                 // A card the player answered (changes, closed) is progress
                 // too, or closing it would re-open it; only a refusal and a
@@ -3974,7 +4053,28 @@ async function generateStoryTurnOnce(
                   after.campaignHash !== setupHashesBefore.campaignHash
                 ) {
                   setupProgressThisTurn = true;
+                  roundWroteSetup = true;
                 }
+              }
+              // A round that moved setup on (an answered question, a sheet or
+              // campaign part written) does not count against the round limit,
+              // up to a hard ceiling. Per round: the turn's sticky progress
+              // flag would also excuse reads and refused calls.
+              const roundMadeProgress =
+                roundWroteSetup ||
+                gmExecution.results.some(
+                  (r) => r.success && r.toolName === "ask_question",
+                );
+              const roundCeiling = Math.max(
+                SETUP_ROUND_CEILING,
+                options.maxToolLoops || 0,
+              );
+              if (
+                roundMadeProgress &&
+                !startGameSucceededThisTurn &&
+                MAX_GM_ROUNDS < roundCeiling
+              ) {
+                MAX_GM_ROUNDS++;
               }
             }
 
@@ -4550,6 +4650,8 @@ async function generateStoryTurnOnce(
             break;
           }
         }
+
+        logSetupTiming();
 
         // The loop ended before a prose-only round answered the re-ask (the
         // round limit, or the re-ask round's tools ran last): settle it with

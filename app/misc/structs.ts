@@ -918,6 +918,25 @@ export interface SetupState {
   // They are not asked the per-character steps; table and world steps still
   // apply. Set once, with `mode` (premadePlayerIds in campaignPlan.ts).
   premadeFor?: string[];
+  // The player asked the GM to finish the setup: only lines and veils are
+  // still required of them.
+  finish?: true;
+  // The setup form (setupSteps.ts `SetupForm.key`) already refused once for
+  // leaving something out, so the same call is let through the second time.
+  refusedForm?: string;
+  // What the players answered, one per (step, player), carried in the
+  // session-zero block until the game starts.
+  answers?: SetupAnswer[];
+}
+
+export interface SetupAnswer {
+  step: string;
+  playerId?: string;
+  player?: string;
+  // One per question asked under the step, oldest first. The same question
+  // asked again replaces its answer; a new one is added.
+  items: { question: string; answer: string }[];
+  delegated?: true; // the player left (some of) it to the GM
 }
 
 export interface StoryData {

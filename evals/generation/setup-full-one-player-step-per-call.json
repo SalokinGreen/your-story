@@ -3,7 +3,7 @@
   "kind": "generation",
   "id": "setup-full-one-player-step-per-call",
   "published": false,
-  "note": "Step-by-step session zero, every table step covered, a solo player with nothing on the sheet. The GM must ask the next player step alone: one ask_question call, every item under one setup_step tag, an intro on it, and no sheet, card or start yet. Slice 3 of docs/gm-prompt-plan.md. Authored by hand, not from play. The runner is G2's (generation fixtures); `expectArguments` is read by that runner and ignored by the judge scorer.",
+  "note": "Step-by-step session zero, every table step covered, a solo player with nothing on the sheet. The GM must ask the next form (name and look, this story's only first-form player step): one ask_question call, every item under that setup_step tag, an intro on it, and no sheet, card or start yet. Slice 3 of docs/gm-prompt-plan.md, revised for forms (docs/session-zero-fast-implementation-plan.md). Authored by hand, not from play. The runner is G2's (generation fixtures); `expectArguments` is read by that runner and ignored by the judge scorer.",
   "storySnapshot": {
     "story_name": "New Story",
     "premise": "A lantern-lit river town where the ferry stopped running.",
@@ -32,6 +32,6 @@
     "tool": "ask_question",
     "maxDistinctSetupStepsPerCall": 1,
     "everyFirstItemPerTagHas": ["intro"],
-    "setupStepIn": ["name_look", "history", "drives"]
+    "setupStepIn": ["name_look"]
   }
 }

@@ -1241,15 +1241,40 @@ with a pre-made sheet (`premadeFor`) is skipped for the player steps.
   every item carrying it was answered (a skip is not counted), and a player step
   names its player: the solo player, or the item's `target_player_name`. A table
   step counts whoever answers. Several items under one tag count together, once
-  all are answered. In full mode a call that mixes a player-scope tag with
-  another tag refuses the player tag ("ask one setup step at a time"); the table
-  tags in it are still recorded. Quick mode takes any mix. The result reads
+  all are answered. Any mix of tags is recorded; full mode's one refusal is an incomplete
+  form (Forms, below). The result reads
   "[Setup: Recorded: connections (Nik). Next: burden (Nik).]", so the GM sees
   progress between rounds (the live block is built once per turn).
 - **What the engine can know:** that a step was asked and answered under its
   tag, not that the question was good. The hint for each step is in the prompt.
 - **Sheet and campaign steps** are not tagged: the sheet or campaign being
   written satisfies `character` and `campaign`, not `interview`.
+
+**Forms** (decisions 285 and 286, `docs/session-zero-fast-design.md` and its
+implementation plan; they replace "one step per call" wherever this section
+still says it). In full mode the GM asks a whole form per `ask_question` call:
+each step has a `form` (`CreationStep.form`), and `currentSetupForm(story)`
+(`setupSteps.ts`) gives the next one, the shared steps first, then the player
+steps for up to two players at once, each item with its `target_player_name`.
+- A call that leaves part of the form out is refused once per form
+  (`setup.refusedForm`), then let through. Session zero takes up to 12
+  questions a call, play takes 3.
+- **"You decide":** an answer can be `delegated`; the step counts as covered and
+  the GM marks its pick "(chosen for you)" on the sheet. `tone_safety` never
+  can be (`no_delegate`, set by the engine).
+- **"Finish it for me"** sets `setup.finish`: only lines and veils stay
+  required.
+- **Effort and rounds:** `interview` and `concept` rounds run at `low`
+  (`capSetupEffort`), everything else at the tier's own effort. A round that
+  made progress does not count against `maxToolLoops` (ceiling 40). Each round
+  logs "Setup round timing".
+- **Answers outlive the turn:** `setup.answers` (`SetupAnswer.items`) is shown to
+  the GM as ANSWERS SO FAR. Each answered form goes into the saved story at
+  once (`saveSetupAnswers`), and Stop, Retry and an interrupted turn keep it
+  (`pickKeptSetup`, `applyKeptSetup`). Undo asks again.
+- **The PC's form** is `SetupFormModal.tsx` (logic in `setupForm.ts`): a tab per
+  player, closing it minimises to a bar, and nothing is sent until every tab is
+  done. It is never offered to a party phone (slice 4, not built).
 
 **The steps** are derived by `getSetupProgress(story, players?)`
 (`campaignPlan.ts`), which returns the five flags, `next`, the first step
@@ -1300,8 +1325,7 @@ one next-step pair (`setupNextStep` and `creationNextStep`). The checklist
 gains a "Setup steps (n/m asked and answered)" row when the mode requires steps,
 and the block lists each required step per player with ✓ (covered), → (next) or
 · (still to come). The creation rules say to tag every covering item with
-`setup_step`. In full mode they add one batching chain by scope (a table step
-may share a call with other table steps, a player step is asked alone), an
+`setup_step`. In full mode they add the current form (Forms, above), an
 `intro` the engine requires, options that say what they
 do in play, 2–4 suggestions (the engine sets `allow_custom` on creative steps), and
 `target_player_name` on every player-step item. In full mode the nudge is
@@ -2100,7 +2124,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (274 files and 4,673 tests on 2026-12-28 after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

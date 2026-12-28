@@ -54,18 +54,19 @@ describe("the tagging rule and the step list", () => {
     expect(quick).toContain("`setup_step`");
     expect(quick).toContain("setting, tone and tone_safety");
     expect(quick).toContain("- setting: →");
-    expect(quick).toContain("- tone: ·");
-    expect(quick).toContain("NEXT STEP TO ASK: setting");
+    // Quick setup is one form: all three are next.
+    expect(quick).toContain("- tone: →");
+    expect(quick).toContain("NEXT FORM TO ASK, in one ask_question call:\n- setup_step \"setting\"");
     // Quick setup is not walked step by step.
-    expect(quick).not.toContain("Batching, by scope");
+    expect(quick).not.toContain("Ask by form");
     expect(quick).toContain("MODE: quick setup");
 
     const full = buildSessionZeroBlock(story({ mode: "full" }));
     expect(full).toContain("TAGGING");
-    expect(full).toContain("Batching, by scope");
+    expect(full).toContain("Ask by form");
   });
 
-  it("full mode lists every step with ✓, → and · and the next step's hint", () => {
+  it("full mode lists every step with ✓, → and · and the next form's hints", () => {
     const s = story(
       { mode: "full", covered: { table: ["setting", "tone", "style", "tone_safety", "campaign"], players: { solo: ["kind"] } } },
       [BB],
@@ -73,10 +74,10 @@ describe("the tagging rule and the step list", () => {
     const block = buildSessionZeroBlock(s);
     expect(block).toContain("- setting: ✓");
     expect(block).toContain("- kind: Nik ✓");
-    expect(block).toContain("- archetype: Nik →");
+    expect(block).toContain("- archetype: Nik ·");
     expect(block).toContain("- stats: Nik ·");
-    expect(block).toContain("- drives: Nik ·");
-    expect(block).toContain("NEXT STEP TO ASK: archetype (Nik).");
+    expect(block).toContain("- drives: Nik →");
+    expect(block).toContain("- setup_step \"path\" for Nik: ");
     expect(block).toContain("Setup steps (6/17 asked and answered)");
     // The rules for asking.
     expect(block).toContain("Always give `intro`");

@@ -616,11 +616,17 @@ export function setupGateMessage(
   }
   switch (next) {
     case "interview": {
-      const m = creation?.missing[0];
-      if (!m) {
+      const form = creation?.form;
+      if (!form) {
         return `${head} Next step: ask the player the next setup question with ask_question, tagged with its setup_step.`;
       }
-      return `${head} Next step: ask ${describeMissing(m)} with ask_question, tagged setup_step "${m.step.id}"${m.player && opts.multiPlayer ? ` and target_player_name "${m.player}"` : ""}, with an intro. ${m.step.hint} Do not call confirm_setup yet.`;
+      const items = form.items.map(
+        (m) =>
+          `${describeMissing(m)} [setup_step "${m.step.id}"${m.player && opts.multiPlayer ? `, target_player_name "${m.player}"` : ""}]`,
+      );
+      // A hint two players share is written once.
+      const hints = [...new Set(form.items.map((m) => `${m.step.label}: ${m.step.hint}`))];
+      return `${head} Next step: ask the whole next form in one ask_question call, with an intro for each step: ${items.join("; ")}. ${hints.join(" ")} Do not call confirm_setup yet.`;
     }
     case "concept":
       return `${head} Next step: ask the player your setup questions with ask_question (their answers set the concept), then continue.`;

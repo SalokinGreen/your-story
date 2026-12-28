@@ -261,6 +261,22 @@ export function atLeastEffort(
     : floor;
 }
 
+/** The lower of two efforts, by REASONING_EFFORTS order. */
+export function atMostEffort(
+  effort: ReasoningEffort,
+  cap: ReasoningEffort,
+): ReasoningEffort {
+  return REASONING_EFFORTS.indexOf(effort) <= REASONING_EFFORTS.indexOf(cap)
+    ? effort
+    : cap;
+}
+
+/**
+ * The most a session-zero round that only asks questions thinks
+ * (docs/session-zero-fast-design.md 3.5).
+ */
+export const SETUP_LIGHT_EFFORT: ReasoningEffort = "low";
+
 /** Tier 2 is combat and rules: it never thinks below this (decision 123). */
 const RULES_TIER = 2;
 const RULES_TIER_EFFORT_FLOOR: ReasoningEffort = "high";

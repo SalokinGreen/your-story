@@ -9,7 +9,7 @@
  * (`SetupStep` in campaignPlan.ts is the coarse workflow step; this is the
  * finer list inside its "interview".)
  */
-import type { StoryData } from "./structs";
+import type { SetupState, StoryData } from "./structs";
 import { STYLE_SPECS } from "./campaign/styles";
 import { resolveSystem } from "./systems/resolve";
 
@@ -28,6 +28,17 @@ export interface CreationStep {
    * (gm-prompt-plan slice 3).
    */
   kind?: "choice" | "creative";
+  /**
+   * Which form asks it (docs/session-zero-fast-design.md 3.1): steps in one
+   * form don't depend on each other's answers, a later form may use an earlier
+   * one. Optional; absent reads as 1.
+   */
+  form?: number;
+}
+
+/** The step's form, with the default for a step that names none. */
+export function stepForm(step: Pick<CreationStep, "form">): number {
+  return step.form ?? 1;
 }
 
 /** The step's kind, with the default for a step that names none. */
@@ -71,6 +82,7 @@ const WORLD_STEPS: CreationStep[] = [
   },
   {
     id: "style",
+    form: 2,
     label: "Style",
     group: "world",
     scope: "table",
@@ -80,6 +92,7 @@ const WORLD_STEPS: CreationStep[] = [
   },
   {
     id: "tone_safety",
+    form: 2,
     label: "Tone, lines and veils",
     group: "world",
     scope: "table",
@@ -88,6 +101,7 @@ const WORLD_STEPS: CreationStep[] = [
   },
   {
     id: "campaign",
+    form: 2,
     label: "Campaign",
     group: "world",
     scope: "table",
@@ -107,6 +121,7 @@ const SELF_STEPS: CreationStep[] = [
   },
   {
     id: "history",
+    form: 2,
     label: "History",
     group: "self",
     scope: "player",
@@ -115,6 +130,7 @@ const SELF_STEPS: CreationStep[] = [
   },
   {
     id: "drives",
+    form: 2,
     label: "Drives",
     group: "self",
     scope: "player",
@@ -142,8 +158,14 @@ function starterWorldSteps(story: StoryData, steps: CreationStep[]): CreationSte
   if (record?.origin !== "starter") return steps;
   const label = record.style ? STYLE_SPECS[record.style].label : "";
   const tone = (record.pitch?.tone ?? []).join(", ");
-  return steps.map((st) => {
-    if (st.id === "campaign") return CAMPAIGN_REVIEW_STEP;
+  return steps.map((step) => {
+    // The record is already there, so nothing waits for the setting: the
+    // review, the style and the lines and veils join the first form.
+    const st =
+      step.id === "style" || step.id === "tone_safety" || step.id === "campaign"
+        ? { ...step, form: 1 }
+        : step;
+    if (st.id === "campaign") return { ...CAMPAIGN_REVIEW_STEP, form: 1 };
     if (st.id === "style" && label) {
       return {
         ...st,
@@ -200,10 +222,16 @@ export function getCreationSteps(story: StoryData, players?: Roster): CreationSt
   }
   steps.push(...SELF_STEPS);
   const hints = system?.stepHints;
-  if (hints) {
+  const forms = system?.stepForms;
+  if (hints || forms) {
     return steps.map((st) => {
-      const hint = hints[st.id];
-      return hint !== undefined ? { ...st, hint } : st;
+      const hint = hints?.[st.id];
+      const form = forms?.[st.id];
+      return {
+        ...st,
+        ...(hint !== undefined ? { hint } : {}),
+        ...(form !== undefined ? { form } : {}),
+      };
     });
   }
   return steps;
@@ -211,10 +239,12 @@ export function getCreationSteps(story: StoryData, players?: Roster): CreationSt
 
 /**
  * Whether a step must be covered before the card opens. Full mode: all of
- * them. Quick mode: setting and tone. No mode chosen yet (an old save, a bare
- * test story): none.
+ * them. Quick mode: setting, tone and tone_safety. No mode chosen yet (an old
+ * save, a bare test story): none. Once the player asked the GM to finish the
+ * setup (`setup.finish`), only the lines and veils are left to a person.
  */
 export function isStepRequired(story: StoryData, step: CreationStep): boolean {
+  if (story.setup?.finish) return step.id === "tone_safety";
   const mode = story.setup?.mode;
   if (mode === "full") return true;
   if (mode === "quick") return QUICK_REQUIRED_STEPS.includes(step.id);
@@ -266,6 +296,50 @@ export interface CreationProgress {
   total: number;
   /** In step order, then player order. */
   missing: MissingCreationStep[];
+  /** The next form to ask (currentSetupForm), so holders of this have it. */
+  form: SetupForm | null;
+}
+
+/** One `ask_question` call's worth of steps. */
+export interface SetupForm {
+  /** `table:<n>`, `player:<n>:<ids>` or `quick`; used to refuse a form once. */
+  key: string;
+  items: MissingCreationStep[];
+}
+
+/**
+ * The next form from the missing steps: the table's first, lowest form number;
+ * then, for the lowest form number anyone is missing, the first pair of
+ * players (in order, pre-made players left out) with a step missing in it.
+ * Quick mode has one form with everything.
+ */
+function nextForm(
+  story: StoryData,
+  players: Roster | undefined,
+  missing: MissingCreationStep[],
+): SetupForm | null {
+  if (missing.length === 0) return null;
+  if (story.setup?.mode === "quick") return { key: "quick", items: missing };
+  const table = missing.filter((m) => m.step.scope === "table");
+  if (table.length > 0) {
+    const n = Math.min(...table.map((m) => stepForm(m.step)));
+    return { key: `table:${n}`, items: table.filter((m) => stepForm(m.step) === n) };
+  }
+  const n = Math.min(...missing.map((m) => stepForm(m.step)));
+  const people = setupParticipants(story, players).filter((p) => !isPremade(story, p.id));
+  for (let i = 0; i < people.length; i += 2) {
+    const ids = people.slice(i, i + 2).map((p) => p.id);
+    const items = missing.filter(
+      (m) => stepForm(m.step) === n && !!m.playerId && ids.includes(m.playerId),
+    );
+    if (items.length > 0) return { key: `player:${n}:${ids.join(",")}`, items };
+  }
+  return null;
+}
+
+/** The form to ask now, or null when nothing required is missing. */
+export function currentSetupForm(story: StoryData, players?: Roster): SetupForm | null {
+  return getCreationProgress(story, players).form;
 }
 
 /** How far the required steps have got. */
@@ -288,7 +362,46 @@ export function getCreationProgress(story: StoryData, players?: Roster): Creatio
       }
     }
   }
-  return { covered, total, missing };
+  return { covered, total, missing, form: nextForm(story, players, missing) };
+}
+
+/**
+ * What a turn that was stopped or killed must not lose: the answers given and
+ * what they covered (docs/session-zero-fast-design.md 3.7). Never the card's
+ * approval, the notes read or the refused form.
+ */
+export type KeptSetup = Pick<
+  SetupState,
+  "covered" | "answers" | "conceptDone" | "questionsAsked" | "finish" | "mode" | "premadeFor"
+>;
+
+const KEPT_KEYS = [
+  "covered",
+  "answers",
+  "conceptDone",
+  "questionsAsked",
+  "finish",
+  "mode",
+  "premadeFor",
+] as const;
+
+function keptFields(setup: KeptSetup): KeptSetup {
+  return Object.fromEntries(
+    KEPT_KEYS.filter((k) => setup[k] !== undefined).map((k) => [k, setup[k]]),
+  ) as KeptSetup;
+}
+
+export function pickKeptSetup(story: Pick<StoryData, "setup">): KeptSetup {
+  return keptFields(story.setup ?? {});
+}
+
+/**
+ * Puts the kept fields back onto a story still in session zero. Assigns a new
+ * `setup` object, so an undo snapshot sharing the old one is left alone.
+ */
+export function applyKeptSetup(story: StoryData, kept: KeptSetup): void {
+  if (story.sessionZeroActive !== true) return;
+  story.setup = { ...story.setup, ...keptFields(kept) };
 }
 
 /** "Kind (Nik)" or "Setting". */

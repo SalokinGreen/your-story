@@ -534,3 +534,12 @@ The author: "We need to improve party mode on pc. It should be default on and th
 | 282 | Which phone screen needs to look better? | **"Both, as one design (Recommended)."** The remote and the player's screen share one look and layout. |
 | 283 | Which layout should the phone use? | **"Tabs at the bottom (Recommended)."** One job per screen; it opens on Play during a story, and the touchpad gets a full screen. Rejected: touchpad first; one page, restyled. |
 | 284 | "Should I build it as planned?" | **"Build it all. All three steps in one pull request: always-ready table, remote, player's phone".** |
+
+### Setup is too slow for two players (2026-12-27)
+
+The author: "Trying to play this game with my girlfriend and we have the same issue. The start is so slow and painful."
+
+| # | question | decision |
+|---|---|---|
+| 285 | "Is setup the slow part you mean, and should I write that design?" | **"Write the full design. Covers all four fixes for your approval; no code changes yet".** The design is [`session-zero-fast-design.md`](session-zero-fast-design.md); building it needs its own yes. |
+| 286 | "Do you approve this design, so I can write the implementation plan and start on the engine part?" | **"Approve it all".** Includes the four choices in the design's §9. Built from [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md); the phone part (slice 4) waits for the party-mode branch. |

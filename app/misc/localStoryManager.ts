@@ -14,6 +14,7 @@ import { deleteImagesForStory } from "./imageStore";
 import { seedBuiltinNotesOffered } from "./systems/builtinNotes";
 import { recordSystemId } from "./systems/resolve";
 import { SETUP_STYLE_POINTER } from "./presets";
+import { applyKeptSetup, type KeptSetup } from "./setupSteps";
 
 const DB_NAME = "YourStoryDB";
 const STORE_NAME = "local_stories";
@@ -165,6 +166,30 @@ export async function saveLocalStory(
 
     request.onsuccess = () => resolve();
     request.onerror = () => reject(request.error);
+  });
+}
+
+/**
+ * Session zero: writes the answers of a form into the saved story while its
+ * turn still runs, so a stopped, failed or killed turn can't lose them. Only
+ * `setup` changes. The read and the write share one transaction, so a full
+ * save on either side of it is never undone.
+ */
+export async function saveSetupAnswers(storyId: string, kept: KeptSetup): Promise<void> {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction([STORE_NAME], "readwrite");
+    const store = transaction.objectStore(STORE_NAME);
+    const request = store.get(storyId);
+    request.onsuccess = () => {
+      const story = request.result as LocalStory | undefined;
+      if (!story) return;
+      applyKeptSetup(story.storyData, kept);
+      store.put({ ...story, updatedAt: new Date() } satisfies LocalStory);
+    };
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error);
   });
 }
 

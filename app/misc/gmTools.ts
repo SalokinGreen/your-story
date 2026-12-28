@@ -265,10 +265,13 @@ export interface AskQuestionItem {
   target_player_name?: string; // Couch co-op only: which player this question is directed at
   setup_step?: string; // Session zero: the creation step this question covers
   intro?: string; // A sentence or two shown above the options
+  // Set by the engine on lines-and-veils questions, never in the schema: the
+  // player cannot leave this one to the GM.
+  no_delegate?: boolean;
 }
 
 export interface AskQuestionParams {
-  questions: AskQuestionItem[]; // 1-3 questions asked together
+  questions: AskQuestionItem[]; // 1-3 asked together, up to 12 for a setup form
 }
 
 /**
@@ -1079,14 +1082,14 @@ const askQuestionTool: ToolSchema = {
   type: "function",
   function: {
     name: "ask_question",
-    description: `Pause and ask the player(s) up to 3 questions with predefined answers (they can always type something else). Use for meaningful decisions where concrete options help; not for every input. In couch co-op, \`target_player_name\` directs a question at one player.`,
+    description: `Pause and ask the player(s) questions with predefined answers (they can always type something else): up to 3, or 12 in a setup form. For meaningful decisions, not every input. In couch co-op, \`target_player_name\` picks who answers.`,
     parameters: {
       type: "object",
       properties: {
         questions: {
           type: "array",
           minItems: 1,
-          maxItems: 3,
+          maxItems: 12,
           items: {
             type: "object",
             properties: {

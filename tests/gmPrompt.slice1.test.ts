@@ -192,6 +192,15 @@ describe("setupGateMessage causes", () => {
         player: "Nik",
       },
     ],
+    form: {
+      key: "player:1:solo",
+      items: [
+        {
+          step: { id: "kind", label: "Kind", group: "character", scope: "player", hint: "Pick a Kind." },
+          player: "Nik",
+        },
+      ],
+    },
   } as unknown as CreationProgress;
 
   it("keeps today's text with no options", () => {

@@ -109,6 +109,7 @@ export const FANTASTIC_REALMS: BuiltinSystem = {
   defaultSetting: CROSSROADS_SCOPE,
   crossSettingScope: CROSSROADS_SCOPE,
   stepHints: { history: FANTASTIC_REALMS_HISTORY_HINT },
+  stepForms: { drives: 1 },
   rests: FANTASTIC_REALMS_RESTS,
   // One source per realm that has a names table; a story with no realm set
   // pools them, and so does a realm without one.

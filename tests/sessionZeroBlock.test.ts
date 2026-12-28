@@ -207,13 +207,13 @@ describe("buildSessionZeroBlock: the rule and the mode", () => {
     expect(block).toContain("PROPOSE");
   });
 
-  it("full mode: one ask_question per creation step", () => {
+  it("full mode: one ask_question per form", () => {
     const block = buildSessionZeroBlock(story({ setup: { mode: "full" } }));
     expect(block).toContain("MODE: step by step");
-    expect(block).toContain("a player step is asked alone");
+    expect(block).toContain("one `ask_question` call holds the whole next form");
     expect(block).not.toContain("MODE: quick setup");
     expect(block).toContain("SETUP STEPS");
-    expect(block).toContain("NEXT STEP TO ASK: setting");
+    expect(block).toContain("NEXT FORM TO ASK, in one ask_question call:\n- setup_step \"setting\"");
     const done = story({ setup: { mode: "full" } });
     done.setup = {
       mode: "full",

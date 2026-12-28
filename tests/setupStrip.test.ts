@@ -126,6 +126,21 @@ describe("setupStripState", () => {
     expect(state.steps.map((x) => x.id)).toEqual(["concept", "character", "campaign", "start"]);
   });
 
+  it("offers Finish while anything is missing, and not once asked for", () => {
+    const can = (s: StoryData) => {
+      const state = setupStripState(s);
+      return state.kind === "checklist" && state.canFinish;
+    };
+    expect(can(story({ setup: { mode: "quick" } }))).toBe(true);
+    expect(can(story({ setup: { mode: "full" } }))).toBe(true);
+    expect(can(story({ setup: { mode: "full", finish: true } }))).toBe(false);
+    const covered = { table: ["setting", "tone", "tone_safety"], players: {} };
+    // Steps covered, but a sheet or the campaign still to write.
+    expect(can(story({ setup: { mode: "quick", covered }, lore: [sheet] }))).toBe(true);
+    expect(can(story({ setup: { mode: "quick", covered }, lore: [plan] }))).toBe(true);
+    expect(can(story({ setup: { mode: "quick", covered }, lore: [sheet, plan] }))).toBe(false);
+  });
+
   it("has a player line for each style", () => {
     expect(SETUP_STYLE_LINES.quick).toBe("Let's do a quick setup.");
     expect(SETUP_STYLE_LINES.full).toBe("Let's build my character step by step.");
