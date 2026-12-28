@@ -61,9 +61,9 @@ days. Their rules text was out of reach, so nothing here rests on them.
 | # | Decision |
 |---|---|
 | 287 | Time is a **day and a part of the day**. |
-| 282 | The player sees **a small line in play**. |
-| 283 | **The engine picks who acts off-screen and how far; the GM writes it.** |
-| 284 | **Warn before harm.** Lasting harm off-screen only comes when a clock fills, after at least one warning the player could see. |
+| 288 | The player sees **a small line in play**. |
+| 289 | **The engine picks who acts off-screen and how far; the GM writes it.** |
+| 290 | **Warn before harm.** Lasting harm off-screen only comes when a clock fills, after at least one warning the player could see. |
 
 ## 4. The scene record
 

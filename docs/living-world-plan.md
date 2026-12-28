@@ -2,7 +2,7 @@
 
 Status: **approved to build on 2026-12-28** (decision 292). It builds
 [`living-world-design.md`](living-world-design.md) (decisions 287–291). File and line references were
-checked against master at a98f50b8.
+checked against master at a98f50b8; the build starts from 1caf0507, which adds party tables and session-zero forms.
 
 Five slices, one PR each, in this order. Each leaves master working and
 shippable on its own.
