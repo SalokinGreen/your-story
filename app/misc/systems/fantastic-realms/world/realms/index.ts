@@ -10,6 +10,7 @@
  * realms.ts in slice E3; the realm note ids are unchanged. Original text
  * (decision 3).
  */
+import type { TimeRequest } from "../../../../scene/time";
 import type { BuiltinNote } from "../../../types";
 import { AURELANE_NOTE, AURELANE_TABLES_NOTE } from "./aurelane";
 import { EMBERHOLD_NOTE, EMBERHOLD_TABLES_NOTE } from "./emberhold";
@@ -35,6 +36,16 @@ export const FANTASTIC_REALMS_RESTS: Record<string, string> = {
   thornmere: "A dry night under a roof.",
   emberhold: "A day at a forge-hall's hearth.",
   "hollow-sky": "One turn of the sky-wheel, about six hours.",
+};
+
+/** How long each realm's rest takes (BuiltinSystem.restTimes). */
+export const FANTASTIC_REALMS_REST_TIMES: Record<string, TimeRequest> = {
+  aurelane: { parts: 1 },
+  larkenfell: { until: "morning" },
+  gloamreach: { days: 21 },
+  thornmere: { until: "morning" },
+  emberhold: { days: 1 },
+  "hollow-sky": { parts: 2 },
 };
 
 export {

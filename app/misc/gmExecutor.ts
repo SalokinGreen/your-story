@@ -8,6 +8,7 @@
 import { isHiddenFromPlayerNote } from "./noteVisibility";
 import { authoredOpeningForStart } from "./presets";
 import {
+  CommandResponse,
   StoryData,
   SetupAnswer,
   SceneChallenge,
@@ -99,6 +100,20 @@ import {
   type ClockReport,
   type TurnLedger,
 } from "./campaign/clocks";
+import {
+  emptyScene,
+  publicSceneLines,
+  sceneSecretLines,
+} from "@/app/misc/scene/state";
+import {
+  applyTime,
+  formatTime,
+  newTurnTime,
+  stepsOf,
+  type TimeRequest,
+  type TimeSource,
+  type TurnTime,
+} from "@/app/misc/scene/time";
 import { turnEventsFrom } from "./campaign/events";
 import { findNpcByName } from "./campaign/present";
 import type { Clock } from "./campaign/types";
@@ -258,6 +273,8 @@ export interface GMToolContext {
   // hands the updated one back as `turnLedger`; the caller keeps it with the
   // story it commits.
   turnLedger?: TurnLedger;
+  // The turn's time cursors (scene/time.ts), carried across rounds the same way.
+  turnTime?: TurnTime;
   // What the turn has said so far for the name check (names/accept.ts): notes
   // the GM made this turn (they prove nothing) and the players' words not yet
   // in the story. Carried across the turn's rounds like the ledger above.
@@ -373,6 +390,8 @@ export interface GMStateChangeResult {
   type: "state_change";
   message: string;
   command: string;
+  // increment_scene (see CommandResponse.scene).
+  scene?: CommandResponse["scene"];
 }
 
 export interface GMChallengeResult {
@@ -857,6 +876,8 @@ export interface GMAwardXpResult {
 export interface GMTakeRestResult {
   type: "take_rest";
   rested: string[];
+  /** The same heroes by state key: whose rest the calendar has already counted. */
+  heroKeys?: string[];
   realm?: string;
   condition?: string;
   /** True when every hero in the state rested: the team burns are renewed. */
@@ -1000,6 +1021,8 @@ export interface GMExecutionResult {
   aborted?: boolean;
   // The turn's clock event ledger after this batch (see GMToolContext).
   turnLedger?: TurnLedger;
+  // The turn's time cursors after this batch (see GMToolContext).
+  turnTime?: TurnTime;
   // The name check's turn state after this batch (see GMToolContext).
   nameTurn?: NameTurnState;
 }
@@ -1131,6 +1154,9 @@ export async function executeGMTools(
   let ledger: TurnLedger = toolContext.turnLedger
     ? structuredClone(toolContext.turnLedger)
     : newTurnLedger();
+  let turnTime: TurnTime = toolContext.turnTime
+    ? structuredClone(toolContext.turnTime)
+    : newTurnTime();
   const nameTurn: NameTurnState = toolContext.nameTurn
     ? structuredClone(toolContext.nameTurn)
     : newNameTurn();
@@ -1170,7 +1196,10 @@ export async function executeGMTools(
       const errorMsg = `Tool call "${
         call.function.name
       }" was cut off - the response hit the token limit before its arguments finished writing, so this call did not go through.${
-        rawPreview ? ` (got as far as: ${rawPreview})` : ""
+        // increment_scene's arguments can name hidden people.
+        rawPreview && call.function.name !== "increment_scene"
+          ? ` (got as far as: ${rawPreview})`
+          : ""
       } Retry it with shorter content - splitting into more, more-focused tool calls is fine.`;
       console.warn(`[GM Tool Truncated] ${errorMsg}`, { toolCallId: call.id });
       const errorResult: GMToolResult = {
@@ -1629,7 +1658,7 @@ export async function executeGMTools(
               },
             },
           ];
-          const stateResult = executeStateTools(stateToolCalls, modified);
+          const stateResult = executeStateTools(stateToolCalls, modified, nameCtx());
 
           if (stateResult.responses.length > 0) {
             const response = stateResult.responses[0];
@@ -1682,7 +1711,9 @@ export async function executeGMTools(
                 type: "state_change" as const,
                 message,
                 command: response.command,
+                ...(response.scene ? { scene: response.scene } : {}),
               },
+              ...(response.gmOnly ? { gmOnlyContext: response.gmOnly } : {}),
               contextForStory:
                 response.success === true
                   ? `[State: ${message}]`
@@ -1734,7 +1765,9 @@ export async function executeGMTools(
         },
         contextForStory: `[ERROR: ${
           call.function.name
-        } failed - ${errorMessage}]\n[Debug: params=${JSON.stringify(params)}]`,
+        } failed - ${errorMessage}]${
+          call.function.name === "increment_scene" ? "" : `\n[Debug: params=${JSON.stringify(params)}]`
+        }`,
       };
     }
 
@@ -1796,7 +1829,34 @@ export async function executeGMTools(
             .filter((r) => !r.visible)
             .map((r) => r.line);
           if (hiddenLines.length > 0) {
-            result.gmOnlyContext = hiddenLines.join("\n");
+            result.gmOnlyContext = [result.gmOnlyContext, ...hiddenLines].filter(Boolean).join("\n");
+          }
+        }
+      }
+    }
+
+    // Time moves here and nowhere else, after the clocks have ticked.
+    const asked = timeRequestFrom(result, modified);
+    if (asked) {
+      const before = modified.sceneState?.time;
+      const moved = applyTime(before, asked.request, asked.source, turnTime, asked.heroes);
+      if (moved) {
+        turnTime = moved.turn;
+        if (!before || stepsOf(moved.time) !== stepsOf(before)) {
+          const parts = modified.scene?.parts?.length ?? 0;
+          modified.sceneState = {
+            ...(modified.sceneState ?? emptyScene(parts)),
+            time: moved.time,
+            timeMovedAtPart: parts,
+          };
+          const line = before
+            ? `[Time: ${formatTime(before)} → ${formatTime(moved.time)}]`
+            : `[Time: ${formatTime(moved.time)}]`;
+          result.contextForStory = [result.contextForStory, line].filter(Boolean).join("\n");
+          if (!before) {
+            result.gmOnlyContext = [result.gmOnlyContext, `[The calendar starts at Day ${moved.time.day}.]`]
+              .filter(Boolean)
+              .join("\n");
           }
         }
       }
@@ -1858,8 +1918,33 @@ export async function executeGMTools(
     modifiedStoryData: modified,
     storyContext: contextParts.join("\n"),
     turnLedger: ledger,
+    turnTime,
     nameTurn,
   };
+}
+
+/** What a result asks of the calendar: a scene's time, a rest's length, a session's end. */
+function timeRequestFrom(
+  r: GMToolResult,
+  story: StoryData,
+): { request: TimeRequest; source: TimeSource; heroes?: string[] } | null {
+  if (!r.success) return null;
+  if (r.toolName === "increment_scene") {
+    const request = (r.result as GMStateChangeResult).scene?.request;
+    return request ? { request, source: "scene" } : null;
+  }
+  if (r.toolName === "take_rest") {
+    const { realm, heroKeys } = r.result as GMTakeRestResult;
+    const rests = resolveSystem(story).system?.restTimes ?? {};
+    return realm && Object.prototype.hasOwnProperty.call(rests, realm)
+      ? { request: rests[realm], source: "rest", heroes: heroKeys }
+      : null;
+  }
+  if (r.toolName === "end_session") {
+    const request = resolveSystem(story).system?.sessionEndTime;
+    return request ? { request, source: "rest" } : null;
+  }
+  return null;
 }
 
 // ============================================
@@ -4414,6 +4499,13 @@ function executeGetGameState(
     }
   }
 
+  // The scene, when no section filter narrows the answer. Its hidden people,
+  // facts and question ride in gmOnlyContext.
+  const unfiltered = !params.sections || params.sections.length === 0;
+  const sceneLines = unfiltered ? publicSceneLines(storyData) : [];
+  const sceneSecrets = unfiltered ? sceneSecretLines(storyData) : [];
+  if (sceneLines.length > 0) blocks.unshift(`### 📍 Scene\n${sceneLines.join("\n")}`);
+
   const hasActiveState = blocks.length > 0;
   const contextForStory = hasActiveState
     ? `📋 CURRENT GAME STATE (live)\n\n${blocks.join("\n\n")}`
@@ -4429,6 +4521,7 @@ function executeGetGameState(
       hasActiveState,
     },
     contextForStory,
+    ...(sceneSecrets.length > 0 ? { gmOnlyContext: `[Scene] ${sceneSecrets.join("\n")}` } : {}),
   };
 }
 
@@ -4735,6 +4828,16 @@ function executeStartGame(
   // All of it is GM guidance, so none of it rides in contextForStory, which
   // the narrator's allowlist passes through for start_game.
   const gmWarnings = [styleWarning, ...authoringWarnings].filter(Boolean);
+  const gmOnly = gmWarnings.length > 0 ? [`[Campaign prep: ${gmWarnings.join(" ")}]`] : [];
+  // The scene record starts with the game, unless the story shipped with one.
+  // Turns are counted from the start of play, a shipped scene's included.
+  const parts = storyData.scene?.parts?.length ?? 0;
+  storyData.sceneState = { ...(storyData.sceneState ?? emptyScene(parts)), startedAtPart: parts };
+  if (!storyData.sceneState.place) {
+    gmOnly.push(
+      "[Set the opening scene: increment_scene with same_scene: true, place, until (the part of day) and present.]",
+    );
+  }
 
   return {
     toolName: "start_game",
@@ -4753,9 +4856,7 @@ function executeStartGame(
 ${opening}`
         : ""
     }]`,
-    ...(gmWarnings.length > 0
-      ? { gmOnlyContext: `[Campaign prep: ${gmWarnings.join(" ")}]` }
-      : {}),
+    ...(gmOnly.length > 0 ? { gmOnlyContext: gmOnly.join("\n") } : {}),
   };
 }
 
@@ -8466,6 +8567,7 @@ function executeTakeRest(
     result: {
       type: "take_rest",
       rested,
+      heroKeys: picked.keys,
       realm,
       condition,
       partyRest,

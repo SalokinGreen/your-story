@@ -10,6 +10,7 @@
  * a weak hit are all comparisons that come out FALSE too.
  */
 
+import { isNewScene } from "../scene/state";
 import type { ClockTrigger } from "./types";
 
 interface ResultLike {
@@ -54,6 +55,7 @@ export function turnEventsFrom(r: ResultLike): ClockTrigger[] {
       break;
   }
   // increment_scene is a state tool: its result is a plain state change.
-  if (r.toolName === "increment_scene" && r.success) return ["scene"];
+  // A `same_scene` correction is no new scene.
+  if (isNewScene(r)) return ["scene"];
   return [];
 }

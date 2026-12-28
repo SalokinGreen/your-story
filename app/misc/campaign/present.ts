@@ -9,7 +9,7 @@ import type { NPC, StoryData } from "../structs";
 
 const MIN_SHORT_NAME = 3;
 /** Forms of address, which name nobody by themselves (ROLE_WORDS has the trades). */
-const ADDRESS_WORDS = new Set([
+export const ADDRESS_WORDS: ReadonlySet<string> = new Set([
   "mr", "mrs", "ms", "miss", "sir", "dame", "doc", "dr", "saint",
   "king", "queen", "prince", "princess", "duke", "duchess", "count", "countess", "baron", "baroness",
 ]);
@@ -19,7 +19,7 @@ function escapeRegExp(s: string): string {
 }
 
 /** `name` as a whole word in `text` (no lookbehind: iOS before 16.4). */
-function hasWholeWord(text: string, name: string, flags: string): boolean {
+export function hasWholeWord(text: string, name: string, flags: string): boolean {
   const body = escapeRegExp(name).replace(/\s+/g, "\\s+");
   return new RegExp(`(?:^|[^\\p{L}\\p{N}])${body}(?![\\p{L}\\p{N}])`, `u${flags}`).test(text);
 }

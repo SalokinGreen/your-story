@@ -79,6 +79,7 @@ function viewOf(story: Partial<StoryData>): JudgeStoryView {
     npcs: story.npcs ?? [],
     meters: story.meters ?? [],
     campaign: story.campaign,
+    ...(story.sceneState ? { sceneState: story.sceneState } : {}),
     systemState: story.systemState,
     // Only the sheet(s) are read by the facts; the rest of the lore stays out of a draft.
     lore: (story.lore ?? []).filter((n) => n.type === "character_sheet"),

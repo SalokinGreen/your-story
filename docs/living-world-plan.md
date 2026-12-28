@@ -58,7 +58,7 @@ export function applyTime(now: SceneTime | undefined, req: TimeRequest, source: 
 export function formatTime(t: SceneTime): string;         // "Day 3, evening"
 ```
 
-- `until` alone goes forward to the next such part. Already there: no time passes.
+- `until` alone goes forward to the next such part from the current time. Already there: no time passes.
 - `days: 3` keeps the part of day. `days: 1, until: "morning"` is the next
   day's morning, not a day and then a morning.
 - `days` is clamped to 0–3650 and rounded down.
@@ -66,9 +66,11 @@ export function formatTime(t: SceneTime): string;         // "Day 3, evening"
   part of day (default morning). No time passes, so nothing ticks.
 
 **A rest and a scene change count once.** Each source keeps its own cursor from
-the turn's start, and the story's time is the later of the two. A rest is always
-measured from the rest cursor. A scene's `days` is measured from the scene
-cursor, but a scene's bare `until` is measured from the current time. So:
+the turn's start, and the story's time is the later of the two. A request in
+`days` or `parts` is measured from its source's cursor (a rest's: the resting
+heroes' own, heroes who have not rested yet this turn starting where its first
+rest began). A bare `until`, from a scene, a rest or a session's end, is
+measured from the current time. So:
 
 | In one turn, from Day 3 evening | Ends at |
 |---|---|
@@ -463,3 +465,50 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
   and the GM's next scene call replaces the list.
 - **The GM may set the scene and never use it.** Tests cannot show this; the eval
   cases and a played session can.
+
+## Decisions made during implementation
+
+### 2026-12-28, slice W1
+
+1. **"Unknown name" means one the story has not established**, by the same
+   check `add_npc` uses (`names/accept.ts`), word by word. A capitalised first
+   word of a longer label is skipped unless "the", a comma or a bracket follows
+   it, so "Voss the smuggler" is refused.
+2. **An NPC named with only a title or role around it** ("Sergeant Pell,
+   watching") is that NPC. The description after it is not kept.
+3. **Hidden wins** when one call lists a person as present and hidden; a later
+   `present` list takes them out of hidden. The player's own characters are
+   never listed.
+4. **A refused place on a new scene clears the old one**, which would be wrong.
+5. **The other refusals** ("Not recorded: ...") are in the player-visible result,
+   as planned, but cut from the narrator's summary.
+6. **`increment_scene` skips the generic argument validation** and leaves what it
+   cannot use: a validation error echoes the arguments into a message the player
+   can read. For the same reason its truncated and thrown-error results carry no
+   arguments.
+7. **`applyTime` returns null** for a rest with no calendar.
+8. **`get_game_state` adds the scene** when no `sections` filter is given, so its
+   schema did not grow.
+9. **`start_game` asks for the opening scene** whenever the record has no place.
+   `tests/campaign.sessionZero.test.ts` expected no `gmOnlyContext` at all there
+   and was changed.
+10. **Measured tool lists:** default 9,847, Fantastic Realms 11,315.
+11. **After the engine review.** A bare `until` (and its `onlyFrom`) is measured
+    from the current time for rests too; the plan's first wording lost a rest or
+    session end that followed a scene change.
+12. **One `take_rest` per hero in one turn counts once.** Each hero has a cursor,
+    so the same hero resting twice adds up. **Known remainder:** one `take_rest`
+    per hero spread over several turns still adds up.
+13. **Scene labels** take a scene-only list of group and creature words, their
+    singulars, and counted plurals ("Two Harkers"); `add_npc`'s check is as it
+    was. A possessive ("Marta's sister") is a label, not Marta. "none" and the
+    like are dropped.
+14. **Once the record has a place or a person**, the brief's "People here" no
+    longer follows `lastSeen` or a location's people.
+15. **Part counts** are shifted by "Summarise old narrative" and clamped by the
+    interrupted-turn repair. The reword retry pops two parts and pushes two back,
+    Undo, Retry and Stop restore a whole snapshot, and the automatic summary and
+    "Compact now" remove nothing, so none of those need it.
+16. The name check gets the turn's player text and turn-start lore; the first
+    calendar write tells the GM its day; `start_game` restarts the scene's turn
+    count; the judges' scene fact says it is the end of the turn.

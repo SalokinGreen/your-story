@@ -37,6 +37,7 @@ import { createCharacterSheetTemplate } from "@/app/misc/characterSheetTemplate"
 import { migrateCustomTablesToNotes } from "@/app/misc/tableNotes";
 import { applyDesignerCampaignWrite } from "@/app/misc/campaign/designer";
 import type { CampaignRecord } from "@/app/misc/campaign/types";
+import type { SceneState } from "@/app/misc/scene/state";
 import { campaignWarnings } from "@/app/misc/campaign/validate";
 
 // ============================================
@@ -79,6 +80,8 @@ export interface AdventureDraft {
   // storyTemplate and so into every story started from it. Absent on drafts
   // made before the format existed.
   campaign?: CampaignRecord;
+  // A starter's opening scene, kept so an opened copy does not lose it.
+  sceneState?: SceneState;
 }
 
 /** A trailing warning for the Designer when a note sent to the GM in full every turn is long (decision 96). */
@@ -631,6 +634,7 @@ export function draftToAdventure(draft: AdventureDraft): Partial<Adventure> {
       ? { progressTracks: draft.progressTracks }
       : {}),
     ...(draft.campaign ? { campaign: structuredClone(draft.campaign) } : {}),
+    ...(draft.sceneState ? { sceneState: structuredClone(draft.sceneState) } : {}),
     ...(draft.systemState?.usesSystemTools !== undefined ||
     draft.systemState?.setting !== undefined ||
     draft.systemState?.systemId !== undefined
@@ -701,6 +705,7 @@ export function adventureToDraft(adventure: Partial<Adventure>): AdventureDraft 
       ? { progressTracks: story.progressTracks }
       : {}),
     ...(story.campaign ? { campaign: structuredClone(story.campaign) } : {}),
+    ...(story.sceneState ? { sceneState: structuredClone(story.sceneState) } : {}),
     ...(story.systemState?.usesSystemTools !== undefined ||
     story.systemState?.setting !== undefined ||
     story.systemState?.systemId !== undefined

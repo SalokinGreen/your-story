@@ -62,6 +62,7 @@ import {
   isDown,
 } from "@/app/misc/systems/fantastic-realms/engine";
 import { formatCampaignBrief } from "@/app/misc/campaign/brief";
+import { formatScene } from "@/app/misc/scene/state";
 import {
   STYLE_SPECS,
   expectedPartLabel,
@@ -1272,6 +1273,7 @@ export interface LiveBlockInput {
   // per-turn state, so they live here and never in the stable block.
   metersSection?: string;
   // The campaign brief (campaign/brief.ts): per-turn, so it lives here.
+  sceneSection?: string;
   campaignBrief?: string;
   challengeSection?: string;
   pendingEventsSection: string;
@@ -1761,6 +1763,7 @@ export function buildLiveBlock(input: LiveBlockInput): string {
   if (input.combatSection) out += input.combatSection + "\n";
   if (input.timersSection) out += input.timersSection + "\n";
   if (input.metersSection) out += input.metersSection + "\n";
+  if (input.sceneSection) out += input.sceneSection + "\n\n";
   if (input.campaignBrief) out += input.campaignBrief + "\n";
   if (input.challengeSection) out += input.challengeSection + "\n";
   // Pending random events / director moves - must be addressed
@@ -2737,6 +2740,7 @@ Write immersive prose. The player should experience the story, not see game mech
     combatSection,
     timersSection,
     metersSection,
+    sceneSection: inSessionZero ? "" : formatScene(storyData),
     campaignBrief: formatCampaignBrief(storyData, undefined, userChoice),
     challengeSection,
     pendingEventsSection: gmStagePendingEventsSection,

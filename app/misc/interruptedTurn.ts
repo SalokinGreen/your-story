@@ -146,6 +146,13 @@ export function repairInterruptedStory(
       story.scene.parts.pop();
     }
   }
+  // The scene record's part counts never point past the story.
+  const record = story.sceneState;
+  if (record) {
+    const parts = story.scene.parts.length;
+    record.startedAtPart = Math.min(record.startedAtPart, parts);
+    if (record.timeMovedAtPart !== undefined) record.timeMovedAtPart = Math.min(record.timeMovedAtPart, parts);
+  }
   // The answered forms survive the lost turn.
   if (rec.setup) applyKeptSetup(story, rec.setup);
   return story;

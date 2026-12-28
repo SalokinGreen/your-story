@@ -10,6 +10,18 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: the scene record and calendar (living world W1)
+
+- Play a few turns with a real model, change place and say "we wait until
+  nightfall". The Debug Logs should show `increment_scene` with `place`,
+  `present` and `until`, and the context viewer's live block a "## SCENE"
+  section with the right time. Failure: the GM never passes the arguments, or
+  puts the same people in two places.
+- Online play with a guest: have the GM hide someone. The guest's screen should
+  never name them.
+- Restart a story that has a scene: the new run should show no old "last seen"
+  on the NPCs page.
+
 ## 2026-12-27: faster setup, the PC's form (slice 3)
 
 - Android app: during a setup form, the back gesture should shrink it to a
