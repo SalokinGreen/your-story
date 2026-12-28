@@ -12,6 +12,8 @@
 import { estimateTokens } from "../tokenCounter";
 import type { StoryData } from "../structs";
 import { effectivePortents, frontForClock } from "./clocks";
+import { npcsNamedIn, sceneText } from "./present";
+import { resolveSystem } from "../systems/resolve";
 import type { CampaignRecord, Clock } from "./types";
 
 export const CAMPAIGN_BRIEF_BUDGET_TOKENS = 800;
@@ -38,29 +40,49 @@ function clockLine(record: CampaignRecord, c: Clock): string {
   return line;
 }
 
-/** People "here": those linked to a location the latest scene names. */
-function peopleHere(story: StoryData, record: CampaignRecord): string[] {
-  const parts = story.scene?.parts ?? [];
-  const last = parts.length > 0 ? parts[parts.length - 1] : undefined;
-  const sceneText = (typeof last?.content === "string" ? last.content : "").toLowerCase();
-  const out: string[] = [];
-  if (!sceneText) return out;
+const PEOPLE_MAX = 6;
+const PERSON_TEXT_CHARS = 160;
+
+const clip = (s: string) =>
+  s.length > PERSON_TEXT_CHARS ? `${s.slice(0, PERSON_TEXT_CHARS).trimEnd()}…` : s;
+
+/**
+ * People "here", with what they want and how they talk: those the last
+ * narration or the player's line names, then those linked to a location it
+ * names. A secret is never shown; read_notes on the name has it.
+ */
+function peopleHere(story: StoryData, record: CampaignRecord, playerLine: string): string[] {
+  const text = sceneText(story, playerLine);
+  if (!text.trim()) return [];
+  const lower = text.toLowerCase();
   const npcs = story.npcs ?? [];
-  const ids = new Set<string>();
+  const ids = new Set<string>(npcsNamedIn(text, npcs).map((n) => n.id));
   for (const loc of record.locations) {
-    if (!loc.name || !sceneText.includes(loc.name.toLowerCase())) continue;
+    if (!loc.name || !lower.includes(loc.name.toLowerCase())) continue;
     for (const id of loc.npcIds) ids.add(id);
     for (const n of npcs) {
       if (n.lastSeen && n.lastSeen.toLowerCase().includes(loc.name.toLowerCase())) ids.add(n.id);
     }
   }
+  const out: string[] = [];
   for (const id of ids) {
     const p = record.people.find((x) => x.npcId === id);
     const npc = npcs.find((n) => n.id === id);
-    if (!p?.want || !npc) continue;
-    out.push(`- ${npc.name}: wants ${p.want}`);
+    if (!p || !npc || npc.status === "dead") continue;
+    const bits = [p.want && `wants ${clip(p.want)}`, p.voice && `voice: ${clip(p.voice)}`].filter(Boolean);
+    if (bits.length > 0) out.push(`- ${npc.name}: ${bits.join(" | ")}`);
   }
-  return out;
+  return out.slice(0, PEOPLE_MAX);
+}
+
+/**
+ * Whether this story's player checks are settled by `calculate`, whose FALSE
+ * is a miss only when the call says player_check (events.ts). A system's own
+ * roll tool rules the miss itself, except when the player rolls real dice.
+ */
+function missNeedsPlayerCheck(story: StoryData): boolean {
+  const tools = resolveSystem(story).tools as string[];
+  return story.diceMode === "manual" || !(tools.includes("action_roll") || tools.includes("feat_roll"));
 }
 
 interface Group {
@@ -76,6 +98,7 @@ interface Group {
 export function formatCampaignBrief(
   story: StoryData,
   budgetTokens: number = CAMPAIGN_BRIEF_BUDGET_TOKENS,
+  playerLine = "",
 ): string {
   const record = story.campaign;
   if (!record) return "";
@@ -116,7 +139,11 @@ export function formatCampaignBrief(
     lines: beat ? [`Current beat: ${beat.title} - ${beat.summary}`] : [],
   });
 
-  // 5. Unrevealed secrets, fewest clues found first.
+  // 5. The people here. Ahead of the secrets: a handful of short lines the GM
+  // needs to play this scene, where a full campaign's secrets fill the budget.
+  groups.push({ noun: "people", lines: peopleHere(story, record, playerLine) });
+
+  // 6. Unrevealed secrets, fewest clues found first.
   const secrets = record.secrets
     .filter((s) => !s.revealed)
     .slice()
@@ -131,16 +158,13 @@ export function formatCampaignBrief(
     ),
   });
 
-  // 6. Stakes questions, from fronts still in play.
+  // 7. Stakes questions, from fronts still in play.
   const stakes: string[] = [];
   for (const f of record.fronts) {
     if (f.status !== "active") continue;
     for (const q of f.stakes) stakes.push(`- ${q}`);
   }
   groups.push({ noun: "stakes questions", lines: stakes });
-
-  // 7. The people here.
-  groups.push({ noun: "people", lines: peopleHere(story, record) });
 
   // 8. Clocks already full, one line, last.
   const filled = live.filter((c) => c.filled >= c.segments);
@@ -158,9 +182,12 @@ export function formatCampaignBrief(
     if (g.lines.length === 0) continue;
     let heading = "";
     if (g.noun === "clocks") heading = "Clocks (nearest to full first; the engine ticks miss/scene/rest/session ones on those events, [manual] ones move only when you tick):";
+    if (g.noun === "clocks" && missNeedsPlayerCheck(story) && clocks.some((c) => !c.paused && c.triggers.includes("miss"))) {
+      heading += "\nA miss counts only when the `calculate` settling the player's action has player_check: true.";
+    }
     if (g.noun === "secrets") heading = "Secrets not yet revealed (read one for its truth):";
     if (g.noun === "stakes questions") heading = "Stakes questions:";
-    if (g.noun === "people") heading = "People here:";
+    if (g.noun === "people") heading = "People here (read_notes a name for the full record):";
     let shown = 0;
     for (const line of g.lines) {
       if (overflow) break;

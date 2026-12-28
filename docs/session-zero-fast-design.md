@@ -1,6 +1,6 @@
 # Faster setup for two players: design
 
-Status: **approved 2026-12-27** (decisions 284, 285). Built from
+Status: **approved 2026-12-27** (decisions 285, 286). Built from
 [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md).
 It changes how step-by-step setup is asked (decision 148,
 [`session-zero-detail-design.md`](session-zero-detail-design.md)), not what it

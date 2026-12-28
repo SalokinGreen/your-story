@@ -40,6 +40,40 @@ setup and spend the author's key:
   another form (lines and veils excepted) and mark its own picks "(chosen for
   you)". Failure: another form opens.
 
+## 2026-12-27 — Party tables by default, and the new phone screens
+
+The screens were checked in a desktop browser at phone sizes with a stand-in
+table, never on a phone. Use the built desktop app and a phone on its Wi-Fi.
+
+1. Remote, Touchpad tab: move, tap, and drag the right strip. Expected: the
+   cursor follows without lag and the phone's page never moves. Failure: the
+   page scrolls or bounces under your finger.
+2. On both kinds of phone screen, tap the text box. Expected: the tabs hide and
+   the box sits just above the keyboard. Failure: the box is behind the keys,
+   or a gap is left below it. Try iPhone Safari and Android Chrome.
+3. On an iPhone without a home button, look at the bottom. Expected: the tab
+   labels clear the home bar.
+4. Tap the mic, then each choice. Expected: **Use my keyboard's mic** opens the
+   keyboard; **Record a clip** opens a recorder and your words arrive in the box.
+5. As a guest, play a few turns with the GM asking you to roll. Expected: the
+   roll takes over Play whichever tab you were on.
+
+## 2026-12-27 — The GM's recall (NPC records, voices, memory, freeform misses)
+
+No live model has played with these. They need a key and spend it.
+
+1. In a story with several NPCs, have one promise something, play ten turns
+   away from them, then go back. Expected: the Debug Logs show `read_notes`
+   with their name, and they remember. Failure: they act like strangers and no
+   such call appears.
+2. In a freeform story (no built-in system) with a campaign clock that ticks on
+   a miss, fail a roll. Expected: the `calculate` call has `player_check: true`
+   and the clock moves one. Failure: the flag is missing and the clock stays.
+   Then let an enemy miss you: the clock must not move.
+3. In a starter, talk to a person with a voice in the campaign record.
+   Expected: their lines sound like it, and the prose never quotes the voice
+   description itself.
+
 ## 2026-12-27 — The phone remote (`docs/phone-remote.md`)
 
 Never tried with a phone. Use the built desktop app and two phones on the same

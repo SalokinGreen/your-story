@@ -35,6 +35,8 @@ export interface StartChallengeParams {
 export interface CalculateParams {
   expression: string; // "20 - 4", "50 + 2d6"
   reason: string;
+  // The comparison settles the player's own action: FALSE is then a miss (campaign/events.ts).
+  player_check?: boolean;
   display_name?: string;
 }
 
@@ -925,6 +927,11 @@ const calculateTool: ToolSchema = {
           type: "string",
           description: "Optional label (e.g., 'Net Damage')",
         },
+        player_check: {
+          type: "boolean",
+          description:
+            "True when FALSE means the player's declared action failed (a miss)",
+        },
       },
       required: ["expression", "reason"],
     },
@@ -1511,7 +1518,7 @@ const readNotesTool: ToolSchema = {
   type: "function",
   function: {
     name: "read_notes",
-    description: `Read the full content of notes by exact title (titles are listed in your context). Read related notes together. Read before an encounter, when an NPC comes up, and before rolling against creature stats. A missing title returns "not found".`,
+    description: `Read the full content of notes by exact title (titles are listed in your context), or an NPC's full record by name. Read related notes together. Read before an encounter, when an NPC comes up, and before rolling against creature stats. A missing title returns "not found".`,
     parameters: {
       type: "object",
       properties: {

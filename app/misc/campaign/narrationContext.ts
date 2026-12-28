@@ -16,7 +16,8 @@
  *    its full result;
  *  - the tone, the lines and veils, and the story_instructions notes;
  *  - the player character sheet(s) and a short roster of the NPCs the player
- *    knows (name, role, the description the NPCs page shows; never GM notes);
+ *    knows (name, role, the description the NPCs page shows; never GM notes),
+ *    with how the ones in this scene talk (the campaign record's `voice`);
  *  - a visible timer or clock that fired this turn (a hidden one never);
  *  - the last turns' visible prose.
  *
@@ -37,6 +38,7 @@ import { stripHiddenLoreContent } from "../ai_staged";
 import { estimateTokens } from "../tokenCounter";
 import { isHiddenFromPlayerNote } from "../noteVisibility";
 import { cleanString } from "../textUtils";
+import { npcsNamedIn } from "./present";
 import {
   extractVisibleText,
   publicSummary,
@@ -70,6 +72,7 @@ const SHEET_MAX_CHARS = 12000;
 /** The roster lists this many NPCs at most, each description cut short. */
 const ROSTER_MAX = 15;
 const ROSTER_DESC_CHARS = 240;
+const VOICE_MAX_CHARS = 160;
 
 export const NARRATOR_SYSTEM_PROMPT = `You are the narrator of an interactive story. A separate game master has already decided what happens this turn and run the dice; you write the prose the player reads.
 
@@ -207,6 +210,33 @@ function stableBlock(story: StoryData): string {
   return sections.join("\n\n");
 }
 
+/**
+ * How each person in this scene talks, by NPC id: the record's `voice`, for
+ * those the player's line, this turn's prose or the recent prose names. It is
+ * the one field of the record's people the narrator gets, because it writes
+ * their lines. A voice that carries an unrevealed secret (its key phrase or
+ * title), or repeats the person's own secret or want, is left out.
+ */
+function voicesHere(story: StoryData, sceneText: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const record = story.campaign;
+  if (!record?.people.some((p) => p.voice?.trim())) return out;
+  const unrevealed = record.secrets
+    .filter((s) => !s.revealed)
+    .flatMap((s) => [s.title, ...s.keyPhrases]);
+  for (const npc of npcsNamedIn(sceneText, story.npcs ?? [])) {
+    const person = record.people.find((p) => p.npcId === npc.id);
+    const voice = stripHiddenLoreContent(cleanString(person?.voice ?? "")).trim();
+    if (!voice) continue;
+    const lower = voice.toLowerCase();
+    const leaks = [...unrevealed, person?.secret, person?.want].some(
+      (x) => x?.trim() && lower.includes(x.trim().toLowerCase()),
+    );
+    if (!leaks) out.set(npc.id, voice.slice(0, VOICE_MAX_CHARS));
+  }
+  return out;
+}
+
 /** The per-turn block: recent prose, then this turn's line, prose and results. */
 function liveBlock(turn: NarrationTurn, story: StoryData): string {
   const sections: string[] = [];
@@ -214,18 +244,25 @@ function liveBlock(turn: NarrationTurn, story: StoryData): string {
   if (recent) sections.push(`# Earlier in the story\n${recent}`);
 
   // The people the player has met: name, role and the description the NPCs
-  // page shows them. Never `notes` (GM notes), and nothing from the campaign
-  // record's people (their wants and secrets).
-  const roster = (story.npcs ?? [])
-    .filter((n) => n.name?.trim() && n.status !== "dead")
-    .slice(-ROSTER_MAX)
+  // page shows them. Never `notes` (GM notes), and from the campaign record's
+  // people only how they talk (voicesHere), never their wants and secrets.
+  const here = [recent, turn.playerLine, turn.gmProse ? visibleProse(turn.gmProse) : ""].join("\n");
+  const voices = voicesHere(story, here);
+  const living = (story.npcs ?? []).filter((n) => n.name?.trim() && n.status !== "dead");
+  // The newest names, and anyone in this scene keeps their place in the cut.
+  const present = new Set(npcsNamedIn(here, living).slice(-ROSTER_MAX));
+  const others = living.filter((n) => !present.has(n));
+  const kept = new Set(others.slice(Math.max(0, others.length - (ROSTER_MAX - present.size))));
+  const roster = living
+    .filter((n) => present.has(n) || kept.has(n))
     .map((n) => {
       const desc = stripHiddenLoreContent(cleanString(n.description || "")).slice(
         0,
         ROSTER_DESC_CHARS,
       );
       const role = n.role?.trim() ? ` (${n.role.trim()})` : "";
-      return `- ${n.name.trim()}${role}${desc ? `: ${desc}` : ""}`;
+      const voice = voices.get(n.id);
+      return `- ${n.name.trim()}${role}${desc ? `: ${desc}` : ""}${voice ? ` (how they talk: ${voice})` : ""}`;
     });
   if (roster.length > 0) sections.push(`# People the player knows\n${roster.join("\n")}`);
 

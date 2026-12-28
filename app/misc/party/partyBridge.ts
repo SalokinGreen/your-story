@@ -61,12 +61,28 @@ export function toPartyError(e: unknown): PartyError {
   return { code: "UNKNOWN", message: e instanceof Error ? e.message : String(e) };
 }
 
+// Runs calls one after another, in the order they were made. Rust runs each
+// command on its own task, so without this the stop of a story being left could
+// land after the start of the next one and close its new table. A call that
+// fails does not hold up the ones behind it.
+export function createCallQueue(): <T>(call: () => Promise<T>) => Promise<T> {
+  let last: Promise<unknown> = Promise.resolve();
+  return (call) => {
+    const result = last.then(call);
+    last = result.catch(() => {});
+    return result;
+  };
+}
+
 function createBridge(remote: boolean): PartyBridge {
+  const inOrder = createCallQueue();
   return {
-    async start(opts, onEvent) {
-      const channel = new Channel<PartyServerEvent>();
-      channel.onmessage = onEvent;
-      return invoke<PartyInfo>("party_start", { remote, opts, onEvent: channel });
+    start(opts, onEvent) {
+      return inOrder(() => {
+        const channel = new Channel<PartyServerEvent>();
+        channel.onmessage = onEvent;
+        return invoke<PartyInfo>("party_start", { remote, opts, onEvent: channel });
+      });
     },
     async send(to, json) {
       await invoke("party_send", { remote, to, json });
@@ -74,8 +90,8 @@ function createBridge(remote: boolean): PartyBridge {
     async kick(clientId) {
       await invoke("party_kick", { remote, clientId });
     },
-    async stop() {
-      await invoke("party_stop", { remote });
+    stop() {
+      return inOrder(() => invoke<void>("party_stop", { remote }));
     },
   };
 }

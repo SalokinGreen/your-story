@@ -518,11 +518,28 @@ Plan: [`starter-portraits-plan.md`](starter-portraits-plan.md). The author appro
 | 278 | The author's own ask | **"We need to update tts to only use eleven labs and also update them to the new v4 models".** Cartesia removed; `eleven_v4_turbo` and `eleven_v4` offered. Chosen while building, not by the author: Turbo as the default (Flash v2.5's price and speed), and ElevenLabs' replacement voices, because its Default voices stop on 2026-12-31. |
 | 279 | The phone remote, committed as work in progress on `claude/phone-remote`: "Want me to commit the phone-remote work … and merge the latest `master` into it?", then the author's own ask | **"Merge to main directly".** Merged without a PR, before any test on a phone. |
 
-### Setup is too slow for two players (2026-12-27)
-
-The author: "Trying to play this game with my girlfriend and we have the same issue. The start is so slow and painful." Numbers 280–283 belong to `claude/party-mode-pc-improvements-10ebe4`.
+### The GM's recall (2026-12-27)
 
 | # | question | decision |
 |---|---|---|
-| 284 | "Is setup the slow part you mean, and should I write that design?" | **"Write the full design. Covers all four fixes for your approval; no code changes yet".** The design is [`session-zero-fast-design.md`](session-zero-fast-design.md); building it needs its own yes. |
-| 285 | "Do you approve this design, so I can write the implementation plan and start on the engine part?" | **"Approve it all".** Includes the four choices in the design's §9. Built from [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md); the phone part (slice 4) waits for the party-mode branch. |
+| 280 | After an audit of the GM's tools found four broken connections: "Should I fix the four broken connections now?" | **"Fix all four … no new tools".** `read_notes` answers an NPC's name; wants and voices surface for the people in the scene; memory search ranks newest first; a freeform miss ticks clocks through `calculate`'s `player_check`. Chosen while building, not by the author: the explicit flag instead of guessing from the numbers, the narrator getting the voice (never the want or secret), and the people moving ahead of the secrets in the campaign brief. |
+
+### Party mode on by default, and the phone screens (2026-12-27)
+
+The author: "We need to improve party mode on pc. It should be default on and the phone menu needs to look a lot better." Design: [`party-default-design.md`](party-default-design.md).
+
+| # | question | decision |
+|---|---|---|
+| 281 | What should "default on" cover? | **"Table ready in every story (Recommended)."** Opening a story on the PC opens its table. Solo play stays the same until the first player joins; only then do the party controls show and the ChatGPT and Antigravity plans pause. A switch in Settings turns it off. Rejected: full party mode at once; only the phone remote. |
+| 282 | Which phone screen needs to look better? | **"Both, as one design (Recommended)."** The remote and the player's screen share one look and layout. |
+| 283 | Which layout should the phone use? | **"Tabs at the bottom (Recommended)."** One job per screen; it opens on Play during a story, and the touchpad gets a full screen. Rejected: touchpad first; one page, restyled. |
+| 284 | "Should I build it as planned?" | **"Build it all. All three steps in one pull request: always-ready table, remote, player's phone".** |
+
+### Setup is too slow for two players (2026-12-27)
+
+The author: "Trying to play this game with my girlfriend and we have the same issue. The start is so slow and painful."
+
+| # | question | decision |
+|---|---|---|
+| 285 | "Is setup the slow part you mean, and should I write that design?" | **"Write the full design. Covers all four fixes for your approval; no code changes yet".** The design is [`session-zero-fast-design.md`](session-zero-fast-design.md); building it needs its own yes. |
+| 286 | "Do you approve this design, so I can write the implementation plan and start on the engine part?" | **"Approve it all".** Includes the four choices in the design's §9. Built from [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md); the phone part (slice 4) waits for the party-mode branch. |

@@ -176,6 +176,9 @@ interface StoryProps {
   // screen is the table. While the table is open (partyTable set) the party
   // strip replaces couch co-op's voice bubbles. See app/misc/party/.
   partyTable?: PartyTable | null;
+  // A phone has just taken a seat, and the table takes over after this turn:
+  // no couch bubbles for its player in between.
+  partyJoining?: boolean;
   onPartyGo?: () => void;
   onPartyJoin?: () => void;
   onPartyRemove?: (playerId: string) => void;
@@ -513,6 +516,7 @@ const StoryComposer = React.forwardRef<HTMLTextAreaElement, StoryComposerProps>(
           {/* Send / Stop: the same white circle */}
           {generating ? (
             <button
+              data-remote-busy
               onClick={onStop}
               className="shrink-0 w-9 h-9 rounded-full bg-ys-text text-ys-bg flex items-center justify-center transition-all active:scale-95 touch-manipulation"
               title="Stop generating"
@@ -665,6 +669,7 @@ export default function Story({
   onTurnLobbyStartNow,
   onTurnLobbyPass,
   partyTable,
+  partyJoining,
   onPartyGo,
   onPartyJoin,
   onPartyRemove,
@@ -854,6 +859,7 @@ export default function Story({
     couchPlayers.length > 0 &&
     !!onCustomInput &&
     !partyTable &&
+    !partyJoining &&
     editingPart === null;
 
   // Kept at this level (rather than inside StoryComposer) so the "Enter/Space

@@ -82,8 +82,11 @@ function promptDigests(story: StoryData): string[] {
 // 2026-10-26 (randomness R5): the system prompt again, by design: roll chain step 3
 // says a person who knows the answer is narrated, not asked of the oracle, with the
 // cellar example. Every story gets it; the other fourteen are untouched.
+// 2026-12-27 (the GM's recall, decision 280): the system prompt (NPCs are no longer
+// said to be given in full, player_check in roll chain step 2) and the live block's
+// NPC heading. Every story gets both; the other thirteen are untouched.
 const BEFORE: string[] = [
-  "system:27928:6e1f0848554f58af",
+  "system:28360:1255ccd30f5753f4",
   "user:9575:ec82a88c82afe716",
   "assistant:39:44c002ba5a7f3e3a",
   "user:65:21f6cbf4db8f7103",
@@ -96,7 +99,7 @@ const BEFORE: string[] = [
   "assistant:171:3c8914881ba4c61a",
   "tool:158:62279d34a94c796d",
   "assistant:992:7ffd2be89ef124c3",
-  "user:17650:d404d05b99430bd8",
+  "user:17654:9b3c60b26e0ad502",
   "assistant:82:75356dc26d8e4df6",
 ];
 

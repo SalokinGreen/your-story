@@ -100,6 +100,7 @@ import {
   type TurnLedger,
 } from "./campaign/clocks";
 import { turnEventsFrom } from "./campaign/events";
+import { findNpcByName } from "./campaign/present";
 import type { Clock } from "./campaign/types";
 import { styleWarningLine } from "./campaign/styles";
 import { campaignWarnings } from "./campaign/validate";
@@ -409,6 +410,8 @@ export interface GMCalculateResult {
     right: number;
     isTrue: boolean;
   };
+  // The call said the comparison settles the player's own action.
+  playerCheck?: boolean;
   reason: string;
   displayName?: string;
 }
@@ -586,6 +589,7 @@ export interface GMReadNotesResult {
   type: "read_notes";
   readCount: number;
   titles: string[]; // Titles of notes that were read
+  npcNames?: string[]; // NPCs whose record was read (campaign/present.ts)
   notFoundTitles?: string[]; // Titles that weren't found
 }
 
@@ -1403,7 +1407,15 @@ export async function executeGMTools(
           // Phase 4 grounding gate (toolExecutor.ts create_note,
           // docs/gm-plan-notes-design.md): mark that notes were read this
           // turn so the Campaign Plan spine note can be created.
-          modified.notesReadThisTurn = true;
+          // An NPC's record is not the adventure's notes, so a read of nothing
+          // else does not count.
+          if (
+            result.result.type !== "read_notes" ||
+            result.result.titles.length > 0 ||
+            !result.result.npcNames?.length
+          ) {
+            modified.notesReadThisTurn = true;
+          }
           // Session zero keeps what the GM read in view (the setup reference
           // in the live block), since history stubs the result.
           if (result.success && result.result.type === "read_notes") {
@@ -2189,6 +2201,7 @@ function executeCalculate(
         expression: params.expression,
         result: left,
         comparison: { operator: split.operator, left, right, isTrue },
+        ...(params.player_check === true ? { playerCheck: true } : {}),
         reason: params.reason,
         displayName: params.display_name,
       } as GMCalculateResult,
@@ -4040,6 +4053,37 @@ function executeGenerateImage(
  * Read notes by exact title - used by GM to fetch note content
  * Notes are from the World Lore and Secrets folders
  */
+/**
+ * An NPC's full record, as one read_notes section. What the NPCs page shows the
+ * player is plain; the GM's notes, last-seen line, want, secret and voice sit
+ * inside the hidden markers, so the player's view of this result drops them.
+ */
+function renderNpcRecord(npc: NPC, storyData: StoryData): string {
+  const person = storyData.campaign?.people.find((p) => p.npcId === npc.id);
+  const line = (label: string, value: string | undefined) =>
+    value?.trim() ? `\n${label}: ${value.trim()}` : "";
+  const shown =
+    line("Role", npc.role) +
+    line("Status", npc.status) +
+    line("Attitude to the player", npc.attitude) +
+    line("Relationship", npc.relationship) +
+    line("Faction", npc.faction) +
+    line("Also called", npc.aliases?.join(", ")) +
+    line("Description", npc.description);
+  const hidden =
+    line("Your notes", npc.notes) +
+    line("Last seen", npc.lastSeen) +
+    line("Wants", person?.want) +
+    line("Secret", person?.secret) +
+    line("Voice", person?.voice);
+  return (
+    `\n\n---\n### ${npc.name} (NPC record)${shown}` +
+    (hidden
+      ? `\n[[HIDDEN_LORE:${npc.name.replace(/\]/g, ")")}]]\n(HIDDEN FROM PLAYER - play them from this; never state it.)${hidden}[[/HIDDEN_LORE]]`
+      : "")
+  );
+}
+
 function executeReadNotes(
   toolCallId: string,
   params: ReadNotesParams,
@@ -4094,6 +4138,8 @@ function executeReadNotes(
   }> = [];
   const notFoundTitles: string[] = [];
   const notFoundHints = new Map<string, string>();
+  const npcs = storyData.npcs ?? [];
+  const foundNpcs: NPC[] = [];
 
   // Helper to normalize title for matching (strip .md suffix, case-insensitive,
   // and one separator for the en dash, em dash and hyphen between spaces).
@@ -4117,11 +4163,14 @@ function executeReadNotes(
     const words = new Set(
       normalizeTitle(request).split(/[^a-z0-9]+/).filter((w) => w.length > 1)
     );
-    return loreEntries
-      .filter((e) => e.enabled !== false)
-      .map((e) => ({
-        title: e.title,
-        score: normalizeTitle(e.title)
+    return [
+      ...loreEntries.filter((e) => e.enabled !== false).map((e) => e.title),
+      ...npcs.map((n) => n.name),
+    ]
+      .filter(Boolean)
+      .map((title) => ({
+        title,
+        score: normalizeTitle(title)
           .split(/[^a-z0-9]+/)
           .filter((w) => words.has(w)).length,
       }))
@@ -4147,6 +4196,10 @@ function executeReadNotes(
       if (byName.length === 1) entry = byName[0];
     }
 
+    // An NPC's name answers with their record, beside a note of the same title.
+    const npc = findNpcByName(requestedTitle.replace(/\.md$/i, ""), npcs);
+    if (npc && !foundNpcs.includes(npc)) foundNpcs.push(npc);
+
     if (entry) {
       foundNotes.push({
         title: entry.title,
@@ -4154,7 +4207,7 @@ function executeReadNotes(
         type: entry.type || "lore",
         visibility: entry.visibility,
       });
-    } else {
+    } else if (!npc) {
       const close = closestTitles(requestedTitle);
       notFoundTitles.push(requestedTitle);
       if (close.length) {
@@ -4169,13 +4222,13 @@ function executeReadNotes(
   // Build context for the GM
   let contextForStory = `[Read Notes: ${titles.join(", ")}]`;
 
-  if (foundNotes.length === 0) {
+  if (foundNotes.length === 0 && foundNpcs.length === 0) {
     contextForStory += `\n[No notes found with those titles]`;
     if (notFoundTitles.length > 0) {
       contextForStory += `\n[Not found: ${notFoundTitles.map((t) => notFoundHints.get(t) ?? t).join(", ")}]`;
     }
   } else {
-    contextForStory += `\n[Found ${foundNotes.length} of ${titles.length} notes]`;
+    contextForStory += `\n[Found ${titles.length - notFoundTitles.length} of ${titles.length} notes]`;
     if (notFoundTitles.length > 0) {
       contextForStory += `\n[Not found: ${notFoundTitles.map((t) => notFoundHints.get(t) ?? t).join(", ")}]`;
     }
@@ -4201,17 +4254,19 @@ function executeReadNotes(
         contextForStory += `\n\n---\n### ${note.title}${typeSuffix}\n${note.content}`;
       }
     }
+    for (const npc of foundNpcs) contextForStory += renderNpcRecord(npc, storyData);
     contextForStory += `\n---`;
   }
 
   return {
     toolName: "read_notes",
     toolCallId,
-    success: foundNotes.length > 0,
+    success: foundNotes.length + foundNpcs.length > 0,
     result: {
       type: "read_notes",
-      readCount: foundNotes.length,
+      readCount: foundNotes.length + foundNpcs.length,
       titles: foundNotes.map((n) => n.title),
+      ...(foundNpcs.length > 0 ? { npcNames: foundNpcs.map((n) => n.name) } : {}),
       notFoundTitles: notFoundTitles.length > 0 ? notFoundTitles : undefined,
     },
     contextForStory,
@@ -4438,21 +4493,24 @@ async function executeSearchMemory(
 
   // Search through memory entries
   const memoryEntries = storyData.memory || [];
-  const matches: string[] = [];
+  const limit =
+    Number.isFinite(max_results) && max_results >= 1 ? Math.floor(max_results) : 10;
+  const wanted = [
+    ...new Set(patterns.map((p) => String(p).toLowerCase().trim()).filter(Boolean)),
+  ];
 
-  for (const entry of memoryEntries) {
-    const content = getMemoryContent(entry);
-
-    // Check if any pattern matches (case-insensitive)
-    const matchedPatterns = patterns.filter((pattern) =>
-      content.toLowerCase().includes(pattern.toLowerCase())
-    );
-
-    if (matchedPatterns.length > 0) {
-      matches.push(content);
-      if (matches.length >= max_results) break;
-    }
-  }
+  // The entries that match the most patterns first, and the newest first among
+  // those: memory is stored oldest first, so taking matches in stored order
+  // answered "what did Marcus promise?" with the start of the campaign.
+  const ranked = memoryEntries
+    .map((entry, index) => {
+      const content = getMemoryContent(entry);
+      const lower = content.toLowerCase();
+      return { content, index, hits: wanted.filter((p) => lower.includes(p)).length };
+    })
+    .filter((m) => m.hits > 0)
+    .sort((a, b) => b.hits - a.hits || b.index - a.index);
+  const matches = ranked.slice(0, limit).map((m) => m.content);
 
   // Build context for the GM
   let contextForStory = `[Search Memory: ${patterns.join(", ")}]`;
@@ -4497,7 +4555,9 @@ async function executeSearchMemory(
   } else {
     contextForStory += `\n[Found ${matches.length} matching ${
       matches.length === 1 ? "memory" : "memories"
-    }]`;
+    }${
+      ranked.length > matches.length ? ` of ${ranked.length}` : ""
+    }, best match first, then newest first]`;
     for (let i = 0; i < matches.length; i++) {
       contextForStory += `\n\n**Memory ${i + 1}:** ${matches[i]}`;
     }

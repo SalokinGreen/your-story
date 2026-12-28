@@ -53,6 +53,7 @@ export default function PartyTableStrip({
             return (
               <div
                 key={p.id}
+                data-remote-player={p.name}
                 className={`flex items-center gap-2 pl-2 pr-1 py-1 rounded-full border text-sm ${
                   holder ? "bg-ys-text/15 border-ys-muted" : "bg-ys-text/5 border-ys-border"
                 } ${p.connected ? "" : "opacity-50"}`}
