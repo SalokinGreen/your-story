@@ -561,3 +561,18 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
     that follows a turn with a skip. One word of a player's
     name ("Ayla" for "Ayla Reed") counts as the player unless an NPC goes by it. A later round of the same turn that
     calls a tool after new prose still ends the saved turn on a result.
+
+### 2026-12-28, slice W3
+
+1. **The phone's line is on the Play tab and above the narration on the Story
+   tab.** Since the phone screens were rebuilt (decision 281) the narration is
+   no longer on Play. It hides while the phone's keyboard is up.
+2. **`formatSceneLine` is its own file** (`scene/line.ts`), not in `state.ts`,
+   which would pull the name checks into the phone page's bundle.
+3. **`shownScene`** (`state.ts`) is `publicScene` with nothing in session zero,
+   for the header, "Here now" and the phone alike.
+4. **`CampaignBody` takes `here`** (the whole public scene), not `present`, so
+   it can show the place and time. "Here now" alone is enough to show the
+   panel, and the phone's campaign section.
+5. **`PlayerView.scene` is optional in the type**, so a phone page copes with a
+   desktop that sends none. The protocol version is unchanged.

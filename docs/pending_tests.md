@@ -10,6 +10,15 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: the player's scene line (living world W3)
+
+- In the built desktop app with a real phone at the table, in a story whose
+  header shows a place and time: the phone's Play tab shows the same line at
+  the top and the Story tab shows it above the narration; Table shows "Here
+  now" in the campaign section. Open the keyboard on Play: the line hides and
+  the text box stays visible. Failure: no line until the phone reconnects, or
+  a person the GM set as hidden is listed.
+
 ## 2026-12-28: keeping the scene record true (living world W2)
 
 - With a real side-agent model, play a turn where someone walks in and someone

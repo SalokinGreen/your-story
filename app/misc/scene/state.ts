@@ -11,6 +11,7 @@ import { ADDRESS_WORDS, findNpcByName, hasWholeWord, npcsNamedIn } from "../camp
 import { createNameChecker, type NameCheckContext } from "../names/accept";
 import { ROLE_WORDS } from "../names/roleWords";
 import type { NPC, StoryData } from "../structs";
+import { formatSceneLine } from "./line";
 import { DAY_PARTS, formatTime, type DayPart, type SceneTime, type TimeRequest } from "./time";
 
 export interface ScenePerson {
@@ -416,6 +417,14 @@ export function publicScene(story: SceneStory): PublicScene | null {
   return view.place || view.time || view.present.length ? view : null;
 }
 
+/**
+ * The scene as the player's screens show it: publicScene, and nothing in
+ * session zero.
+ */
+export function shownScene(story: SceneStory & Pick<StoryData, "sessionZeroActive">): PublicScene | null {
+  return story.sessionZeroActive ? null : publicScene(story);
+}
+
 /** The GM-only lines of the scene, for the live block and get_game_state. */
 export function sceneSecretLines(story: SceneStory): string[] {
   const scene = story.sceneState;
@@ -435,8 +444,7 @@ export function sceneSecretLines(story: SceneStory): string[] {
 export function publicSceneLines(story: SceneStory): string[] {
   const view = publicScene(story);
   if (!view) return [];
-  const where = [view.place, view.time].filter(Boolean).join(" · ");
-  return [where, view.present.length ? `Here: ${view.present.join("; ")}` : ""].filter(Boolean);
+  return [formatSceneLine(view), view.present.length ? `Here: ${view.present.join("; ")}` : ""].filter(Boolean);
 }
 
 /** The GM's live-block section, or "" when the record holds nothing. */

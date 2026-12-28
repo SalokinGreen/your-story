@@ -1101,7 +1101,15 @@ report's §11.3. The ones that shape play:
   neither this turn nor the one before. It reads the turn's whole prose with
   stricter patterns than the tripwires (`timeSkipIn`), and stays quiet when the
   previous reply already held a skip. A re-ask that made calls saves the
-  draft's prose after the last result, so history holds it once.
+  draft's prose after the last result, so history holds it once. **W3 shows
+  it:** every player screen reads `shownScene` (`publicScene`, and nothing in
+  session zero) and writes the line with `formatSceneLine` (`scene/line.ts`,
+  no runtime imports, so the phone page can bundle it): "Salt Quay · Day 3,
+  evening" under the title on the story page (`StoryHeader`'s `subtitle`;
+  the header stays 52 px and `data-remote-title` stays the title), "Here now"
+  in `CampaignBody` (the Lore page's Campaign panel and the phone's Table tab,
+  stories with a campaign record only), and `PlayerView.scene` on a seated
+  phone's Play and Story tabs.
 - `start_combat` / `add_combatant` / `remove_combatant` /
   `update_combatant_stat` / `toggle_combatant_condition` / `npc_roll` /
   `advance_turn` / `end_combat` — turn-based combat with per-combatant stat
@@ -1162,7 +1170,8 @@ report's §11.3. The ones that shape play:
   view (slice 6)** is built only from `publicCampaignView`: the Lore page's
   Campaign panel (`app/story/CampaignPanel.tsx`, markup in `CampaignBody.tsx`,
   which takes the projection and cannot be handed the record) shows the pitch
-  and tone, lines and veils, visible clocks and "What we know"; `PlayerView.campaign`
+  and tone, lines and veils, visible clocks, "What we know" and "Here now"
+  (the scene's visible people, living world W3); `PlayerView.campaign`
   (`buildPlayerView`) gives a seated party phone the same projection, shown in
   a collapsed "Campaign" section; and the online host's snapshot carries
   `guestCampaignRecord(record)` (`campaign/guestView.ts`, rebuilt from the
@@ -2066,7 +2075,8 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   is the only thing that builds what a phone receives, and it is the redaction
   boundary:** an explicit field list, never a spread of `StoryData`, with no
   secrets, `gm_plan` or `dm_instructions` notes, notes that aren't
-  `always_reveal`, other players' sheets or keys; `tests/party.redaction.test.ts`
+  `always_reveal`, other players' sheets or keys (of the scene record only
+`publicScene`, as `PlayerView.scene`); `tests/party.redaction.test.ts`
   proves it, so extend that test with anything new a phone is shown. A phone
   needs the spotlight to add any line (decision 26); rolls and questions the GM
   addresses by name go to that player's phone. The server needs the QR token,
@@ -2155,7 +2165,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (281 files and 4,827 tests on 2026-12-28 after living world W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (282 files and 4,839 tests on 2026-12-28 after living world W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

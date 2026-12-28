@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DynamicIcon } from "@/app/components/DynamicIcon";
 import type { PublicCampaignView } from "@/app/misc/campaign/publicView";
+import type { PublicScene } from "@/app/misc/scene/state";
 import CampaignBody, { campaignViewHasContent } from "./CampaignBody";
 
 interface CampaignPanelProps {
@@ -12,17 +13,19 @@ interface CampaignPanelProps {
    * secret, a doom, a hidden clock or an unfound clue.
    */
   view: PublicCampaignView | null | undefined;
+  /** The scene's public projection, for "Here now". */
+  here?: PublicScene | null;
 }
 
 /**
  * The Lore page's Campaign panel: the pitch and tone, the table's lines and
  * veils, the clocks the GM has made visible and "What we know", the clues
- * found so far. Renders nothing when there is nothing to show, so a story with
+ * found so far, and who is here now. Renders nothing when there is nothing to show, so a story with
  * no record sees no change. (The party phone uses CampaignBody directly.)
  */
-export default function CampaignPanel({ view }: CampaignPanelProps) {
+export default function CampaignPanel({ view, here }: CampaignPanelProps) {
   const [open, setOpen] = useState(true);
-  if (!view || !campaignViewHasContent(view)) return null;
+  if (!view || !(campaignViewHasContent(view) || here?.present.length)) return null;
 
   return (
     <section
@@ -50,7 +53,7 @@ export default function CampaignPanel({ view }: CampaignPanelProps) {
 
       {open && (
         <div className="mt-3">
-          <CampaignBody view={view} />
+          <CampaignBody view={view} here={here} />
         </div>
       )}
     </section>

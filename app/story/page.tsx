@@ -104,6 +104,8 @@ import GoalsPage from "./goals";
 import NPCsPage from "./npcs";
 import MenuPage, { type MenuNavTarget } from "./menu";
 import { StoryHeader } from "./StoryHeader";
+import { formatSceneLine } from "../misc/scene/line";
+import { shownScene } from "../misc/scene/state";
 import { StoryMenuSheet } from "./StoryMenuSheet";
 import LogViewer from "./LogViewer";
 import ContextViewer from "./ContextViewer";
@@ -5387,6 +5389,11 @@ function StoryPageContent() {
       <main className="flex flex-1 min-h-0 gap-2 sm:gap-4 w-full px-0 sm:px-2 sm:max-w-4xl mx-auto flex-col">
         <StoryHeader
           title={headerTitle}
+          subtitle={
+            currentState === StoryState.STORY && storyData
+              ? formatSceneLine(shownScene(storyData)) || undefined
+              : undefined
+          }
           backLabel={offStoryPage ? "Back to the story" : "Leave to Library"}
           onBack={() =>
             offStoryPage

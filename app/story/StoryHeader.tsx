@@ -7,6 +7,8 @@ import { DEFAULT_READING_FONT } from "./themeTokens";
 interface StoryHeaderProps {
   /** The story name, or the page name off the story. */
   title: string;
+  /** One muted line under the title: the scene's place and time. */
+  subtitle?: string;
   /** ‹ : to the Library on the story, back to the story elsewhere. */
   onBack: () => void;
   onOpenMenu: () => void;
@@ -22,10 +24,12 @@ interface StoryHeaderProps {
 
 /**
  * The one 52 px row at the top of the story screen: ‹, the title in the
- * reading font, and ☰ (the story menu). It is the same on every page.
+ * reading font, and ☰ (the story menu). It is the same on every page. The
+ * story page may add the subtitle; both lines fit the 52 px (24 + 16).
  */
 export function StoryHeader({
   title,
+  subtitle,
   onBack,
   onOpenMenu,
   onOpenParty,
@@ -62,13 +66,21 @@ export function StoryHeader({
       >
         <DynamicIcon name="ChevronLeft" className="w-6 h-6" />
       </button>
-      <h1
-        data-remote-title={title}
-        className="min-w-0 flex-1 truncate text-base font-medium"
-        style={{ fontFamily }}
-      >
-        {title}
-      </h1>
+      <div className="min-w-0 flex-1">
+        <h1
+          data-remote-title={title}
+          className="truncate text-base leading-6 font-medium"
+          style={{ fontFamily }}
+        >
+          {title}
+        </h1>
+        {subtitle && (
+          <p title={subtitle} className="truncate text-xs leading-4 text-ys-muted">
+            <span className="sr-only">Scene: </span>
+            {subtitle}
+          </p>
+        )}
+      </div>
       {onOpenParty && (
         <button
           type="button"

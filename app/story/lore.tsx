@@ -8,6 +8,7 @@ import { DynamicIcon } from "../components/DynamicIcon";
 import MetersPanel from "./MetersPanel";
 import CampaignPanel from "./CampaignPanel";
 import { publicCampaignView } from "../misc/campaign/publicView";
+import { shownScene } from "../misc/scene/state";
 import { isBuiltinId } from "../misc/systems";
 import FullScreenView from "../components/FullScreenView";
 import { StoredPortrait } from "../components/StoryImage";
@@ -482,7 +483,10 @@ export default function LorePage(props: LorePageProps) {
       {/* The campaign as the player may know it (renders nothing without a
           record or without anything public in it). */}
       <div className={selectedLore ? "hidden lg:block empty:hidden" : "empty:hidden"}>
-        <CampaignPanel view={campaignView} />
+        <CampaignPanel
+          view={campaignView}
+          here={storyData.campaign ? shownScene(storyData) : null}
+        />
       </div>
       {/* Header Section - collapsed away on mobile while reading a note so the
           note starts at the top of the screen */}
