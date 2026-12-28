@@ -25,10 +25,15 @@ export function createControls(cursor: HTMLElement, navigate: (path: string) => 
   return {
     snapshot() {
       const menu = select();
-      return JSON.stringify({ type: "screen", page: location.pathname, volume: Number(localStorage.getItem("ttsVolume") ?? 1),
+      return JSON.stringify({ type: "screen", page: location.pathname,
+        title: document.querySelector<HTMLElement>("[data-remote-title]")?.dataset.remoteTitle ?? "",
+        busy: !!document.querySelector("[data-remote-busy]"),
+        players: Array.from(document.querySelectorAll<HTMLElement>("[data-remote-player]"), el => el.dataset.remotePlayer),
+        volume: Number(localStorage.getItem("ttsVolume") ?? 1),
         recent: recent().map(el => el.dataset.remoteStory), party: !!go(), ready: go()?.disabled === false,
         composer: !!field()?.hasAttribute("data-remote-composer"), choices: choices().map(el => el.title), options: menu && Array.from(menu.options, opt => opt.label),
         playing: playback.slice(0, 5).find(title => media(title)) ?? "",
+        stoppable: !!media("Stop reading aloud"),
         field: field()?.placeholder || (field() ? "Selected field" : "") });
     },
     run(json: string) {

@@ -14,6 +14,7 @@ import CustomVoiceManager, { readCustomVoices } from "./CustomVoiceManager";
 import FontSettingsTab from "./FontSettingsTab";
 import SyncTab from "./SyncTab";
 import FeedbackSettingsSection from "./FeedbackSettingsSection";
+import PartySettingsSection from "./PartySettingsSection";
 import { SettingsColumns } from "./SettingsColumns";
 import { TTS_MODELS, type TTSModelKey } from "@/app/misc/ai_prices";
 import {
@@ -846,6 +847,7 @@ function SettingsPortal({
                     {defaultUserNotes.length} characters
                   </p>
                 </div>
+                <PartySettingsSection />
               </div>
               {/* Renders nothing in a build without feedback; the notes then
                   take the full width. */}

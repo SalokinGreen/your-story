@@ -54,7 +54,15 @@ export interface PartyPending {
 // What the table screen shows. Plain data; lockouts are absolute epoch ms so
 // the strip can count them down.
 export interface PartyTable {
-  players: { id: string; name: string; color: string; connected: boolean }[];
+  players: {
+    id: string;
+    name: string;
+    color: string;
+    connected: boolean;
+    // A phone has claimed this seat, even if it is asleep. False for a couch
+    // player nobody has joined as.
+    onPhone: boolean;
+  }[];
   holderId: string | null;
   lockedUntil: Record<string, number>;
   queue: QueuedLine[];
@@ -94,6 +102,8 @@ export interface RuntimeDeps {
   clearTimer?: (handle: unknown) => void;
 }
 
+const CANCELLED = { code: "CANCELLED", message: "The table was closed while it was opening" };
+
 function defaultNewId(): string {
   // crypto.getRandomValues is available everywhere the desktop runs; the
   // phone page uses the same call (it has no crypto.randomUUID over HTTP).
@@ -113,6 +123,7 @@ export function snapshotTable(s: PartyHostState, pending: PartyPending[], now: n
       name: p.name,
       color: p.color,
       connected: p.clientId !== null,
+      onPhone: p.seatKey !== null,
     })),
     holderId: s.floor.holderId,
     lockedUntil,
@@ -169,13 +180,15 @@ export class PartyRuntime {
     // point after it is noticed.
     const epoch = ++this.epoch;
     await this.teardown(true);
+    if (epoch !== this.epoch) throw CANCELLED;
     this.early = [];
     try {
       const info = await this.deps.bridge.start(opts, (e) => this.onEvent(e));
       if (epoch !== this.epoch) {
-        // Closed while the server was coming up: take it down again.
-        await this.deps.bridge.stop().catch(() => {});
-        throw { code: "CANCELLED", message: "The table was closed while it was opening" };
+        // Closed while the server was coming up. Whatever closed it has
+        // already sent the stop; a second one from here could land after the
+        // next story's start and close that table instead.
+        throw CANCELLED;
       }
       this.info = info;
       this.host = createPartyHost({
@@ -184,13 +197,14 @@ export class PartyRuntime {
         newId: () => this.newId(),
         roster,
       });
-      const early = this.early;
+      const early = this.early ?? [];
       this.early = null;
       this.publish();
       for (const e of early) this.onEvent(e);
       return info;
     } catch (e) {
-      this.early = null;
+      // A newer start owns the waiting events now.
+      if (epoch === this.epoch) this.early = null;
       throw e;
     }
   }

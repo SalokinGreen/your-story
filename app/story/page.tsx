@@ -109,8 +109,9 @@ import LogViewer from "./LogViewer";
 import ContextViewer from "./ContextViewer";
 import OOCChatPanel from "../components/OOCChatPanel";
 import ProfilePickerModal from "../components/ProfilePickerModal";
-import { PartyLobbyModal } from "../components/PartyLobby";
+import { PARTY_BLOCKED_BY_ROOM, PartyLobbyModal } from "../components/PartyLobby";
 import { usePartyHost } from "./usePartyHost";
+import { isPartyAvailable } from "../misc/party/partyBridge";
 import type { PartyPending } from "../misc/party/partyRuntime";
 import ManualRollModal from "../components/ManualRollModal";
 import DiceThrowModal from "../components/DiceThrowModal";
@@ -1015,6 +1016,9 @@ function StoryPageContent() {
   // Party mode (desktop app only): every player plays from their own phone on
   // the home network, and this screen is the table. The server runs only
   // while the table is open; see app/misc/party/ and usePartyHost.
+  // Opened to host or join an online room. The link's own parameters are
+  // dropped before the room is ready, so this is read once, on arrival.
+  const [cameForRoom] = useState(() => searchParams.has("hostName") || searchParams.has("join"));
   const party = usePartyHost({
     storyData,
     setStoryData,
@@ -1024,6 +1028,9 @@ function StoryPageContent() {
         ? handleCustomInput(text, undefined, speakerIds, kind)
         : Promise.reject(new Error("No story is loaded")),
     mistralKey,
+    // Every story opens its table (decision 281), but not beside an online
+    // room, or on the way into one.
+    autoOpenFor: storyData && !netSession && !cameForRoom && isPartyAvailable() ? storyId : null,
     onReturnRequest: (pending) => returnPartyRequestToDesktop(pending),
     onPlanBlocked: (plan, slots) =>
       addNotification(
@@ -1267,18 +1274,12 @@ function StoryPageContent() {
   // Online Play section once the room has been created (see the
   // hostName/join query-param effect below).
   const [autoOpenOnlineSection, setAutoOpenOnlineSection] = useState(false);
-  const [openPartySection, setOpenPartySection] = useState(false);
+  // The phone remote's "Show the invite QR".
   useEffect(() => {
-    const openParty = () => {
-      if (partyStatus === "on") setPartyLobbyOpen(true);
-      else {
-        setOpenPartySection(true);
-        setMenuOpen(true);
-      }
-    };
+    const openParty = () => setPartyLobbyOpen(true);
     window.addEventListener("ea-party", openParty);
     return () => window.removeEventListener("ea-party", openParty);
-  }, [partyStatus]);
+  }, []);
   const autoHostAttemptedRef = useRef(false);
   const autoJoinAttemptedRef = useRef(false);
   const [started, setStarted] = useState(false);
@@ -5310,6 +5311,10 @@ function StoryPageContent() {
               : router.push("/library")
           }
           onOpenMenu={() => setMenuOpen(true)}
+          onOpenParty={
+            party.available && !netSession ? () => setPartyLobbyOpen(true) : undefined
+          }
+          partyLive={!!party.table}
           attention={
             syncStatus === "conflict" || !!netSession || oocUnread > 0
           }
@@ -5398,6 +5403,7 @@ function StoryPageContent() {
             onTurnLobbyStartNow={hostForceStartTurn}
             onTurnLobbyPass={passThisRound}
             partyTable={party.table}
+            partyJoining={party.joining}
             onPartyGo={party.go}
             onPartyJoin={() => setPartyLobbyOpen(true)}
             onPartyRemove={party.removePlayer}
@@ -5514,7 +5520,7 @@ function StoryPageContent() {
       {/* The story menu: a sheet over whatever page is showing. */}
       <StoryMenuSheet
         open={menuOpen}
-        onClose={() => { setMenuOpen(false); setOpenPartySection(false); }}
+        onClose={() => { setMenuOpen(false); }}
         modalOpen={menuModalOpen}
       >
           <MenuPage
@@ -5536,7 +5542,7 @@ function StoryPageContent() {
               handleNavigateToIndex(index);
               setCurrentState(StoryState.STORY);
             }}
-            onClose={() => { setMenuOpen(false); setOpenPartySection(false); }}
+            onClose={() => { setMenuOpen(false); }}
             onModalOpenChange={setMenuModalOpen}
             netSession={netSession}
             netPeers={netPeers}
@@ -5559,7 +5565,7 @@ function StoryPageContent() {
             onLeaveNetRoom={leaveNetRoom}
             onSwitchNetBackend={switchNetBackend}
             party={party}
-            autoOpenSection={openPartySection ? "party" : autoOpenOnlineSection ? "online" : undefined}
+            autoOpenSection={autoOpenOnlineSection ? "online" : undefined}
           />
       </StoryMenuSheet>
 
@@ -5579,6 +5585,7 @@ function StoryPageContent() {
       {partyLobbyOpen && (
         <PartyLobbyModal
           party={party}
+          blocked={netSession ? PARTY_BLOCKED_BY_ROOM : undefined}
           onClose={() => setPartyLobbyOpen(false)}
         />
       )}

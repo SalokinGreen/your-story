@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { DynamicIcon } from "./DynamicIcon";
 import { useNotification } from "../misc/NotificationContext";
@@ -72,6 +72,9 @@ function CantConnectHelp() {
     </details>
   );
 }
+
+export const PARTY_BLOCKED_BY_ROOM =
+  "Leave the online room first: party mode and online play can't run together.";
 
 export default function PartyLobby({
   party,
@@ -213,7 +216,11 @@ export default function PartyLobby({
         onClick={() => void party.start(picked)}
         className="px-5 py-2.5 text-sm font-semibold rounded-lg bg-ys-text text-ys-bg hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
       >
-        {party.status === "starting" ? "Opening the table…" : "Open the table"}
+        {party.status === "starting"
+          ? "Opening the table…"
+          : party.error
+            ? "Try again"
+            : "Open the table"}
       </button>
     </div>
   );
@@ -222,17 +229,27 @@ export default function PartyLobby({
 // The lobby as a window, for the table strip's Join button.
 export function PartyLobbyModal({
   party,
+  blocked,
   onClose,
 }: {
   party: PartyHostApi;
+  blocked?: string;
   onClose: () => void;
 }) {
   useBackHandler(true, onClose);
+  // Escape closes it, which is also the phone remote's Esc.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
   return (
     <div
       className="fixed inset-0 z-[60] flex items-center justify-center ys-modal-backdrop p-4"
       role="dialog"
-      aria-label="Join the table"
+      aria-label="Party table"
       onClick={onClose}
     >
       <div
@@ -240,7 +257,9 @@ export function PartyLobbyModal({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ys-text">Join the table</h2>
+          <h2 className="text-lg font-semibold text-ys-text">
+            {party.status === "on" ? "Join the table" : "Party table"}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -250,7 +269,7 @@ export function PartyLobbyModal({
             <DynamicIcon name="X" className="w-4 h-4" />
           </button>
         </div>
-        <PartyLobby party={party} joinOnly />
+        <PartyLobby party={party} blocked={blocked} joinOnly />
       </div>
     </div>
   );

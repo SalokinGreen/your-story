@@ -1,6 +1,6 @@
 "use client";
 
-import PartyLobby from "../../components/PartyLobby";
+import PartyLobby, { PARTY_BLOCKED_BY_ROOM } from "../../components/PartyLobby";
 import type { PartyHostApi } from "../usePartyHost";
 import {
   PARTY_COOLDOWN_MAX_MS,
@@ -21,11 +21,7 @@ export default function PartyModeEditor({
     <div className="p-4 bg-ys-surface backdrop-blur-md rounded-xl border border-ys-border space-y-5">
       <PartyLobby
         party={party}
-        blocked={
-          onlineRoomOpen
-            ? "Leave the online room first: party mode and online play can't run together."
-            : undefined
-        }
+        blocked={onlineRoomOpen ? PARTY_BLOCKED_BY_ROOM : undefined}
       />
       <label className="block">
         <span className="flex items-center justify-between text-sm text-ys-text">

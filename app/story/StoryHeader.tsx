@@ -10,6 +10,10 @@ interface StoryHeaderProps {
   /** ‹ : to the Library on the story, back to the story elsewhere. */
   onBack: () => void;
   onOpenMenu: () => void;
+  /** The party table's QR code. Left out where there can be no table. */
+  onOpenParty?: () => void;
+  /** Phones are at the table. */
+  partyLive?: boolean;
   /** The dot on ☰: a sync conflict, an online session, unread OOC chat. */
   attention: boolean;
   /** Label for ‹ (the Library, or the story). */
@@ -24,6 +28,8 @@ export function StoryHeader({
   title,
   onBack,
   onOpenMenu,
+  onOpenParty,
+  partyLive = false,
   attention,
   backLabel = "Leave to Library",
 }: StoryHeaderProps) {
@@ -57,11 +63,26 @@ export function StoryHeader({
         <DynamicIcon name="ChevronLeft" className="w-6 h-6" />
       </button>
       <h1
+        data-remote-title={title}
         className="min-w-0 flex-1 truncate text-base font-medium"
         style={{ fontFamily }}
       >
         {title}
       </h1>
+      {onOpenParty && (
+        <button
+          type="button"
+          onClick={onOpenParty}
+          className={`focus-ring shrink-0 rounded-lg p-2 hover:text-ys-text hover:bg-ys-surface transition-colors ${
+            partyLive ? "text-ys-accent" : "text-ys-muted"
+          }`}
+          title={partyLive ? "Party table: phones are playing" : "Play together from phones"}
+          aria-label={partyLive ? "Party table: phones are playing" : "Play together from phones"}
+          aria-haspopup="dialog"
+        >
+          <DynamicIcon name="Smartphone" className="w-5 h-5" />
+        </button>
+      )}
       <button
         type="button"
         id="story-menu-button"
