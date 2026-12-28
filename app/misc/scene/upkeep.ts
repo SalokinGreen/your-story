@@ -21,6 +21,8 @@ import {
   resolvePeople,
   samePerson,
   secretIn,
+  withoutAside,
+  withoutBrackets,
   type ScenePerson,
 } from "./state";
 
@@ -65,7 +67,7 @@ export function upkeepContext(story: StoryData): string {
 
 /** A list the model sent, whatever shape it took. */
 function names(value: unknown): string[] {
-  const items = typeof value === "string" ? value.split(/[;,]/) : Array.isArray(value) ? value : [];
+  const items = typeof value === "string" ? withoutBrackets(value).split(/[;,]/) : Array.isArray(value) ? value : [];
   return items.flatMap((item: unknown) => {
     const text = typeof item === "string" ? item : (item as { name?: unknown } | null)?.name;
     return typeof text === "string" && text.trim() ? [text.trim()] : [];
@@ -92,7 +94,9 @@ export function resolveUpkeep(story: StoryData, raw: unknown): SceneUpkeep | nul
     return !hidden && !(scene.present ?? []).some((q) => isSame(q, p));
   });
 
-  const leavers = names(left).flatMap((entry) => {
+  const leavers = names(left).flatMap((raw) => {
+    const entry = withoutAside(raw, story.npcs ?? []).text;
+    if (!entry) return [];
     const npc = npcFor(entry, story.npcs ?? []);
     const person: ScenePerson = npc ? { npcId: npc.id } : { label: entry };
     const here = (scene.present ?? []).find((p) => isSame(p, person));
@@ -104,7 +108,11 @@ export function resolveUpkeep(story: StoryData, raw: unknown): SceneUpkeep | nul
   });
 
   const upkeep: SceneUpkeep = { arrived: arrivals, left: leavers };
-  const name = typeof place === "string" ? place.replace(/\s+/g, " ").trim().slice(0, PLACE_CHARS).trim() : "";
+  let name = typeof place === "string" ? place.replace(/\s+/g, " ").trim() : "";
+  if (!(story.campaign?.locations ?? []).some((l) => l.name && placeKey(l.name) === placeKey(name))) {
+    name = withoutAside(name, story.npcs ?? []).text;
+  }
+  name = name.slice(0, PLACE_CHARS).trim();
   if (name && !NO_PLACE.has(name.toLowerCase()) && placeKey(name) !== placeKey(scene.place ?? "")) {
     if (secretIn(story, name)) dropped.push("the place (holds a secret)");
     else {

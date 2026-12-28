@@ -576,3 +576,23 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
    panel, and the phone's campaign section.
 5. **`PlayerView.scene` is optional in the type**, so a phone page copes with a
    desktop that sends none. The protocol version is unchanged.
+
+6. **After review: the screens hold the old scene while a turn runs**
+   (`holdScene`, `withHeldScene`, `runHeldTurn` in `scene/state.ts`). Header,
+   "Here now", phones and guest snapshots show the public scene as it stood when
+   the turn began, until the turn's text is shown (`onStoryComplete`) or the
+   turn succeeds. A failed or stopped turn that showed no final text keeps it
+   (also through the next turn), while the engine's record keeps what the tools
+   wrote; Undo, Retry's restore and a story load let it go. A turn paused on a
+   question or a roll keeps it too: the pause releases prose, but not at a
+   moment where prose and record are known to agree. **Known remainders:** after
+   a failed turn, a late Keeper patch from the turn before stays hidden until a
+   turn completes, and a reload of a story that something saved after the
+   failure shows the new record.
+7. **After review: asides are cut from visible entries** (`withoutAside`):
+   anything bracketed, and a comma, semicolon or dash tail that names an NPC the
+   rest does not or opens "really", "actually", "secretly" and the like. The
+   place and the Keeper's arrivals, leavers and place go through it; hidden
+   entries, an NPC's exact name and a campaign location's name are left as
+   written. The GM is told in `gmOnlyContext`, without the cut words. An aside
+   worded without brackets or those openings, and naming no NPC, still shows.

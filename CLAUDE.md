@@ -1109,7 +1109,9 @@ report's §11.3. The ones that shape play:
   the header stays 52 px and `data-remote-title` stays the title), "Here now"
   in `CampaignBody` (the Lore page's Campaign panel and the phone's Table tab,
   stories with a campaign record only), and `PlayerView.scene` on a seated
-  phone's Play and Story tabs.
+  phone's Play and Story tabs. Player screens hold the start-of-turn scene until the
+  turn's text is shown (`runHeldTurn`), and an aside in a visible entry
+  (bracketed, or a tail naming someone else) is cut (`withoutAside`).
 - `start_combat` / `add_combatant` / `remove_combatant` /
   `update_combatant_stat` / `toggle_combatant_condition` / `npc_roll` /
   `advance_turn` / `end_combat` — turn-based combat with per-combatant stat

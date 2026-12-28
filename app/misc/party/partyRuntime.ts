@@ -5,6 +5,7 @@
 // and tests drive it with a fake bridge.
 
 import { VoiceRelay } from "./voiceRelay";
+import { withHeldScene, type HeldScene } from "../scene/state";
 import type { CouchPlayer, StoryData } from "../structs";
 import type {
   AskQuestionAnswer,
@@ -79,6 +80,8 @@ export interface RosterChange {
 export interface RuntimeDeps {
   bridge: PartyBridge;
   getStory: () => StoryData | null;
+  // The scene a running (or failed) turn holds back (scene/state.ts).
+  getHeldScene?: () => HeldScene | null;
   applyRoster: (change: RosterChange) => void;
   submitTurn: (
     text: string,
@@ -457,7 +460,9 @@ export class PartyRuntime {
   private viewFor(clientId: string): DesktopMessage & { type: "view" } {
     const s = this.host!;
     const playerId = s.clients[clientId]?.playerId ?? null;
-    return { type: "view", view: buildPlayerView(s, this.deps.getStory(), playerId, this.now()) };
+    const story = this.deps.getStory();
+    const shown = story && withHeldScene(story, this.deps.getHeldScene?.() ?? null);
+    return { type: "view", view: buildPlayerView(s, shown, playerId, this.now()) };
   }
 
   private broadcast(): void {
