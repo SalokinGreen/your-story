@@ -561,3 +561,38 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
     that follows a turn with a skip. One word of a player's
     name ("Ayla" for "Ayla Reed") counts as the player unless an NPC goes by it. A later round of the same turn that
     calls a tool after new prose still ends the saved turn on a result.
+
+### 2026-12-28, slice W3
+
+1. **The phone's line is on the Play tab and above the narration on the Story
+   tab.** Since the phone screens were rebuilt (decision 281) the narration is
+   no longer on Play. It hides while the phone's keyboard is up.
+2. **`formatSceneLine` is its own file** (`scene/line.ts`), not in `state.ts`,
+   which would pull the name checks into the phone page's bundle.
+3. **`shownScene`** (`state.ts`) is `publicScene` with nothing in session zero,
+   for the header, "Here now" and the phone alike.
+4. **`CampaignBody` takes `here`** (the whole public scene), not `present`, so
+   it can show the place and time. "Here now" alone is enough to show the
+   panel, and the phone's campaign section.
+5. **`PlayerView.scene` is optional in the type**, so a phone page copes with a
+   desktop that sends none. The protocol version is unchanged.
+
+6. **After review: the screens hold the old scene while a turn runs**
+   (`holdScene`, `withHeldScene`, `runHeldTurn` in `scene/state.ts`). Header,
+   "Here now", phones and guest snapshots show the public scene as it stood when
+   the turn began, until the turn's text is shown (`onStoryComplete`) or the
+   turn succeeds. A failed or stopped turn that showed no final text keeps it
+   (also through the next turn), while the engine's record keeps what the tools
+   wrote; Undo, Retry's restore and a story load let it go. A turn paused on a
+   question or a roll keeps it too: the pause releases prose, but not at a
+   moment where prose and record are known to agree. **Known remainders:** after
+   a failed turn, a late Keeper patch from the turn before stays hidden until a
+   turn completes, and a reload of a story that something saved after the
+   failure shows the new record.
+7. **After review: asides are cut from visible entries** (`withoutAside`):
+   anything bracketed, and a comma, semicolon or dash tail that names an NPC the
+   rest does not or opens "really", "actually", "secretly" and the like. The
+   place and the Keeper's arrivals, leavers and place go through it; hidden
+   entries, an NPC's exact name and a campaign location's name are left as
+   written. The GM is told in `gmOnlyContext`, without the cut words. An aside
+   worded without brackets or those openings, and naming no NPC, still shows.

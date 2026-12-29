@@ -44,6 +44,9 @@ One row, 52 px high, the same on every tab:
 
 - **‹** goes back to the Library, as today.
 - **The title** is the story name in the reading font, truncated.
+- **Since 2026-12-28** (living world W3), the story page adds one muted line
+  under the title, the scene's place and time, once the story has them; the row
+  stays 52 px.
 - **☰** opens the **story menu** (§4). A small dot on it means something
   needs attention: a sync conflict, an online session, unread OOC chat.
 

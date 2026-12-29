@@ -30,7 +30,7 @@ export const MYTHIC_TOOLS: ToolSchema[] = [
           present: {
             type: "array",
             items: { type: "string" },
-            description: "NPC names, or e.g. 'two guards'",
+            description: "NPC names, or e.g. 'two guards', as the player sees them",
           },
           hidden: {
             type: "array",

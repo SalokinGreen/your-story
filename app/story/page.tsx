@@ -104,6 +104,8 @@ import GoalsPage from "./goals";
 import NPCsPage from "./npcs";
 import MenuPage, { type MenuNavTarget } from "./menu";
 import { StoryHeader } from "./StoryHeader";
+import { formatSceneLine } from "../misc/scene/line";
+import { runHeldTurn, shownScene, withHeldScene, type HeldScene, type SceneHold } from "../misc/scene/state";
 import { StoryMenuSheet } from "./StoryMenuSheet";
 import LogViewer from "./LogViewer";
 import ContextViewer from "./ContextViewer";
@@ -551,6 +553,21 @@ function StoryPageContent() {
   // True from the start of a turn until its outer onComplete has run (see
   // turnLock.ts). The ref is for guards that must see it synchronously; the
   // state is what the screen renders from.
+  // The scene the player's screens show while a turn runs (scene/state.ts).
+  // State for rendering, the ref for the party table and the next turn.
+  const [heldScene, setHeldScene] = useState<HeldScene | null>(null);
+  const heldSceneRef = useRef<HeldScene | null>(null);
+  const getHeldScene = useCallback(() => heldSceneRef.current, []);
+  const sceneHold = useMemo<SceneHold>(
+    () => ({
+      get: () => heldSceneRef.current,
+      set: (held) => {
+        heldSceneRef.current = held;
+        setHeldScene(held);
+      },
+    }),
+    [],
+  );
   const turnInFlightRef = useRef(false);
   const [turnInFlight, setTurnInFlight] = useState(false);
   const mountedRef = useRef(true);
@@ -640,12 +657,9 @@ function StoryPageContent() {
     try {
       // The phase of a held turn (decision 221) reaches the work line from
       // here, so all three call sites (new, retry, reword) get it.
-      const result = await generateStoryTurn(
-        args[0],
-        args[1],
-        args[2],
-        {
-          ...args[3],
+      const result = await runHeldTurn(sceneHold, args[0], args[3], (callbacks) =>
+        generateStoryTurn(args[0], args[1], args[2], {
+          ...callbacks,
           onTurnPhase: setTurnPhase,
           onSetupAnswered: (kept) => {
             turnSetupRef.current = { storyId: recordStoryId, kept };
@@ -657,7 +671,7 @@ function StoryPageContent() {
               .then(({ saveSetupAnswers }) => saveSetupAnswers(recordStoryId, kept))
               .catch((error) => logger.error("Saving the setup answers failed", { error: String(error) }));
           },
-        },
+        }),
       );
       lastTurnCostIdRef.current = result.meta?.costTurnId ?? null;
       let saved = false;
@@ -843,6 +857,13 @@ function StoryPageContent() {
   // usual and this just mirrors resulting state out to guests; guest role
   // never calls generateStoryTurn itself, see the early returns in
   // handleChoiceWithAction/handleCustomInput below.
+  // What guests are sent holds the scene back too. `loading` is a dependency
+  // because the broadcast it triggers must see the story as it is then.
+  const netStoryData = useMemo(
+    () => (storyData ? withHeldScene(storyData, heldScene) : storyData),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [storyData, heldScene, loading],
+  );
   const {
     netSession,
     peers: netPeers,
@@ -870,7 +891,7 @@ function StoryPageContent() {
     sendFloorTake: sendNetFloorTake,
     sendFloorRelease: sendNetFloorRelease,
   } = useNetSession({
-    storyData,
+    storyData: netStoryData,
     loading,
     onGuestAction: (action) => {
       // Host no longer generates on the first action - it buffers each
@@ -1049,6 +1070,8 @@ function StoryPageContent() {
   // dropped before the room is ready, so this is read once, on arrival.
   const [cameForRoom] = useState(() => searchParams.has("hostName") || searchParams.has("join"));
   const party = usePartyHost({
+    heldScene,
+    getHeldScene,
     storyData,
     setStoryData,
     turnBusy: turnLocked,
@@ -1623,6 +1646,7 @@ function StoryPageContent() {
         }
       }
 
+      sceneHold.set(null);
       setStoryData(loadedStoryData);
 
       //Initializestoryifnopartsyet-showpresetselection
@@ -1700,7 +1724,7 @@ function StoryPageContent() {
     }
 
     loadStory();
-  }, [storyId, addNotification, reloadTick]);
+  }, [storyId, addNotification, reloadTick, sceneHold]);
 
   // A background sync writes straight to IndexedDB and has no way to update
   // this page's in-memory storyData on its own. If the sync actually
@@ -4380,6 +4404,7 @@ function StoryPageContent() {
         delete (storyData as unknown as Record<string, unknown>)[key];
       }
       Object.assign(storyData, snapshot);
+      sceneHold.set(null);
       applyKeptSetup(storyData, answeredSetup);
 
       storyData.scene.parts.push({
@@ -4977,6 +5002,7 @@ function StoryPageContent() {
       delete (storyData as unknown as Record<string, unknown>)[key];
     }
     Object.assign(storyData, snapshot);
+    sceneHold.set(null);
     undoStackRef.current = undoStackRef.current.slice(0, -1);
     persistUndoStack();
     logger.action("Undo restored full pre-turn state (mechanics included)");
@@ -5387,6 +5413,11 @@ function StoryPageContent() {
       <main className="flex flex-1 min-h-0 gap-2 sm:gap-4 w-full px-0 sm:px-2 sm:max-w-4xl mx-auto flex-col">
         <StoryHeader
           title={headerTitle}
+          subtitle={
+            currentState === StoryState.STORY && storyData
+              ? formatSceneLine(shownScene(withHeldScene(storyData, heldScene))) || undefined
+              : undefined
+          }
           backLabel={offStoryPage ? "Back to the story" : "Leave to Library"}
           onBack={() =>
             offStoryPage
@@ -5558,7 +5589,7 @@ function StoryPageContent() {
         />
         {currentState === StoryState.LORE && (
           <LorePage
-            {...storyData}
+            {...withHeldScene(storyData, heldScene)}
             onUpdateLore={(updatedLore) =>
               updateStoryData({ lore: updatedLore })
             }
@@ -5756,6 +5787,7 @@ function StoryPageContent() {
                 serverUpdatedAt: syncConflict.serverUpdatedAt,
                 markAsSynced: true,
               });
+              sceneHold.set(null);
               setStoryData(syncConflict.serverData);
               // Setup UI from server data
               const lastPart =

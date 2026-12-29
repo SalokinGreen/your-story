@@ -61,6 +61,11 @@ const FORBIDDEN = {
   judgeFinding: "LEAK_JUDGE_FINDING",
   summary: "LEAK_SCENE_SUMMARY",
   apiKey: "sk-or-v1-LEAKEDKEY",
+  // The scene record: only publicScene's fields reach a phone (living world W3).
+  sceneHidden: "LEAK_SCENE_HIDDEN_LABEL",
+  sceneHiddenNpc: "LEAK_SCENE_HIDDEN_NPC",
+  sceneFact: "LEAK_SCENE_FACT",
+  sceneQuestion: "LEAK_SCENE_QUESTION",
   // The name ledger is the engine's private randomness (randomness plan R2).
   nameLedger: "LEAK_LEDGER_NAME",
   // The campaign record: only publicCampaignView's fields (the CAMPAIGN_OK
@@ -101,6 +106,9 @@ const CAMPAIGN_OK = {
   location: "CAMPAIGN_LOCATION_OK",
 };
 
+// What the scene's player view is meant to show.
+const SCENE_OK = { place: "SCENE_PLACE_OK", time: "Day 3, evening", present: ["Ilse", "SCENE_PEOPLE_OK"] };
+
 const MARA_SHEET = "MARA_SHEET_OK";
 const NARRATION = "The rain stops. NARRATION_OK";
 
@@ -114,7 +122,21 @@ function story(): StoryData {
     memory: [FORBIDDEN.memory],
     nameLedger: [FORBIDDEN.nameLedger, "Kestrel Voss"],
     nameStyle: "nordic",
-    npcs: [{ name: "Ilse", description: FORBIDDEN.npcSecret }],
+    npcs: [
+      { id: "npc_ilse", name: "Ilse", description: FORBIDDEN.npcSecret },
+      { id: "npc_hid", name: FORBIDDEN.sceneHiddenNpc, description: "" },
+    ],
+    sceneState: {
+      place: SCENE_OK.place,
+      time: { day: 3, part: "evening" },
+      present: [{ npcId: "npc_ilse" }, { label: "SCENE_PEOPLE_OK" }],
+      hidden: [{ label: FORBIDDEN.sceneHidden }, { npcId: "npc_hid" }],
+      inPlay: [FORBIDDEN.sceneFact],
+      question: FORBIDDEN.sceneQuestion,
+      placeMovedSinceWrite: true,
+      startedAtPart: 0,
+      rev: 4,
+    },
     lore: [
       note("The Bell", FORBIDDEN.secretNote, { type: "secret" }),
       note("Campaign Plan", FORBIDDEN.gmPlan, { type: "gm_plan" }),
@@ -311,6 +333,7 @@ const ALLOWED_KEYS = [
   "requests",
   "narration",
   "campaign",
+  "scene",
   "join",
 ].sort();
 
@@ -404,6 +427,23 @@ describe("buildPlayerView: the redaction boundary", () => {
     delete bare.campaign;
     expect(buildPlayerView(s, bare, "mara", 0).campaign).toBeNull();
     expect(buildPlayerView(s, null, "mara", 0).campaign).toBeNull();
+  });
+
+  it("gives a seated phone the scene's public view and nothing else of the record", () => {
+    for (const view of [views.mara, views.tom]) {
+      expect(view.scene).toEqual(SCENE_OK);
+      expect(JSON.stringify(view)).not.toContain("placeMovedSinceWrite");
+    }
+  });
+
+  it("gives no scene to a phone without a seat, in session zero or without a record", () => {
+    expect(views.lobby.scene).toBeNull();
+    expect(JSON.stringify(views.lobby)).not.toContain(SCENE_OK.place);
+    expect(buildPlayerView(s, { ...story(), sessionZeroActive: true }, "mara", 0).scene).toBeNull();
+    const bare = story();
+    delete bare.sceneState;
+    expect(buildPlayerView(s, bare, "mara", 0).scene).toBeNull();
+    expect(buildPlayerView(s, null, "mara", 0).scene).toBeNull();
   });
 
   it("prefers the sheet a player owns over the title convention", () => {

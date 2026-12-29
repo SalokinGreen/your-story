@@ -34,13 +34,13 @@ export default function PlayerTable({
           );
         })}
       </ul>
-      {view.campaign && campaignViewHasContent(view.campaign) && (
+      {view.campaign && (campaignViewHasContent(view.campaign) || !!view.scene?.present?.length) && (
         <section className="mt-3 space-y-2">
           <h2 className={label}>
             The campaign{view.campaign.styleLabel ? `: ${view.campaign.styleLabel}` : ""}
           </h2>
           <div className={tile}>
-            <CampaignBody view={view.campaign} />
+            <CampaignBody view={view.campaign} here={view.scene} />
           </div>
         </section>
       )}
