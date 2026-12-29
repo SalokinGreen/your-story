@@ -19,6 +19,9 @@
  *    knows (name, role, the description the NPCs page shows; never GM notes),
  *    with how the ones in this scene talk (the campaign record's `voice`);
  *  - a visible timer or clock that fired this turn (a hidden one never);
+ *  - the scene's place, time and visible people (publicScene; a person the
+ *    record holds as hidden stays out of the roster unless the GM's own prose
+ *    this turn names them);
  *  - the last turns' visible prose.
  *
  * It never holds the GM's reasoning, a tool call's arguments, a note the GM
@@ -39,6 +42,7 @@ import { estimateTokens } from "../tokenCounter";
 import { isHiddenFromPlayerNote } from "../noteVisibility";
 import { cleanString } from "../textUtils";
 import { npcsNamedIn } from "./present";
+import { publicScene } from "../scene/state";
 import {
   extractVisibleText,
   publicSummary,
@@ -246,9 +250,21 @@ function liveBlock(turn: NarrationTurn, story: StoryData): string {
   // The people the player has met: name, role and the description the NPCs
   // page shows them. Never `notes` (GM notes), and from the campaign record's
   // people only how they talk (voicesHere), never their wants and secrets.
-  const here = [recent, turn.playerLine, turn.gmProse ? visibleProse(turn.gmProse) : ""].join("\n");
+  const scene = publicScene(story);
+  if (scene) {
+    const where = [scene.place, scene.time].filter(Boolean).join(" · ");
+    const who = scene.present.length ? `Here: ${scene.present.join("; ")}` : "";
+    sections.push(`# The scene\n${[where, who].filter(Boolean).join("\n")}`);
+  }
+
+  const gmWords = turn.gmProse ? visibleProse(turn.gmProse) : "";
+  const here = [recent, turn.playerLine, gmWords, scene?.present.join("; ") ?? ""].join("\n");
   const voices = voicesHere(story, here);
-  const living = (story.npcs ?? []).filter((n) => n.name?.trim() && n.status !== "dead");
+  const unnoticed = new Set((story.sceneState?.hidden ?? []).map((h) => h.npcId));
+  for (const n of npcsNamedIn(gmWords, story.npcs ?? [])) unnoticed.delete(n.id);
+  const living = (story.npcs ?? []).filter(
+    (n) => n.name?.trim() && n.status !== "dead" && !unnoticed.has(n.id),
+  );
   // The newest names, and anyone in this scene keeps their place in the cut.
   const present = new Set(npcsNamedIn(here, living).slice(-ROSTER_MAX));
   const others = living.filter((n) => !present.has(n));

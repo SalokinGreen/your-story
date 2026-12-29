@@ -213,6 +213,9 @@ export const BLOOD_AND_BONE: BuiltinSystem = {
   stepForms: { drives: 1, history: 3 },
   meterSets: BLOOD_AND_BONE_METER_SETS,
   turnEndChecks: BLOOD_AND_BONE_TURN_END_CHECKS,
+  // A session is a night. Not from the morning on: the GM often narrates the
+  // dawn first and ends the session a turn later.
+  sessionEndTime: { until: "dawn", onlyFrom: ["evening", "night", "small hours"] },
   tools: ["manage_meter", "manage_track", "end_session", "action_roll"],
   coreNoteId: "builtin:blood-and-bone:core",
   defaultSetting: "europe-by-night",

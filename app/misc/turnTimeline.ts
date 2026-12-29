@@ -160,6 +160,8 @@ function confirmSetupStartedGame(result: PublicSummarySource): boolean {
 function scrubGMText(text: string): string {
   return text
     .replace(/\n?\[(?:Reason|Context): [^\n]*\]/g, "")
+    // increment_scene's refused entries: names the story does not have.
+    .replace(/\nNot recorded: [^\n\]]*/g, "")
     // roll_table's text around a note's table: the GM's to apply, not the narrator's.
     .replace(/\n?\[Around the table, for you to apply: [^\n]*\]/g, "")
     .replace(/(\[Challenge Cancelled: "[^"\n]*") - [^\n]*\]/g, "$1]")
@@ -236,6 +238,14 @@ export function publicSummary(
     /^\s*\[[^\]]*\bError\b/.test(text)
   ) {
     return null;
+  }
+  // A correction to the current scene is bookkeeping: the narrator reads the
+  // record itself.
+  if (
+    result.toolName === "increment_scene" &&
+    (result.result as { scene?: { newScene?: boolean } } | undefined)?.scene?.newScene === false
+  ) {
+    return visibleClockLines.length > 0 ? visibleClockLines.join("\n") : null;
   }
   // A timer or clock that fires lands in the story, so the narrator hears it,
   // but only when the player can see that timer: a hidden one stays the GM's.

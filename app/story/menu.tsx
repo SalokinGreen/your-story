@@ -48,6 +48,7 @@ import { saveFile } from "@/app/misc/saveFile";
 import { feedbackAvailable } from "@/app/misc/feedbackClient";
 import { openFeedback } from "@/app/misc/feedbackLauncher";
 import { resetCampaignPlayState } from "@/app/misc/campaign/designer";
+import { restartScene } from "@/app/misc/scene/state";
 import { forgetPortraitAttempts } from "@/app/misc/portraitQueue";
 
 interface MenuProps extends StoryData {
@@ -824,6 +825,8 @@ export default function MenuPage({
                             ),
                           }
                         : {}),
+                    // The scene record and "last seen" start over too.
+                    ...restartScene(storyData, freshTemplate),
                     // Always reset these
                     scene: { parts: [] },
                     memory: [],

@@ -200,6 +200,7 @@ function validateStoryView(name: string, raw: unknown, errors: string[]): JudgeS
     if (raw[key] !== undefined && !Array.isArray(raw[key])) errors.push(`${name}.${key} must be a list`);
   }
   if (raw.campaign !== undefined && !isRecord(raw.campaign)) errors.push(`${name}.campaign must be an object`);
+  if (raw.sceneState !== undefined && !isRecord(raw.sceneState)) errors.push(`${name}.sceneState must be an object`);
   if (raw.lore !== undefined && !Array.isArray(raw.lore)) errors.push(`${name}.lore must be a list`);
   // The app's own types make npcs and meters required; a fixture may leave them out.
   return {

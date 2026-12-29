@@ -232,6 +232,10 @@ export async function startAdventureLocally(
     ...(adventure.storyTemplate?.campaign
       ? { campaign: structuredClone(adventure.storyTemplate.campaign) }
       : {}),
+    // The opening scene a starter shipped, copied for the same reason.
+    ...(adventure.storyTemplate?.sceneState
+      ? { sceneState: structuredClone(adventure.storyTemplate.sceneState) }
+      : {}),
     player_notes:
       defaultUserNotes || adventure.storyTemplate?.player_notes || "",
     characterSheetTemplate: adventure.characterSheetTemplate,

@@ -144,6 +144,8 @@ import { kindOnlyFlag } from "@/app/misc/judges/publicView";
 import type { ConfirmedFinding, Fact } from "@/app/misc/judges/types";
 import { deAiifyText } from "@/app/misc/deAiify";
 import { newTurnLedger } from "@/app/misc/campaign/clocks";
+import { newTurnTime } from "@/app/misc/scene/time";
+import { isNewScene } from "@/app/misc/scene/state";
 import { newNameTurn, pushDrawerNames, type NameTurnState } from "@/app/misc/names/accept";
 import { drawDrawer, type DiceDrawer } from "@/app/misc/diceDrawer";
 import { applyTripwireRoll, evaluateTripwire, tripwireLogLine } from "@/app/misc/tripwires";
@@ -2401,7 +2403,7 @@ export async function generateStoryTurn(
       // run on scene increments - the same cadence AGMTState.tension/
       // chaosFactor already update at, rather than every single turn.
       // Best-effort, same fail-open posture as the observer/memory agent above.
-      if ((result.gmResults || []).some((r) => r.toolName === "increment_scene")) {
+      if ((result.gmResults || []).some(isNewScene)) {
         try {
           const directorAssistantApiOptions = {
             ...sideCallApiOptions,
@@ -3311,6 +3313,8 @@ async function generateStoryTurnOnce(
         // trigger per turn, across rounds). Kept here, handed to every batch
         // and replaced by the one it returns.
         let turnLedger = newTurnLedger();
+        // The turn's time cursors (scene/time.ts), kept the same way.
+        let turnTime = newTurnTime();
         // What the name check knows this turn (names/accept.ts): the player's
         // line, then the notes the GM makes and the answers it is given.
         let nameTurn = newNameTurn([gmUserChoice]);
@@ -3947,6 +3951,7 @@ async function generateStoryTurnOnce(
                 abortSignal: options.abortSignal,
                 setupPlayers: options.setupPlayers,
                 turnLedger,
+                turnTime,
                 nameTurn,
                 turnStartLore,
               },
@@ -3961,6 +3966,7 @@ async function generateStoryTurnOnce(
                     rawExecution,
                   );
             if (gmExecution.turnLedger) turnLedger = gmExecution.turnLedger;
+            if (gmExecution.turnTime) turnTime = gmExecution.turnTime;
             if (gmExecution.nameTurn) {
               nameTurn = gmExecution.nameTurn;
               lastNameTurn = nameTurn;

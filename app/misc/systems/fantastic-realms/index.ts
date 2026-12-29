@@ -29,7 +29,7 @@ import {
 import { buildWolfwillowCrossing } from "./starters/wolfwillow-crossing";
 import { withPortraits } from "../portraits";
 import { CROSSROADS_NOTE, CROSSROADS_SCOPE } from "./world/crossroads";
-import { FANTASTIC_REALMS_RESTS, REALM_NOTES, REALM_TABLE_NOTES } from "./world/realms";
+import { FANTASTIC_REALMS_REST_TIMES, FANTASTIC_REALMS_RESTS, REALM_NOTES, REALM_TABLE_NOTES } from "./world/realms";
 import { TABLE_NOTES } from "./world/tables";
 
 export const FANTASTIC_REALMS_ID = "fantastic-realms";
@@ -111,6 +111,7 @@ export const FANTASTIC_REALMS: BuiltinSystem = {
   stepHints: { history: FANTASTIC_REALMS_HISTORY_HINT },
   stepForms: { drives: 1 },
   rests: FANTASTIC_REALMS_RESTS,
+  restTimes: FANTASTIC_REALMS_REST_TIMES,
   // One source per realm that has a names table; a story with no realm set
   // pools them, and so does a realm without one.
   nameSources: ["aurelane", "larkenfell", "gloamreach"].map((realm) => ({

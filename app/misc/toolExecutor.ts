@@ -48,7 +48,16 @@ import {
 import { findBestMatch } from "@/app/misc/fuzzyMatch";
 import { isHiddenFromPlayerNote } from "@/app/misc/noteVisibility";
 import { validateToolArgs, formatValidationErrors } from "@/app/misc/toolValidation";
+import type { NameCheckContext } from "@/app/misc/names/accept";
 import { resetCountersOnState } from "@/app/misc/systems/fantastic-realms/engine";
+import {
+  applySceneArgs,
+  isSameScene,
+  publicSceneLines,
+  sceneSecretLines,
+  sceneTimeRequest,
+  type SceneArgs,
+} from "@/app/misc/scene/state";
 
 const VISIBILITY_RESTRICTION: Record<string, number> = {
   always_reveal: 0,
@@ -538,7 +547,9 @@ export function wholeNoteRewriteRefusal(
 
 export function executeTools(
   toolCalls: ToolCall[],
-  storyData: StoryData
+  storyData: StoryData,
+  // This turn's context for the scene record's name check (names/accept.ts).
+  nameContext?: NameCheckContext
 ): ExecuteToolsResult {
   logger.action(
     `Executing ${toolCalls.length} tool call${
@@ -580,11 +591,16 @@ export function executeTools(
         try {
           args = JSON.parse(toolCall.function.arguments);
         } catch (e) {
-          const errorMsg = `Invalid tool arguments: ${
-            e instanceof Error ? e.message : "Parse error"
-          } (tool ${toolCall.function.name} rawArgs=${serializeArgs(
-            toolCall.function.arguments
-          )})`;
+          // increment_scene's arguments can name hidden people, and the parse
+          // error quotes them too.
+          const errorMsg =
+            toolName === "increment_scene"
+              ? "Invalid tool arguments: not valid JSON (tool increment_scene)"
+              : `Invalid tool arguments: ${
+                  e instanceof Error ? e.message : "Parse error"
+                } (tool ${toolCall.function.name} rawArgs=${serializeArgs(
+                  toolCall.function.arguments
+                )})`;
           logger.error(`Tool call failed: ${errorMsg}`, {
             toolCallId: toolId,
             toolName,
@@ -626,7 +642,14 @@ export function executeTools(
       // params, types, enums) - driven off the same schema sent to the LLM,
       // so the model gets a specific, correctable error instead of a
       // generic crash deep inside the tool's executor.
-      const validationErrors = validateToolArgs(toolSchema, args);
+      // increment_scene reads its own arguments and drops what it cannot use
+      // (scene/state.ts): a refusal here would echo hidden people back into a
+      // message the player can read.
+      if (toolCall.function.name === "increment_scene") {
+        if (typeof args !== "object" || args === null || Array.isArray(args)) args = {};
+      }
+      const validationErrors =
+        toolCall.function.name === "increment_scene" ? [] : validateToolArgs(toolSchema, args);
       if (validationErrors.length > 0) {
         const errorMsg = `${formatValidationErrors(
           toolCall.function.name,
@@ -1740,6 +1763,37 @@ export function executeTools(
 
       // Increment scene
       if (toolCall.function.name === "increment_scene") {
+        const sceneArgs = args as SceneArgs;
+        // The record first, so "last seen" is where the last scene was. Time
+        // moves afterwards, at the tool boundary (gmExecutor.ts).
+        const time = sceneTimeRequest(sceneArgs);
+        const written = applySceneArgs(storyData, sceneArgs, nameContext);
+        const newScene = !isSameScene(sceneArgs);
+        const given = ["place", "present", "hidden", "in_play", "question"].some(
+          (key) => args[key] !== undefined && args[key] !== null,
+        );
+        // What was recorded: the public lines, and for the GM alone the rest.
+        const recorded = given ? publicSceneLines(storyData) : [];
+        const secretLines = given ? sceneSecretLines(storyData) : [];
+        const sceneResponse = {
+          scene: { newScene, ...(time.request ? { request: time.request } : {}) },
+          gmOnly: [...time.gmNotes, ...written.gmNotes, ...secretLines].join("\n") || undefined,
+        };
+
+        // A correction to the current scene: nothing that listens for a new
+        // scene may run (no counter, check, chaos, director or boundary).
+        if (!newScene) {
+          responses.push({
+            command: "/increment_scene: same scene",
+            success: true,
+            message: ["✓ Scene updated (same scene: no scene check)", ...recorded, ...written.notes].join("\n"),
+            timestamp: Date.now(),
+            toolCallId: toolCall.id,
+            ...sceneResponse,
+          });
+          continue;
+        }
+
         storyData.agmtState = storyData.agmtState || {
           chaosFactor: 5,
           sceneCount: 0,
@@ -1920,6 +1974,7 @@ export function executeTools(
         );
         storyData.shownGMAdviceIds = updatedShownIds;
         message += formatGMAdviceNote(gmAdviceTips);
+        message += [...recorded, ...written.notes].map((line) => `\n${line}`).join("");
 
         logger.action("Scene count incremented via tool", {
           toolCallId: toolId,
@@ -1937,6 +1992,7 @@ export function executeTools(
           message,
           timestamp: Date.now(),
           toolCallId: toolCall.id,
+          ...sceneResponse,
         });
         continue;
       }

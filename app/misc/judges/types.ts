@@ -7,7 +7,7 @@ import type { ObserverFlag, StoryData } from "../structs";
 
 /** What a turn's checks read of a story: a StoryData satisfies it, a snapshot is cheaper. */
 export type JudgeStoryView = Pick<StoryData, "npcs" | "meters" | "campaign"> &
-  Partial<Pick<StoryData, "multiplayer" | "systemState" | "lore">>;
+  Partial<Pick<StoryData, "multiplayer" | "systemState" | "lore" | "sceneState">>;
 
 /** The slice of a GMToolResult the checks read. */
 export interface JudgeToolResult {
