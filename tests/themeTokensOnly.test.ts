@@ -126,6 +126,7 @@ const TOKENISED_TSX: string[] = [
   "app/party/RemotePad.tsx",
   "app/party/PlayerPlay.tsx",
   "app/party/PlayerTable.tsx",
+  "app/party/PhoneSceneLine.tsx",
   "app/party/RequestCard.tsx",
   "app/party/TextRow.tsx",
   "app/party/useRemoteSocket.ts",

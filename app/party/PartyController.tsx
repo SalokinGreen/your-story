@@ -12,6 +12,7 @@ import { PARTY_MAX_NAME_CHARS, type PlayerView } from "../misc/party/protocol";
 import { DEFAULT_JOIN_COLOR, textOnPlayerColor } from "../misc/multiplayer/palette";
 import { PhoneFrame, PhonePanel, type PhoneTab } from "./PhoneFrame";
 import PhoneTheme from "./PhoneTheme";
+import PhoneSceneLine from "./PhoneSceneLine";
 import PlayerPlay from "./PlayerPlay";
 import PlayerTable from "./PlayerTable";
 import Remote from "./Remote";
@@ -367,6 +368,7 @@ function Seated({
     >
       <PlayerPlay socket={socket} view={view} me={me} active={tab === "play"} />
       <PhonePanel id="story" active={tab === "story"}>
+        <PhoneSceneLine scene={view.scene} />
         {view.narration ? (
           <p className="whitespace-pre-wrap break-words text-lg leading-relaxed">{view.narration}</p>
         ) : (

@@ -512,3 +512,87 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
 16. The name check gets the turn's player text and turn-start lore; the first
     calendar write tells the GM its day; `start_game` restarts the scene's turn
     count; the judges' scene fact says it is the end of the turn.
+
+### 2026-12-28, slice W2
+
+1. **A move in the time path bumps `rev`**, so a Keeper patch from before a rest
+   or a skipped day is dropped too. A patch itself leaves `rev` alone.
+2. **The patch is only a delta.** The Memory Keeper never writes the scene onto
+   the turn's own object, which the next turn is already working on.
+3. **The Keeper reads a view taken when the turn ended**, without the turn's own
+   reply: a name the narration invented must not prove itself. Hidden people are
+   left out of "known names" as well as of the scene.
+4. **"Moved this turn or the one before"** is `timeMovedAtPart` past the reply
+   before the last one (`timeBoundaryOf`), so several player parts are one turn.
+   A time that differs from the turn's start is also a move.
+5. **The reminder is stricter than a tripwire**: a sentence with "had",
+   "tomorrow", "yesterday", "ago", "than" or "by dawn's" is ignored.
+6. **It gives way** to any other fixable rung-1 hit in the same turn, and is not
+   repeated later.
+7. **In its round, `increment_scene` is forced to `same_scene`**: a new scene
+   would roll a scene check after the scene was told.
+8. **A tools-only re-ask's acknowledgement now leaves the saved conversation and
+   the live view**, for the damage contract too. Left in, the saved turn no
+   longer read as the GM's narration and showed the draft twice.
+9. **Reflection's insights carry no day**: they are about no one turn.
+10. **Known remainder:** if one turn's Keeper answers after the next turn's, its
+    patch can bring back someone the later one removed. The GM's next scene
+    write corrects it.
+11. **After the engine review: a re-ask that made calls saves the draft's prose
+    last** (`endOnDraftProse`), for a line's given-back draft too. Only the saved
+    copy changes, not the conversation already sent. A moved prose-only message
+    loses its signed `reasoning_details` (its reasoning text stays). A draft a
+    pause had already released keeps its slot and its words are moved.
+12. **The reminder reads its own, stricter patterns** (`timeSkipIn`); the
+    tripwires' are unchanged. "By nightfall" is quiet at evening or night;
+    "by noon" and "by midday" in the afternoon; "by <part>" needs "you", "we" or
+    a character's name. Nothing shorter than a part of the day counts.
+13. **Not repeated on the next turn** is read from the previous reply: if it held
+    a skip these patterns see, this turn is quiet, whether the GM declined or
+    was never asked. No new state.
+14. **The players' characters** are the story's player, the seats and the
+    "Character: <name>" sheets, less any NPC's name. Only whole names match.
+15. **A leaver not yet in the record is kept** when they are a known NPC who is
+    not hidden; unnamed people are not.
+16. **`SceneState.placeMovedSinceWrite`** (GM only) marks hidden people and facts
+    left from before the Keeper moved the place; the next GM scene write clears
+    it, a time move alone does not.
+17. **Known remainders.** The reminder misses skips worded other ways, and one
+    that follows a turn with a skip. One word of a player's
+    name ("Ayla" for "Ayla Reed") counts as the player unless an NPC goes by it. A later round of the same turn that
+    calls a tool after new prose still ends the saved turn on a result.
+
+### 2026-12-28, slice W3
+
+1. **The phone's line is on the Play tab and above the narration on the Story
+   tab.** Since the phone screens were rebuilt (decision 281) the narration is
+   no longer on Play. It hides while the phone's keyboard is up.
+2. **`formatSceneLine` is its own file** (`scene/line.ts`), not in `state.ts`,
+   which would pull the name checks into the phone page's bundle.
+3. **`shownScene`** (`state.ts`) is `publicScene` with nothing in session zero,
+   for the header, "Here now" and the phone alike.
+4. **`CampaignBody` takes `here`** (the whole public scene), not `present`, so
+   it can show the place and time. "Here now" alone is enough to show the
+   panel, and the phone's campaign section.
+5. **`PlayerView.scene` is optional in the type**, so a phone page copes with a
+   desktop that sends none. The protocol version is unchanged.
+
+6. **After review: the screens hold the old scene while a turn runs**
+   (`holdScene`, `withHeldScene`, `runHeldTurn` in `scene/state.ts`). Header,
+   "Here now", phones and guest snapshots show the public scene as it stood when
+   the turn began, until the turn's text is shown (`onStoryComplete`) or the
+   turn succeeds. A failed or stopped turn that showed no final text keeps it
+   (also through the next turn), while the engine's record keeps what the tools
+   wrote; Undo, Retry's restore and a story load let it go. A turn paused on a
+   question or a roll keeps it too: the pause releases prose, but not at a
+   moment where prose and record are known to agree. **Known remainders:** after
+   a failed turn, a late Keeper patch from the turn before stays hidden until a
+   turn completes, and a reload of a story that something saved after the
+   failure shows the new record.
+7. **After review: asides are cut from visible entries** (`withoutAside`):
+   anything bracketed, and a comma, semicolon or dash tail that names an NPC the
+   rest does not or opens "really", "actually", "secretly" and the like. The
+   place and the Keeper's arrivals, leavers and place go through it; hidden
+   entries, an NPC's exact name and a campaign location's name are left as
+   written. The GM is told in `gmOnlyContext`, without the cut words. An aside
+   worded without brackets or those openings, and naming no NPC, still shows.

@@ -31,6 +31,7 @@ import {
 import { PLAYER_PALETTE } from "../multiplayer/palette";
 import { buildTurnText } from "./turnText";
 import { publicCampaignView } from "../campaign/publicView";
+import { shownScene } from "../scene/state";
 import {
   PARTY_ARCHETYPES,
   PARTY_MAX_LINE_CHARS,
@@ -833,7 +834,8 @@ function requestView(req: PartyRequest): PartyRequestView {
 // the player's own name and colour, their own character sheet, the roster with
 // spotlight and cooldown state, the queue, the turn state, the suggested
 // choices, this player's pending rolls and questions, and the latest narration.
-// The campaign's player view (publicCampaignView, the one projection) is there too.
+// The campaign's player view (publicCampaignView, the one projection) is there too,
+// and the scene's (publicScene).
 // It never holds StoryData, other notes (secrets, gm_plan, dm_instructions,
 // anything not always_reveal), other players' sheets, or any key.
 // tests/party.redaction.test.ts proves it.
@@ -874,6 +876,7 @@ export function buildPlayerView(
       requests: [],
       narration: "",
       campaign: null,
+      scene: null,
       join: {
         palette: [...PLAYER_PALETTE],
         archetypes: PARTY_ARCHETYPES.map((id) => ({ id, label: ARCHETYPE_INFO[id].label })),
@@ -900,6 +903,7 @@ export function buildPlayerView(
     requests: s.requests.filter((r) => r.playerId === me.id).map(requestView),
     narration: story ? narrationExcerpt(story) : "",
     campaign: story?.campaign ? publicCampaignView(story.campaign) : null,
+    scene: story ? shownScene(story) : null,
     join: null,
   };
 }

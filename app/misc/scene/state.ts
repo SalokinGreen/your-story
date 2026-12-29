@@ -11,6 +11,7 @@ import { ADDRESS_WORDS, findNpcByName, hasWholeWord, npcsNamedIn } from "../camp
 import { createNameChecker, type NameCheckContext } from "../names/accept";
 import { ROLE_WORDS } from "../names/roleWords";
 import type { NPC, StoryData } from "../structs";
+import { formatSceneLine } from "./line";
 import { DAY_PARTS, formatTime, type DayPart, type SceneTime, type TimeRequest } from "./time";
 
 export interface ScenePerson {
@@ -35,6 +36,11 @@ export interface SceneState {
   startedAtPart: number;
   /** The part count when time last moved (the time reminder, slice W2). */
   timeMovedAtPart?: number;
+  /**
+   * GM only: the Memory Keeper moved the place after the hidden people and facts
+   * were set. Cleared by the GM's next scene write.
+   */
+  placeMovedSinceWrite?: boolean;
   /** Goes up on every GM write, so a late patch can see it is stale. */
   rev: number;
 }
@@ -56,7 +62,6 @@ const LABEL_CHARS = 80;
 const FACT_CHARS = 100;
 const QUESTION_CHARS = 160;
 const IN_PLAY_MAX = 5;
-const PRESENT_MAX = 12;
 const HIDDEN_MAX = 8;
 
 export function emptyScene(startedAtPart: number): SceneState {
@@ -102,14 +107,14 @@ export function sceneTimeRequest(args: SceneArgs): { request?: TimeRequest; gmNo
 }
 
 /** The unrevealed secret's title or key phrase that `text` holds, if any. */
-function secretIn(story: StoryData, text: string): boolean {
+export function secretIn(story: StoryData, text: string): boolean {
   return (story.campaign?.secrets ?? [])
     .filter((s) => !s.revealed)
     .flatMap((s) => [s.title, ...(s.keyPhrases ?? [])])
     .some((x) => x?.trim() && hasWholeWord(text, x.trim(), "i"));
 }
 
-const isGone = (npc: NPC): boolean => npc.status === "dead" || npc.status === "departed";
+export const isGone = (npc: NPC): boolean => npc.status === "dead" || npc.status === "departed";
 
 const bare = (word: string): string => word.replace(/['’]s$/i, "").toLowerCase();
 
@@ -166,8 +171,44 @@ function isCountedGroup(all: readonly string[]): boolean {
   return (COUNT_WORDS.has(first) || /^\d+$/.test(first) || pointedAt) && /(men|people|folk|children|[^siua]s)$/.test(last);
 }
 
+// Players read the visible entries and the place as written, so an aside the GM
+// slipped in is cut: anything bracketed, and a comma, semicolon or dash tail
+// that names an NPC the rest does not, or opens by giving the game away.
+const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}/g;
+const UNCLOSED = /[([{].*$/;
+const TAIL_BREAK = /(\s*[,;]\s*|\s*[–—]\s*|\s+-+\s+|\s*--\s*)/;
+const TELLING = /^(?:(?:is\s+)?(?:really|actually|secretly|truly)|in (?:truth|fact|reality)|a\.?k\.?a\.?|who is|hidden)\b/i;
+
+export function withoutBrackets(text: string): string {
+  let bare = text;
+  for (let before = ""; before !== bare; ) {
+    before = bare;
+    bare = bare.replace(BRACKETED, " ");
+  }
+  return bare;
+}
+
+export function withoutAside(text: string, npcs: readonly NPC[]): { text: string; stripped: boolean } {
+  const bare = withoutBrackets(text).replace(UNCLOSED, " ");
+  const pieces = bare.split(TAIL_BREAK);
+  let kept = pieces[0];
+  for (let i = 1; i < pieces.length; i += 2) {
+    const tail = pieces[i + 1] ?? "";
+    const known = new Set(npcsNamedIn(kept, npcs).map((n) => n.id));
+    if (TELLING.test(tail.trim()) || npcsNamedIn(tail, npcs).some((n) => !known.has(n.id))) break;
+    kept += pieces[i] + tail;
+  }
+  const out = kept.replace(/\s+/g, " ").replace(/\s+([,;.!?])/g, "$1").trim();
+  // A list split on commas can leave an aside as an entry of its own.
+  const clean = TELLING.test(out) ? "" : out;
+  return { text: clean, stripped: clean !== text.replace(/\s+/g, " ").trim() };
+}
+
+export const ASIDE_NOTE =
+  "Players see the words in place and present: an aside was left out. Write them as the player sees them, and put hidden people in `hidden`.";
+
 /** The NPC an entry means: by name, or a name with only a title or role around it. */
-function npcFor(entry: string, npcs: readonly NPC[]): NPC | undefined {
+export function npcFor(entry: string, npcs: readonly NPC[]): NPC | undefined {
   const head = entry.split(/[,(]/)[0].trim();
   const direct = findNpcByName(entry, npcs) ?? findNpcByName(head, npcs);
   if (direct) return direct;
@@ -196,19 +237,46 @@ function unknownNames(label: string, isKnown: (name: string) => boolean): string
     .filter((w) => !isKnown(w));
 }
 
-/** The player's own characters, who are always there and never listed. */
-function isPlayerEntry(story: StoryData, entry: string): boolean {
-  const names = [story.player_name, ...(story.multiplayer?.couchPlayers ?? []).map((c) => c.name)];
-  const wanted = entry.toLowerCase();
-  return wanted === "you" || names.some((n) => n?.trim().toLowerCase() === wanted);
+/** Words for the players themselves. */
+const PLAYER_WORDS: ReadonlySet<string> = new Set([
+  "you", "the player", "player", "players", "your character", "the party",
+]);
+
+/**
+ * The players' characters by name: the story's player, couch and party seats and
+ * "Character: <name>" sheets. An NPC's name is never one of them.
+ */
+export function playerNames(story: Pick<StoryData, "player_name" | "multiplayer" | "lore" | "npcs">): string[] {
+  const sheets = (story.lore ?? [])
+    .filter((n) => n.type === "character_sheet")
+    .map((n) => /^\s*character:\s*(.+?)\s*$/i.exec(n.title ?? "")?.[1]);
+  const all = [story.player_name, ...(story.multiplayer?.couchPlayers ?? []).map((c) => c.name), ...sheets];
+  const out = new Map<string, string>();
+  for (const raw of all) {
+    const name = raw?.trim();
+    if (name && !findNpcByName(name, story.npcs ?? [])) out.set(name.toLowerCase(), name);
+  }
+  return [...out.values()];
 }
 
-function resolvePeople(
+/** The player's own characters, who are always there and never listed. */
+function isPlayerEntry(story: StoryData, entry: string): boolean {
+  const wanted = entry.toLowerCase().replace(/[.!]+$/, "");
+  if (PLAYER_WORDS.has(wanted)) return true;
+  const names = playerNames(story);
+  if (names.some((n) => n.toLowerCase() === wanted)) return true;
+  // "Ayla" for Ayla Reed, unless an NPC goes by it.
+  if (wanted.length < 3 || isCommonWord(wanted) || findNpcByName(entry, story.npcs ?? [])) return false;
+  return names.some((n) => words(n).some((w) => w.toLowerCase() === wanted));
+}
+
+export function resolvePeople(
   story: StoryData,
   entries: readonly string[],
   visible: boolean,
   isKnown: (name: string) => boolean,
-): { people: ScenePerson[]; refused: string[]; secret: string[] } {
+): { people: ScenePerson[]; refused: string[]; secret: string[]; stripped: boolean } {
+  let stripped = false;
   const people: ScenePerson[] = [];
   const refused: string[] = [];
   const secret: string[] = [];
@@ -218,7 +286,15 @@ function resolvePeople(
     seen.add(key);
   };
   for (const raw of entries) {
-    const entry = oneLine(raw, LABEL_CHARS);
+    let entry = oneLine(raw, LABEL_CHARS);
+    // Hidden entries are the GM's own and stay as written; so does an NPC's
+    // exact name, brackets and all.
+    if (visible && !findNpcByName(entry, story.npcs ?? [])) {
+      // Cut before the length limit, so a long aside cannot be half kept.
+      const aside = withoutAside(raw, story.npcs ?? []);
+      stripped ||= aside.stripped;
+      entry = oneLine(aside.text, LABEL_CHARS);
+    }
     if (!entry || NOBODY.has(entry.toLowerCase().replace(/[.!]+$/, "")) || isPlayerEntry(story, entry)) continue;
     const npc = npcFor(entry, story.npcs ?? []);
     if (npc) {
@@ -234,18 +310,25 @@ function resolvePeople(
     if (unknown.length > 0) refused.push(`${unknown.join(" ")} (no such NPC; add_npc first)`);
     else add(entry.toLowerCase(), { label: entry });
   }
-  return { people: people.slice(0, visible ? PRESENT_MAX : HIDDEN_MAX), refused, secret };
+  return { people: people.slice(0, visible ? PRESENT_MAX : HIDDEN_MAX), refused, secret, stripped };
 }
 
-const placeKey = (s: string): string => s.toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
+export const placeKey = (s: string): string => s.toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
 
-const samePerson = (a: ScenePerson, b: ScenePerson): boolean =>
+export const samePerson = (a: ScenePerson, b: ScenePerson): boolean =>
   a.npcId ? a.npcId === b.npcId : a.label?.toLowerCase() === b.label?.toLowerCase();
+
+/** "Salt Quay (day 3, evening)", or "" with neither a place nor a time. */
+export function lastSeenText(scene: Pick<SceneState, "place" | "time">): string {
+  const when = scene.time ? formatTime(scene.time).replace(/^Day/, "day") : "";
+  return scene.place ? (when ? `${scene.place} (${when})` : scene.place) : when;
+}
+
+export const PRESENT_MAX = 12;
 
 /** "Salt Quay (day 3, evening)" on everyone who was visibly there. */
 function stampLastSeen(story: StoryData, scene: SceneState): void {
-  const when = scene.time ? formatTime(scene.time).replace(/^Day/, "day") : "";
-  const seen = scene.place ? (when ? `${scene.place} (${when})` : scene.place) : when;
+  const seen = lastSeenText(scene);
   if (!seen) return;
   const ids = new Set(scene.present.map((p) => p.npcId));
   for (const npc of story.npcs ?? []) if (ids.has(npc.id)) npc.lastSeen = seen;
@@ -271,6 +354,7 @@ export function applySceneArgs(
   if (before && !same) stampLastSeen(story, before);
 
   const scene: SceneState = { ...(before ?? emptyScene(parts)) };
+  delete scene.placeMovedSinceWrite;
   scene.present = [...(scene.present ?? [])];
   scene.hidden = [...(scene.hidden ?? [])];
   scene.inPlay = [...(scene.inPlay ?? [])];
@@ -282,7 +366,23 @@ export function applySceneArgs(
     scene.startedAtPart = parts;
   }
 
-  const place = typeof args.place === "string" ? oneLine(args.place, PLACE_CHARS) : "";
+  let aside = false;
+  let place = typeof args.place === "string" ? oneLine(args.place, PLACE_CHARS) : "";
+  const known = (name: string) =>
+    (story.campaign?.locations ?? []).some((l) => l.name && placeKey(l.name) === placeKey(name));
+  if (place && !known(place)) {
+    const cut = withoutAside(args.place as string, story.npcs ?? []);
+    aside = cut.stripped;
+    place = oneLine(cut.text, PLACE_CHARS);
+    if (!place) {
+      gmNotes.push("Place not recorded: name it as the player sees it.");
+      // A new scene: the old place would be wrong.
+      if (!same) {
+        delete scene.place;
+        delete scene.locationId;
+      }
+    }
+  }
   if (place) {
     const secret = secretIn(story, place);
     if (secret) gmNotes.push(`Place not recorded: "${place}" holds an unrevealed secret. Name it as the player sees it.`);
@@ -299,13 +399,22 @@ export function applySceneArgs(
     }
   }
 
-  const presentIn = stringList(args.present, /[;,]/);
+  // A list sent as one string loses its brackets before it is split, or
+  // "two men (hidden: Marta, Tom)" would list Tom.
+  let shownList = args.present;
+  if (typeof shownList === "string") {
+    const bare = withoutBrackets(shownList);
+    aside ||= bare !== shownList;
+    shownList = bare;
+  }
+  const presentIn = stringList(shownList, /[;,]/);
   const hiddenIn = stringList(args.hidden, /[;,]/);
   if (presentIn || hiddenIn) {
     const isKnown = createNameChecker(story, names);
     if (presentIn) {
       const r = resolvePeople(story, presentIn, true, isKnown);
       scene.present = r.people;
+      aside ||= r.stripped;
       scene.hidden = scene.hidden.filter((h) => !r.people.some((p) => samePerson(p, h)));
       if (r.refused.length) notes.push(`Not recorded: ${r.refused.join(", ")}`);
       if (r.secret.length) {
@@ -320,6 +429,8 @@ export function applySceneArgs(
       if (r.refused.length) gmNotes.push(`Not recorded (hidden): ${r.refused.join(", ")}`);
     }
   }
+
+  if (aside) gmNotes.push(ASIDE_NOTE);
 
   const facts = stringList(args.in_play, /;/);
   if (facts) {
@@ -378,6 +489,82 @@ export function publicScene(story: SceneStory): PublicScene | null {
   return view.place || view.time || view.present.length ? view : null;
 }
 
+/**
+ * The scene as the player's screens show it: publicScene, and nothing in
+ * session zero.
+ */
+export function shownScene(story: SceneStory & Pick<StoryData, "sessionZeroActive">): PublicScene | null {
+  return story.sessionZeroActive ? null : publicScene(story);
+}
+
+// ---------------------------------------------------------------- while a turn runs
+//
+// A turn's tool rounds write the record into the very object the screens read,
+// long before the narration is shown (and, on a failed turn, instead of it).
+// So every player surface reads the story through a hold: the public scene as
+// it stood when the turn began, let go once the turn's text is on screen. A
+// turn that never shows its text (an error, a Stop) keeps the hold, so the
+// line goes on agreeing with the prose; the record itself is left alone. A turn
+// paused on a question or a roll keeps it too.
+
+export interface HeldScene {
+  /** Public fields only, names as labels; undefined shows no scene. */
+  sceneState: SceneState | undefined;
+}
+
+export interface SceneHold {
+  get: () => HeldScene | null;
+  set: (held: HeldScene | null) => void;
+}
+
+export function holdScene(story: SceneStory & Pick<StoryData, "sessionZeroActive">): HeldScene {
+  const record = story.sceneState;
+  const view = shownScene(story);
+  if (!record || !view) return { sceneState: undefined };
+  return {
+    sceneState: {
+      ...(view.place ? { place: view.place } : {}),
+      ...(record.time ? { time: { ...record.time } } : {}),
+      present: view.present.map((label) => ({ label })),
+      hidden: [],
+      inPlay: [],
+      startedAtPart: record.startedAtPart,
+      rev: 0,
+    },
+  };
+}
+
+/** The story as a player's screen may read it; the same object with no hold. */
+export function withHeldScene<T extends { sceneState?: SceneState }>(story: T, held: HeldScene | null): T {
+  return held ? { ...story, sceneState: held.sceneState } : story;
+}
+
+/**
+ * Runs a turn under the hold. It is let go when the turn's text is shown
+ * (onStoryComplete, which a judged turn fires at release) or the turn
+ * succeeds. A hold left by a turn that failed is kept, not retaken.
+ */
+export async function runHeldTurn<
+  C extends { onStoryComplete?: (...args: never[]) => void },
+  R extends { success: boolean },
+>(
+  hold: SceneHold,
+  story: SceneStory & Pick<StoryData, "sessionZeroActive">,
+  callbacks: C,
+  run: (callbacks: C) => Promise<R>,
+): Promise<R> {
+  hold.set(hold.get() ?? holdScene(story));
+  const result = await run({
+    ...callbacks,
+    onStoryComplete: (...args: never[]) => {
+      hold.set(null);
+      callbacks.onStoryComplete?.(...args);
+    },
+  });
+  if (result.success) hold.set(null);
+  return result;
+}
+
 /** The GM-only lines of the scene, for the live block and get_game_state. */
 export function sceneSecretLines(story: SceneStory): string[] {
   const scene = story.sceneState;
@@ -386,6 +573,9 @@ export function sceneSecretLines(story: SceneStory): string[] {
   const hidden = namesOf(scene.hidden, story.npcs);
   if (hidden.length) out.push(`Hidden from the player: ${hidden.join("; ")}`);
   if (scene.inPlay?.length) out.push(`In play: ${scene.inPlay.join("; ")}`);
+  if (scene.placeMovedSinceWrite && (hidden.length || scene.inPlay?.length)) {
+    out.push("(Hidden and in play were set before the place changed; update with same_scene.)");
+  }
   if (scene.question) out.push(`Question: ${scene.question}`);
   return out;
 }
@@ -394,8 +584,7 @@ export function sceneSecretLines(story: SceneStory): string[] {
 export function publicSceneLines(story: SceneStory): string[] {
   const view = publicScene(story);
   if (!view) return [];
-  const where = [view.place, view.time].filter(Boolean).join(" · ");
-  return [where, view.present.length ? `Here: ${view.present.join("; ")}` : ""].filter(Boolean);
+  return [formatSceneLine(view), view.present.length ? `Here: ${view.present.join("; ")}` : ""].filter(Boolean);
 }
 
 /** The GM's live-block section, or "" when the record holds nothing. */

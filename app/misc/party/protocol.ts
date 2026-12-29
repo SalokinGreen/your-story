@@ -8,6 +8,7 @@
 
 import type { PlayerArchetype } from "../structs";
 import type { PublicCampaignView } from "../campaign/publicView";
+import type { PublicScene } from "../scene/state";
 
 export const PARTY_PROTOCOL_VERSION = 1;
 
@@ -164,6 +165,10 @@ export interface PlayerView {
   // The player's view of the campaign (publicCampaignView): null when the story has
   // no record, and for a phone without a seat.
   campaign: PublicCampaignView | null;
+  // The scene's public projection (publicScene): null without a record, in
+  // session zero and for a phone without a seat. Optional, so a phone page
+  // copes with a desktop that doesn't send it.
+  scene?: PublicScene | null;
   // Only for a phone that hasn't taken a seat yet.
   join: PartyJoinOptions | null;
 }

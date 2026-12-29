@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { PartySocket } from "./usePartySocket";
 import { PARTY_MAX_LINE_CHARS, type PlayerView } from "../misc/party/protocol";
 import { PhonePanel } from "./PhoneFrame";
+import PhoneSceneLine from "./PhoneSceneLine";
 import { textOnPlayerColor } from "../misc/multiplayer/palette";
 import RequestCard from "./RequestCard";
 import TextRow from "./TextRow";
@@ -44,10 +45,12 @@ export default function PlayerPlay({
   const holder = view.seats.find((s) => s.id === view.spotlightHolderId) ?? null;
   const mine = holder?.id === me.id;
   const generating = view.turn === "generating";
+  const sceneLine = <PhoneSceneLine scene={view.scene} />;
 
   if (view.requests.length > 0) {
     return (
       <PhonePanel id="play" active={active}>
+        {sceneLine}
         {view.requests.map((request) => (
           <RequestCard key={request.requestId} request={request} send={send} sendClip={sendClip} />
         ))}
@@ -97,6 +100,7 @@ export default function PlayerPlay({
           </>
         }
       >
+        {sceneLine}
         {generating ? (
           <div className="my-auto space-y-1 text-center">
             <p className="text-lg">The GM is writing…</p>
@@ -127,6 +131,7 @@ export default function PlayerPlay({
 
   return (
     <PhonePanel id="play" active={active} dock={queue || undefined}>
+      {sceneLine}
       <div className="my-auto flex flex-col items-center gap-4 text-center">
         {lockedMs > 0 ? (
           <Lockout ms={lockedMs} total={view.cooldownMs} color={me.color} />

@@ -1,6 +1,8 @@
 // The campaign's player view as plain markup: no icons, no state, so the party
 // phone page (which bundles no icon set) can use it as well as the Lore page.
 import type { PublicCampaignView } from "@/app/misc/campaign/publicView";
+import { formatSceneLine } from "@/app/misc/scene/line";
+import type { PublicScene } from "@/app/misc/scene/state";
 
 /** True when the view has anything the player should see. */
 export function campaignViewHasContent(view: PublicCampaignView | null | undefined): boolean {
@@ -18,11 +20,33 @@ export function campaignViewHasContent(view: PublicCampaignView | null | undefin
 /**
  * The pitch, tone, lines and veils, visible clocks and "What we know". Takes
  * the projection only, never the record, so it cannot show a secret, a doom, a
- * hidden clock or an unfound clue. Keys come from the data.
+ * hidden clock or an unfound clue. Keys come from the data. `here` is the
+ * scene's public projection; "Here now" shows only when somebody visible is.
  */
-export default function CampaignBody({ view }: { view: PublicCampaignView }) {
+export default function CampaignBody({
+  view,
+  here,
+}: {
+  view: PublicCampaignView;
+  here?: PublicScene | null;
+}) {
+  const where = formatSceneLine(here);
   return (
     <div className="space-y-4 min-w-0">
+      {here && here.present?.length > 0 && (
+        <div className="min-w-0">
+          <h3 className="text-[11px] uppercase tracking-wide text-ys-muted">Here now</h3>
+          {where && <p className="mt-1 text-xs text-ys-muted break-words">{where}</p>}
+          <ul className="mt-1 space-y-1 text-sm text-ys-text">
+            {here.present.map((name, i) => (
+              <li key={`here-${i}-${name}`} className="break-words">
+                {name}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {view.premise && (
         <p className="text-sm leading-relaxed text-ys-text break-words">{view.premise}</p>
       )}

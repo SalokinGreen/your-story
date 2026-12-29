@@ -15,6 +15,7 @@ import type {
   ManualRollAnswer,
   ManualRollRequest,
 } from "../misc/gmExecutor";
+import type { HeldScene } from "../misc/scene/state";
 import { setPartyTableOpen } from "../misc/chatgptPlanModels";
 import { isAgyModel } from "../misc/agyModels";
 import { getSubscriptionFallbacks } from "../misc/reasoningTiers";
@@ -43,6 +44,10 @@ export type PartyStatus = "off" | "starting" | "on";
 
 export interface UsePartyHostOptions {
   storyData: StoryData | null;
+  // The scene held while a turn runs: as state, so phones are refreshed when
+  // it is let go, and as a getter, so a view built at once is right.
+  heldScene?: HeldScene | null;
+  getHeldScene?: () => HeldScene | null;
   setStoryData: Dispatch<SetStateAction<StoryData | null>>;
   // True while a turn is generating, however it started.
   turnBusy: boolean;
@@ -138,6 +143,7 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
       runtimeRef.current = new PartyRuntime({
         bridge: optsRef.current.bridge ?? tauriPartyBridge,
         getStory: () => optsRef.current.storyData,
+        getHeldScene: () => optsRef.current.getHeldScene?.() ?? null,
         applyRoster: (change) => {
           optsRef.current.setStoryData((prev) => {
             if (!prev) return prev;
@@ -261,11 +267,12 @@ export function usePartyHost(opts: UsePartyHostOptions): PartyHostApi {
 
   // Phones' views follow the story: the narration, choices and sheets.
   const storyForViews = opts.storyData;
+  const heldForViews = opts.heldScene;
   useEffect(() => {
     if (status !== "on") return;
     const timer = setTimeout(() => runtimeRef.current?.refreshViews(), VIEW_REFRESH_MS);
     return () => clearTimeout(timer);
-  }, [storyForViews, status]);
+  }, [storyForViews, heldForViews, status]);
 
   const setCooldownMs = useCallback((ms: number) => {
     const saved = saveCooldownMs(ms);
