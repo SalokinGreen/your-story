@@ -11,6 +11,7 @@ import { createMeter, createTrack } from "../../../../metersAndTracks";
 import type { BuiltinAdventure, BuiltinNote } from "../../../types";
 import { BLOOD_AND_BONE_SHEET_TEMPLATE } from "../../sheet";
 import { builtinToLore, ownWorldRulesNotes } from "../shared";
+import { starterScene } from "../../../../campaign/starterKit";
 import { graveWatcherCampaign } from "./campaign";
 import { GW_REGULARS_NOTE, GW_REGULARS_NPCS, GW_VISITORS_NOTES } from "./people";
 import { GW_PRESETS, GW_ROSTER_NOTE } from "./roster";
@@ -83,6 +84,11 @@ export function buildGraveWatcher(packNotes: BuiltinNote[]): BuiltinAdventure {
       presets: GW_PRESETS,
       sessionZeroActive: true,
       campaign: graveWatcherCampaign(),
+      sceneState: starterScene({
+        place: "Main Street",
+        time: { day: 1, part: "morning" },
+        present: ["npc-walt-pruitt", "npc-marisol-ochoa", "npc-june-abernathy", "npc-cora-pruitt"],
+      }),
       systemState: { sessionCount: 0, dedupKeys: [], setting: "grave-watch" },
       meters: [unrest()],
       progressTracks: [

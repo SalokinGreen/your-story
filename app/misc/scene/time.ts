@@ -36,6 +36,17 @@ export interface TurnTime {
   rested?: Record<string, SceneTime>;
   restFrom?: SceneTime;
   daysCrossed: number;
+  /** The world turn's cursor (campaign/worldTurn.ts): the moves made this turn. */
+  world?: WorldCursor;
+}
+
+/** What the off-screen moves of one turn have used up. */
+export interface WorldCursor {
+  moves: number;
+  /** Owner ids that moved this turn: nobody moves twice in one jump. */
+  moved: string[];
+  /** Set once, before the turn's first move: two earlier signs were waiting. */
+  blocked?: boolean;
 }
 
 export type TimeSource = "scene" | "rest";
@@ -79,6 +90,17 @@ export function advance(from: SceneTime, req: TimeRequest): SceneTime {
   }
   const parts = count(req.parts, MAX_SKIP_DAYS * DAY_PARTS.length);
   return parts > 0 ? fromSteps(stepsOf(to) + parts) : to;
+}
+
+/**
+ * The clock as a request states it while nothing has been played in the scene
+ * (session zero and the start turn): a correction of the opening, not time
+ * passing. `days` is the day's number, as for a story with no calendar;
+ * what the request does not say stays.
+ */
+export function setClock(now: SceneTime, req: TimeRequest): SceneTime {
+  const day = count(req.days, MAX_SKIP_DAYS);
+  return { day: day > 0 ? day : now.day, part: req.until ?? now.part };
 }
 
 /**

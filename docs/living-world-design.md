@@ -240,6 +240,17 @@ needed. The narrator never sees the brief, only what the GM turns into prose.
   its owner has been resolved.
 - After that warning, the next tick may fill it, and the doom lands in full.
 
+*Note, 2026-12-28 (built in slice W4, after its engine review).* The second
+bullet above was too loose: resolving any sign, a setback included, announced
+all of an owner's clocks for good, so a hidden clock could go from one segment
+to its doom in one skip with no warning. Decision 290 asks for a warning before
+harm, so only resolving a **warning** sign announces, and only that sign's own
+clock. It counts from the next GM turn, never the one it was shown in, and ends
+when the clock fills, is wound back or is reset. So that signs nobody resolves
+cannot stop the world: a move sign is dropped after 8 GM turns (announcing
+nothing), a warning waits and is pressed after 5, and a doom says it lands once
+and is dropped after 8.
+
 **The limit of this rule:** the engine knows the GM *said* it showed the sign.
 It cannot prove the prose did. A judge for that is possible later, but it would
 be one more call, so it is not in this design.

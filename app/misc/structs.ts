@@ -2,7 +2,7 @@ import type { ToolCall } from "./toolExecutor";
 import type { GMToolResult } from "./gmExecutor";
 // Collection of the various structs used throughout the application
 
-import type { CampaignRecord } from "./campaign/types";
+import type { CampaignRecord, WorldState } from "./campaign/types";
 import type { SceneState } from "./scene/state";
 import type { TimeRequest } from "./scene/time";
 export type {
@@ -1054,6 +1054,8 @@ export interface StoryData {
   // Where the story is, when and who is there (living world, slice W1). Its
   // hidden people, facts and question are the GM's alone.
   sceneState?: SceneState;
+  // Off-screen moves waiting to be shown (living world, slice W4). GM only.
+  worldState?: WorldState;
   meters?: Meter[]; // Numeric meters (Stress, Beast, Heat...), see metersAndTracks.ts
   progressTracks?: ProgressTrack[]; // Vows, conditions, enemies, journeys
   systemState?: SystemState; // Session count, once-per dedup keys, the tools switch

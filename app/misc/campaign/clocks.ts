@@ -100,6 +100,8 @@ export function tickClock(
   const before = clock.filled;
   const after = Math.max(0, Math.min(clock.segments, before + step));
   const next: Clock = { ...clock, filled: after, crossed: [...clock.crossed] };
+  // A warning is spent once the clock fills, and void once it is wound back.
+  if (after < before || after >= clock.segments) delete next.announcedTurn;
   const crossed: Portent[] = [];
   if (after > before) {
     const front = frontForClock(record, clock);
@@ -121,6 +123,13 @@ export function tickClock(
     applied: after - before,
     reason,
   };
+}
+
+/** A copy of the record with no warning counted as shown: for a new story or adventure. */
+export function withoutAnnouncements(record: CampaignRecord): CampaignRecord {
+  const copy = structuredClone(record);
+  for (const c of copy.clocks) delete c.announcedTurn;
+  return copy;
 }
 
 // ---------------------------------------------------------------------------
@@ -232,12 +241,15 @@ export function describeTick(
  * record (the executor's working copy) and returning the new ledger plus a
  * report per tick. The events are appended to the ledger and each applied
  * (clock, trigger) pair is consumed. Call it after each tool, so a pause
- * earlier in a batch is honoured by a miss later in it.
+ * earlier in a batch is honoured by a miss later in it. `hold` names clocks
+ * this call may not fill (a warning still owed, campaign/worldTurn.ts): their
+ * tick is used up and lost.
  */
 export function applyTurnEvents(
   record: CampaignRecord,
   ledger: TurnLedger,
   fresh: { kind: ClockTrigger; toolCallId: string }[],
+  hold?: (clock: Clock) => boolean,
 ): { ledger: TurnLedger; reports: ClockReport[] } {
   const next: TurnLedger = {
     events: [...ledger.events],
@@ -256,8 +268,9 @@ export function applyTurnEvents(
     const idx = record.clocks.findIndex((c) => c.id === plan.clockId);
     if (idx < 0) continue;
     const before = record.clocks[idx].filled;
-    const result = tickClock(record.clocks[idx], 1, plan.kind, record);
     next.consumed.push(consumedKey(plan.clockId, plan.kind));
+    if (before + 1 >= record.clocks[idx].segments && hold?.(record.clocks[idx])) continue;
+    const result = tickClock(record.clocks[idx], 1, plan.kind, record);
     if (result.refused || result.applied === 0) continue;
     record.clocks[idx] = result.clock;
     reports.push({

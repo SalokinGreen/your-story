@@ -179,6 +179,30 @@ GM gets one reminder, which it may decline, and is not reminded again on the
 next turn. If the Keeper moves the place, the hidden people and facts set before
 stay, marked for the GM to update. Memories record their day.
 
+## The world moves off screen
+
+The four built-in starters open with their place, Day 1 and the people their
+opening shows already recorded. Until something has been played there (session
+zero and the turn that starts the game), a change of time corrects the clock
+and nothing counts as having passed. *Grave Watcher*'s season clock ticks every 28
+days, *The Last Resort*'s bank clock every 7, and the two buyers' clocks move
+with their owners off screen. A story begun before this keeps its hand-ticked
+clocks.
+
+A campaign clock can tick `day` (one segment every so many in-world days) or
+`world` (when its front or faction moves off screen). When time crosses a dawn
+in a story with a campaign record, the engine ticks the day clocks and rolls
+which fronts and factions moved: one move, two after a week, three after four
+weeks, however many calls the skip took. The GM gets a brief for each and
+writes what the player notices; `resolve_random_event` clears it. No move
+happens in combat or session zero, or while two earlier moves still wait, and
+nobody the party is dealing with moves. A clock the player has had no warning
+of never fills off screen: it stops one segment short and the GM is told to
+show a warning. Only a shown warning gives that clock leave to fill, from the
+next turn. A move nobody shows is let go after 8 turns; a warning waits, and is
+pressed after 5; a doom is let go after 8. A resolved front's clocks stop
+counting days.
+
 ## Rolling behind the screen
 
 `gm_roll` is `formula_roll` for checks the player must not know happened.

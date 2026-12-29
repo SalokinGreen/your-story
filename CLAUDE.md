@@ -844,13 +844,22 @@ report's §11.3. The ones that shape play:
   is a `mystery` (`hollowHourCampaign.ts`: a hunter front and a "Margot loses
   patience" front, two secrets with three clues each, Runa, Callum and Margot
   as people, four endings), *Grave Watcher* a `slice_of_life`
-  (`grave-watcher/campaign.ts`: a season clock the GM ticks about every four weeks, the Tally and
-  Tower Six as slow manual fronts, Ashcombe Holdings with a faction clock,
+  (`grave-watcher/campaign.ts`: a season clock the engine ticks every 28 days, the Tally and
+  Tower Six as slow manual fronts, Ashcombe Holdings with a 12-segment `world` faction clock,
   twelve regulars with wants, three secrets with four clues, six locations,
   the three Ferry Day endings) and *The Last Resort* a `sandbox`
   (`last-resort/campaign.ts`: four factions, the Boarder and the bank as
-  fronts (the bank clock ticked weekly by hand), four secrets, six locations, the four endings). Blood & Bone has no
+  fronts (the bank clock a `day` clock every 7 days, the buyer's a 6-segment `world` clock), four secrets, six locations, the four endings). Blood & Bone has no
   `take_rest`, so none of its clocks use `rest`.
+  **Every starter also ships its opening scene** (living world W5,
+  `starterScene` in `starterKit.ts`): a place, Day 1 with a part of the day
+  and the people the authored opening shows (cast members, or a label like
+  "the lawyer"), in `storyTemplate.sceneState`. It is hidden until the game starts, `start_game`
+  keeps it and tells the GM what it holds (to correct with `same_scene` if the
+  opening differs), the Memory Keeper does not upkeep the record in session
+  zero, and Restart goes straight back to session zero and finds a built-in
+  starter's scene by its record's clock ids and intro
+  (`builtinStarterTemplate`, since a built-in adventure is never stored).
   **The core's "Reading abilities" line** (decisions 174–177, after Codex
   reviewed the whole book on 2026-10-24) is how every ability is read:
   non-players never roll (an ability that makes one Face Danger stops a
@@ -1089,7 +1098,9 @@ report's §11.3. The ones that shape play:
   rest and a scene change in one turn count once. A system says how long its
   rests take (`BuiltinSystem.restTimes`) and its `end_session`
   (`sessionEndTime`; Blood & Bone: until dawn, only from evening, night or
-  small hours). `start_game` creates the record. **W2 keeps it true:** the
+  small hours). `start_game` creates the record. In session zero and in the turn that
+  starts the game (`openingTurn`, W5) a time request sets the clock instead of
+  passing time. **W2 keeps it true:** the
   Memory Keeper's one call, only when a record exists, is also shown the public
   scene and reports who arrived, who left and whether the place changed
   (`scene/upkeep.ts`; never the time or anything hidden), applied as a
@@ -1162,7 +1173,7 @@ report's §11.3. The ones that shape play:
   clocks** (`applyTurnEvents` in `clocks.ts`, called by `executeGMTools` after
   each tool, events from typed results in `events.ts`, a `TurnLedger` carried
   across the turn's rounds in `generation.ts`): once per trigger per clock per
-  turn. `migrateTimers` turns countdown timers into manual clocks on load, and
+  turn (`day` and `world` clocks tick through the world turn, below). `migrateTimers` turns countdown timers into manual clocks on load, and
   `manage_timer` is translated onto clocks once a record exists. The GM sees
   `formatCampaignBrief` (about 800 tokens, in priority order) in the live
   block. A story with no record is byte-identical to before
@@ -1185,6 +1196,27 @@ report's §11.3. The ones that shape play:
   same secrets, as do secret and `gm_plan` notes and the rest of `StoryData`
   (§6.12). A guest's setup strip reads the rebuilt record, so in session zero
   its Campaign and Start ticks can lag the host's; it is read-only.
+- **The world turn** (`campaign/worldTurn.ts`, living world W4, decisions 289
+  and 290). Clock triggers `day` (with `everyDays`) and `world` (needs a front
+  or faction link). It runs from the one place time moves (`executeGMTools`),
+  only with a campaign record and outside session zero: day clocks count the
+  dawns, then `movesFor(days this turn)` (1, 2 from 7 days, 3 from 28) less the
+  moves already made this turn (`TurnTime.world`), none in combat or past two
+  waiting `move` signs; a weighted pick leaving out anyone named in the last
+  narration or the player's line. `tickOffscreen` is the only path for `day` and
+  `world` ticks: a clock neither visible nor warned of in an earlier GM turn,
+  or with a warning waiting, stops one short and warns (`heldShort`, which also
+  holds a scene or rest tick on a day or world clock in a call that crosses a
+  dawn). Only resolving a `warning` sign announces, and only its clock
+  (`announcedTurn`, cleared by `tickClock` on a fill or untick). GM turns are
+  counted in `worldState.turn` (`advanceGMTurn`, once per generated turn):
+  move signs drop after 8, a warning is pressed after 5 and never dropped, a
+  doom drops after 8. A front that is not active ticks no days; a resolved
+  one's signs go. Signs live in `StoryData.worldState`
+  (GM only; not the pending events, which drop their oldest), shown in the live
+  block and the moving call's `gmOnlyContext`, and cleared by
+  `resolve_random_event` (message "✓ Sign shown"). `contextForStory` gets only a visible day clock's bare fill. A turn
+  that added a sign rolls no tripwire.
 - **Tripwires** (`tripwires.ts`, randomness R4, decision 261): after the final round and the narration, `generateStoryTurnOnce` rolls one die (1 in 8, 7, 6, 5 or 4 by chaos) when a quiet turn crossed a line: a successful `end_session` or `take_rest`, travel or time passing (`travelCrossing`: a journey verb with a proper-noun or settlement destination, or a time skip opening a GM sentence or the player's own line; quotes, questions, plans, negations and recaps never count), or six player turns with no oracle or table use (`agmtState.lastQuietRunRoll`, unset base stamped on first look and at the session-zero transition). At most one roll of any kind per three player turns (`lastTripwireRoll`). A hit queues a `PendingRandomEvent` with `source: "tripwire"` for the next live block; it never adds a round. Skipped when an event is pending, was added or was resolved this turn, for a repetitive round, on the reword and precomputed-retry paths, and for the whole of session zero (the start-game turn included). One Debug Logs line per roll.
 - `manage_timer` — countdown timers. **On a story with no campaign record,
   `auto_advance` timers never tick (§6.1)**: nothing ticks them. The branch that would have was dead (it sat
@@ -2179,7 +2211,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (284 files and 4,890 tests on 2026-12-29 after setup forms on party phones met the living world's W3), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (282 files and 4,839 tests on 2026-12-28 after living world W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (286 files and 5,009 tests on 2026-12-29 after setup forms on party phones met the living world's W5), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (285 files and 4,988 tests on 2026-12-28 after living world W5), earlier (284 files and 4,920 tests after its W4 and its review fixes), earlier (282 files and 4,839 tests after its W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

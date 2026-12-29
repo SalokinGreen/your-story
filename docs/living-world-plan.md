@@ -596,3 +596,135 @@ One Sonnet `implementer` per slice, each from this file, then `engine-review`
    entries, an NPC's exact name and a campaign location's name are left as
    written. The GM is told in `gmOnlyContext`, without the cut words. An aside
    worded without brackets or those openings, and naming no NPC, still shows.
+
+### 2026-12-28, slice W4
+
+1. **A waiting warning holds its clock whatever else is true**, visible or
+   announced. "Warned once" is read from the sign itself, so a warning that is
+   lost (Restart, a condensed copy) is raised again and no clock sticks.
+2. **`tickOffscreen` also takes the world state** (signs and turn), and returns what the sign
+   should be instead of building it (the caller has the route, day and words).
+3. **A move whose tick raises a warning or a doom is that one sign**, not a
+   move sign plus another. It counts toward the turn's moves, not the cap.
+4. **A doom sign has its own field, `fate`** (the clock's `onFill` or the
+   front's doom). A day tick's warning or doom takes its owner from the
+   clock's front or faction link.
+5. **An owner's clock** is one linked from either side. Its `world` clocks
+   decide whether it may move when it has any; otherwise all of its clocks.
+6. **Day ticks wait out session zero** along with the moves; combat stops only
+   the moves. A paused or full clock does not count days, and owed ticks past
+   a warning's stop are dropped.
+7. **The player sees only a visible `day` clock's fill** ("1/6 → 2/6 (day)"),
+   with no portent or doom text. A `world` tick writes no player line at all,
+   even for a visible clock (design 7: off-screen moves are never announced);
+   the Campaign panel still shows its new fill. Every off-screen tick line goes
+   to the GM in `gmOnlyContext`, and only the bare day lines join
+   `clockReports`.
+8. **No cap on the sign list beyond the two waiting moves**: warnings and dooms
+   are bounded by the clocks, so nothing is ever evicted. A warning whose clock
+   filled, was cancelled or removed, and a move whose owner was removed, are
+   dropped.
+9. **The no-harm sentence is on each move and warning sign**, and a warning
+   names the clock or its owner and the fill.
+10. **The campaign brief adds one line** (do not tick day or world clocks for
+    time passing) only when a live clock has one of those triggers.
+11. **Known remainders.** A front or faction named only by part of its name
+    ("Ashcombe" for "Ashcombe Holdings") is not seen as on screen, and a
+    one-word name that is also an ordinary word over-matches. A running story
+    with a campaign record starts getting
+    moves when its calendar next crosses a dawn. Online guests still receive
+    the GM's calls and results in `gmConversation` (status report 6.12).
+
+After the engine review (these replace the plan's "resolving a sign marks the
+owner's clocks announced" and its `Clock.announced`):
+
+12. **Only a warning announces, and only its own clock** (decision 290 over the
+    looser bullet in design 6.4, which now carries a note).
+13. **It counts from the next GM turn.** `Clock.announcedTurn` holds the turn it
+    was shown in; `tickClock` clears it on a fill or an untick. A new story, an
+    adventure, Restart and a condensed copy drop it, and it is out of the
+    approval hash. In the turn it was shown, a second skip stops short without
+    a second warning.
+14. **GM turns are counted, not story parts** (`WorldState.turn`, moved by
+    `advanceGMTurn` at the start of each generated turn, never for a rewrite
+    over saved results). Couch turns with several player lines and compaction
+    cannot shift it.
+15. **Unresolved signs:** `MOVE_SIGN_TURNS` 8, then dropped, announcing
+    nothing; `WARNING_URGE_TURNS` 5, then pressed, and never dropped;
+    `DOOM_SIGN_TURNS` 8, saying "It lands now" for the first. Every line carries
+    its own `resolve_random_event` call, and the tool's description names mv_
+    signs.
+16. **A front that is not active ticks no days.** A resolved front's signs are
+    dropped; a doomed one keeps its signs.
+17. **A changed `everyDays` drops the days counted**, in play and in the
+    Designer (one executor).
+18. **A day or world clock that still owes a warning** (`heldShort`) is not
+    filled by a scene, rest or session tick in a call that crosses a dawn. The
+    tick is lost; no warning is added by it. Ticks with no dawn, and clocks
+    with neither trigger, are as before.
+
+### 2026-12-28, slice W5
+
+1. **`start_game` tells the GM what the recorded scene holds.** The live block
+   of that turn is built before the game starts, so without it the GM would not
+   know. It asks for a `same_scene` correction if the opening differs, which
+   covers a change asked for in session zero, a preset's or starting choice's
+   own opening, and a Designer copy with a rewritten intro (the draft keeps the
+   old scene; nothing edits it there).
+2. **The Memory Keeper does not upkeep the scene in session zero.** A record
+   did not exist there before this slice, so talk about the setup could have
+   moved the starter's place.
+3. **Restart needed two fixes.** A built-in starter is never stored (and the
+   page never sets `sourceAdventureId`), so Restart had no template and dropped
+   the scene. `builtinStarterTemplate` finds the starter by the record's clock
+   ids, and only when the story's intro is still the starter's (or a preset's or
+   starting choice's of that starter). And Restart now sets
+   `sessionZeroActive` (through `restartScene`), so no screen or phone shows
+   the opening while the hero picker is open; every restarted story goes back
+   into session zero anyway.
+4. **The opening's unnamed people are labels**: "the café owner" (The Hollow
+   Hour) and "the lawyer" (The Last Resort). Wolfwillow lists Hettie Marlow and
+   Orrin Fash, whom its opening describes, so that the GM has their wants and
+   voices.
+5. **The season clock fills on day 225, a few days after Ferry Day** (Week 32),
+   because eight 28-day ticks are 32 weeks. The note says Ferry Day is Week 32,
+   and `onFill` speaks of it in the past. The bank's clock fills on day 57, the
+   start of Week 9, and its `onFill` is the bank's final notice, which lands
+   that day and calls the loan for 1 November.
+6. **Both calendar clocks are visible**, so the warning rule never holds them
+   short. The two `world` clocks are hidden: each warns, and waits for the sign
+   to be resolved, before it fills.
+7. **The `world` clocks are longer: Ashcombe 12 segments, the buyer 6.** At 4
+   they filled weeks too early. Measured over 1,000 seeded runs with every sign
+   resolved (day the clock fills, p10 / median / p90):
+
+   | clock | one day a turn | one week a turn |
+   |---|---|---|
+   | Ashcombe at 4 (as first built) | 15 / 25 / 39 | 57 / 85 / 141 |
+   | Ashcombe at 8 | 30 / 44 / 61 | 106 / 155 / 218 |
+   | **Ashcombe at 12** | 47 / 63 / 85 | 162 / 218 / 288 |
+   | Buyer at 4 (as first built) | 21 / 35 / 57 | 71 / 113 / 176 |
+   | **Buyer at 6** | 33 / 51 / 72 | 106 / 155 / 232 |
+
+   So day-by-day play fills Ashcombe around beat 4 (not as late as beat 6,
+   which no length near these reaches), and in week-long steps about half of
+   seasons end before it fills. The buyer's median is after the bank's sixth
+   tick, but one run in three or so still comes before it; in week-long steps
+   the nine-week season normally ends first. **The GM and the Designer may only
+   make a clock of 4, 6 or 8 segments**, so a 12-segment clock is something
+   only a shipped record has; edits of it pass, and `starterClock`'s type says
+   so.
+8. **A time request states the clock while nothing is played** (session zero
+   and the turn that starts the game): no dawns, no day clocks, no world turn
+   and no move of the scene's or a rest's time cursor. `days: N` names the day,
+   as with no calendar; a rest leaves the clock alone. The mark is
+   `SceneState.openingTurn`, set by `start_game` when the record has a time and
+   removed when the next turn opens (`closeOpening`). A mark compared with the
+   part count would have been wrong: a new scene on a later turn resets
+   `startedAtPart` before the time is read, and summarising can bring the count
+   back. A story with no recorded time behaves as before.
+9. **`argMatches` passes when at least one call to the tool matches every
+   named argument**, and fails when there is no call.
+10. **The two eval cases with prose rules read for who did it**: lasting harm
+    needs a person or creature beside the word, and the absent speaker is only
+    looked for outside quotation marks.

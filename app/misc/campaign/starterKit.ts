@@ -9,6 +9,8 @@
  * reviews it (the `campaign_review` step) instead of building one.
  */
 
+import type { SceneState } from "../scene/state";
+import type { SceneTime } from "../scene/time";
 import { emptyCampaign } from "./types";
 import type {
   Beat,
@@ -28,13 +30,43 @@ import type {
 export function starterClock(c: {
   id: string;
   name: string;
-  segments: 4 | 6 | 8;
+  /**
+   * The GM and the Designer may only make a clock of 4, 6 or 8; a shipped one
+   * may be longer (edits accept any count).
+   */
+  segments: 4 | 6 | 8 | 10 | 12;
   triggers: ClockTrigger[];
   link?: { kind: ClockLinkKind; id: string };
   onFill: string;
   visible: boolean;
+  /** With the `day` trigger. */
+  everyDays?: number;
 }): Clock {
   return { ...c, filled: 0, paused: false, crossed: [] };
+}
+
+/**
+ * The scene a starter opens on (living world W5): what the player's authored
+ * opening shows. `present` holds ids from the starter's own cast.
+ */
+export function starterScene(s: {
+  place: string;
+  locationId?: string;
+  time: SceneTime;
+  present: string[];
+  /** People the opening shows who are not in the cast ("the lawyer"). */
+  labels?: string[];
+}): SceneState {
+  return {
+    place: s.place,
+    ...(s.locationId ? { locationId: s.locationId } : {}),
+    time: s.time,
+    present: [...s.present.map((npcId) => ({ npcId })), ...(s.labels ?? []).map((label) => ({ label }))],
+    hidden: [],
+    inPlay: [],
+    startedAtPart: 0,
+    rev: 0,
+  };
 }
 
 /** `portents` are `[at, text]` pairs, `at` being the segment that reports it. */

@@ -650,7 +650,7 @@ const resolveRandomEventTool: ToolSchema = {
   function: {
     name: "resolve_random_event",
     description:
-      `Confirm a pending random event (from fate_question or a scene check) is woven into the narrative. It keeps reappearing in context every turn until you do.`,
+      `Confirm a pending random event (from fate_question or a scene check, or an mv_ sign) is woven into the narrative. It keeps reappearing in context every turn until you do.`,
     parameters: {
       type: "object",
       properties: {

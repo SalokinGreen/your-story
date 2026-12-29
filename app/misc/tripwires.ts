@@ -177,7 +177,7 @@ function partsNow(story: StoryData): number {
 
 export interface TripwireInput {
   story: StoryData;
-  results: ReadonlyArray<{ toolName: string; success: boolean; result?: unknown }>;
+  results: ReadonlyArray<{ toolName: string; success: boolean; result?: unknown; worldMoved?: boolean }>;
   gmProse: string;
   playerLines: string[];
   /** Pending event ids at the start of the turn. */
@@ -226,6 +226,8 @@ export function evaluateTripwire(
   const tripwire = crossingOf(input);
   if (!tripwire) return { rolled: false, why: "no crossing" };
   const pending = input.story.pendingRandomEvents ?? [];
+  // One surprise at a time: a rest that moved the world has brought its own.
+  if (input.results.some((r) => r.worldMoved)) return { rolled: false, tripwire, why: "the world moved" };
   if (input.resolvedThisTurn) return { rolled: false, tripwire, why: "an event was resolved this turn" };
   if (pending.some((e) => !input.eventsBefore.includes(e.id))) {
     return { rolled: false, tripwire, why: "an event was added this turn" };

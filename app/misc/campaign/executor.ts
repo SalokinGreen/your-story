@@ -96,7 +96,7 @@ function result(
  */
 function fireableTriggersFor(story: StoryData): string[] {
   const tools = resolveSystem(story).tools as string[];
-  const out = ["manual", "scene", "miss"];
+  const out = ["manual", "scene", "miss", "day", "world"];
   if (tools.includes("take_rest")) out.push("rest");
   if (tools.includes("end_session")) out.push("session");
   return out;
@@ -122,7 +122,9 @@ function mergeForEdit(existing: Record<string, unknown>, data: Record<string, un
 // ---------------------------------------------------------------------------
 
 function describeClock(c: Clock): string {
-  return `${c.id} "${c.name}" ${c.filled}/${c.segments} [${c.triggers.join("/")}]${c.visible ? "" : " hidden"}${
+  return `${c.id} "${c.name}" ${c.filled}/${c.segments} [${c.triggers.join("/")}]${
+    c.everyDays ? ` every ${c.everyDays} days` : ""
+  }${c.visible ? "" : " hidden"}${
     c.paused ? " paused" : ""
   }${c.cancelled ? " cancelled" : ""}${c.onFill ? ` | on fill: ${c.onFill}` : ""}${
     c.link ? ` | linked to ${c.link.kind} ${c.link.id}` : ""
@@ -367,6 +369,10 @@ function executeWrite(
         c.name = cv.name;
         c.segments = cv.segments;
         c.triggers = cv.triggers;
+        // Days counted against the old interval are not owed under a new one.
+        if (cv.everyDays !== c.everyDays) delete c.dayCount;
+        if (cv.everyDays !== undefined) c.everyDays = cv.everyDays;
+        else delete c.everyDays;
         c.filled = Math.min(cv.filled ?? c.filled, cv.segments);
         if (cv.link) c.link = cv.link;
         if (cv.onFill !== undefined) c.onFill = cv.onFill;
@@ -386,6 +392,7 @@ function executeWrite(
       };
       if (cv.link) c.link = cv.link;
       if (cv.onFill) c.onFill = cv.onFill;
+      if (cv.everyDays !== undefined) c.everyDays = cv.everyDays;
       rec.clocks.push(c);
       syncLinks(rec, c);
       return result(toolCallId, p, true, `clock "${c.name}" added (id ${c.id}, ${c.filled}/${c.segments}, ticks on ${c.triggers.join("/")})`, { part, id: c.id });

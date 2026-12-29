@@ -12,6 +12,7 @@ import { builtinToLore } from "../../../blood-and-bone/starters/shared";
 import { FANTASTIC_REALMS_SHEET_TEMPLATE } from "../../sheet";
 import { WOLFWILLOW_NOTES } from "./notes";
 import { WOLFWILLOW_PRESETS } from "./heroes";
+import { starterScene } from "../../../../campaign/starterKit";
 import { wolfwillowCampaign } from "./campaign";
 import { WOLFWILLOW_NPCS } from "./people";
 
@@ -73,6 +74,13 @@ export function buildWolfwillowCrossing(packNotes: BuiltinNote[]): BuiltinAdvent
       presets: WOLFWILLOW_PRESETS,
       sessionZeroActive: true,
       campaign: wolfwillowCampaign(),
+      // The two the opening shows by description: the woman in the apron and
+      // the man counting faces on the ferry-house steps.
+      sceneState: starterScene({
+        place: "Wolfwillow Crossing",
+        time: { day: 1, part: "evening" },
+        present: ["npc-hettie-marlow", "npc-orrin-fash"],
+      }),
       systemState,
     },
     characterSheetTemplate: createCharacterSheetTemplate(FANTASTIC_REALMS_SHEET_TEMPLATE),

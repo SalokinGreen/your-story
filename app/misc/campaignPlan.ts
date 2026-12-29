@@ -270,7 +270,9 @@ export function getSetupNotes(story: StoryData): {
 
 // Fields the engine moves during play. Hashing them would cancel an approval
 // for a change nobody made to the campaign itself.
-const VOLATILE_RECORD_KEYS = new Set(["filled", "crossed", "found", "revealed", "paused"]);
+const VOLATILE_RECORD_KEYS = new Set([
+  "filled", "crossed", "found", "revealed", "paused", "announcedTurn", "dayCount",
+]);
 
 function stableJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;

@@ -108,6 +108,7 @@ import {
 } from "@/app/misc/scene/state";
 import {
   applyTime,
+  setClock,
   formatTime,
   newTurnTime,
   stepsOf,
@@ -116,7 +117,8 @@ import {
   type TurnTime,
 } from "@/app/misc/scene/time";
 import { turnEventsFrom } from "./campaign/events";
-import { findNpcByName } from "./campaign/present";
+import { findNpcByName, sceneText } from "./campaign/present";
+import { formatSigns, heldShort, runWorldTurn } from "./campaign/worldTurn";
 import type { Clock } from "./campaign/types";
 import { styleWarningLine } from "./campaign/styles";
 import { campaignWarnings } from "./campaign/validate";
@@ -312,6 +314,9 @@ export interface GMToolResult {
   // views filter these out entirely; the GM's own context keeps them, since
   // the whole point is that the GM knows what the player doesn't.
   hiddenFromPlayer?: boolean;
+  // Off-screen signs were added by this call (campaign/worldTurn.ts): the
+  // turn rolls no tripwire.
+  worldMoved?: boolean;
   // Clock ticks this result caused (campaign clocks, see campaign/clocks.ts).
   // The GM sees their lines appended to contextForStory; the narration
   // context's public summary reads this field and drops hidden clocks.
@@ -1767,7 +1772,10 @@ export async function executeGMTools(
         contextForStory: `[ERROR: ${
           call.function.name
         } failed - ${errorMessage}]${
-          call.function.name === "increment_scene" ? "" : `\n[Debug: params=${JSON.stringify(params)}]`
+          // Their arguments can name hidden people and factions.
+          call.function.name === "increment_scene" || call.function.name === "resolve_random_event"
+            ? ""
+            : `\n[Debug: params=${JSON.stringify(params)}]`
         }`,
       };
     }
@@ -1799,6 +1807,25 @@ export async function executeGMTools(
       result.hiddenFromPlayer = true;
     }
 
+    // What this call does to the calendar is worked out first and written last:
+    // a tick in a call that crosses a dawn is time passing.
+    const asked = timeRequestFrom(result, modified);
+    const before = modified.sceneState?.time;
+    // Nothing is played yet in session zero or in the turn that started the
+    // game: a request corrects the opening's clock and no time passes. A rest
+    // there moves nothing.
+    const opening =
+      !!before && (modified.sessionZeroActive === true || modified.sceneState?.openingTurn === true);
+    const moved = !asked
+      ? null
+      : opening
+        ? {
+            time: asked.source === "scene" ? setClock(before!, asked.request) : before!,
+            turn: turnTime,
+            dawns: 0,
+          }
+        : applyTime(before, asked.request, asked.source, turnTime, asked.heroes);
+
     // Campaign clocks tick here, at the tool boundary and in call order, so a
     // pause earlier in a batch is honoured by a miss later in it (design
     // 14.2). A clock made by this tool starts ticking from the next event.
@@ -1813,7 +1840,13 @@ export async function executeGMTools(
         const applied = applyTurnEvents(
           modified.campaign,
           ledger,
-          kinds.map((kind) => ({ kind, toolCallId: call.id }))
+          kinds.map((kind) => ({ kind, toolCallId: call.id })),
+          // A skip may not fill a day or world clock that still owes a warning.
+          moved && moved.dawns > 0
+            ? (c) =>
+                (c.triggers.includes("day") || c.triggers.includes("world")) &&
+                heldShort(c, modified.worldState)
+            : undefined
         );
         ledger = applied.ledger;
         if (applied.reports.length > 0) {
@@ -1837,10 +1870,7 @@ export async function executeGMTools(
     }
 
     // Time moves here and nowhere else, after the clocks have ticked.
-    const asked = timeRequestFrom(result, modified);
     if (asked) {
-      const before = modified.sceneState?.time;
-      const moved = applyTime(before, asked.request, asked.source, turnTime, asked.heroes);
       if (moved) {
         turnTime = moved.turn;
         if (!before || stepsOf(moved.time) !== stepsOf(before)) {
@@ -1848,11 +1878,12 @@ export async function executeGMTools(
           modified.sceneState = {
             ...(modified.sceneState ?? emptyScene(parts)),
             time: moved.time,
-            timeMovedAtPart: parts,
+            // A correction of the opening is not time having moved.
+            ...(opening ? {} : { timeMovedAtPart: parts }),
             // A GM write: a Keeper patch from before it is stale.
             rev: (modified.sceneState?.rev ?? 0) + 1,
           };
-          const line = before
+          const line = before && !opening
             ? `[Time: ${formatTime(before)} → ${formatTime(moved.time)}]`
             : `[Time: ${formatTime(moved.time)}]`;
           result.contextForStory = [result.contextForStory, line].filter(Boolean).join("\n");
@@ -1861,6 +1892,28 @@ export async function executeGMTools(
               .filter(Boolean)
               .join("\n");
           }
+        }
+        // The world turn: day clocks and off-screen moves for the days crossed.
+        if (moved.dawns > 0 && modified.campaign) {
+          const world = runWorldTurn(
+            modified,
+            moved.dawns,
+            turnTime,
+            sceneText(modified, nameTurn.playerTextThisTurn.join("\n")),
+          );
+          // contextForStory is the player's log and the narrator's: it gets
+          // the fill of a visible day clock and nothing else.
+          if (world.publicReports.length > 0) {
+            result.clockReports = [...(result.clockReports ?? []), ...world.publicReports];
+            result.contextForStory = [result.contextForStory, ...world.publicReports.map((r) => r.line)]
+              .filter(Boolean)
+              .join("\n");
+          }
+          const secret = [...world.reports.map((r) => r.line), formatSigns(modified, world.signs)].filter(Boolean);
+          if (secret.length > 0) {
+            result.gmOnlyContext = [result.gmOnlyContext, ...secret].filter(Boolean).join("\n");
+          }
+          if (world.signs.length > 0) result.worldMoved = true;
         }
       }
     }
@@ -4839,10 +4892,21 @@ function executeStartGame(
   // The scene record starts with the game, unless the story shipped with one.
   // Turns are counted from the start of play, a shipped scene's included.
   const parts = storyData.scene?.parts?.length ?? 0;
-  storyData.sceneState = { ...(storyData.sceneState ?? emptyScene(parts)), startedAtPart: parts };
+  storyData.sceneState = {
+    ...(storyData.sceneState ?? emptyScene(parts)),
+    startedAtPart: parts,
+    ...(storyData.sceneState?.time ? { openingTurn: true } : {}),
+  };
   if (!storyData.sceneState.place) {
     gmOnly.push(
       "[Set the opening scene: increment_scene with same_scene: true, place, until (the part of day) and present.]",
+    );
+  } else {
+    // A starter's own opening scene, or one set during setup. The live block
+    // of this turn was built before it showed, so say what it holds: the
+    // opening may have moved (the player's changes, another authored opening).
+    gmOnly.push(
+      `[The opening scene is recorded: ${publicSceneLines(storyData).join(". ")}. If your opening differs, correct it: increment_scene with same_scene: true and place, until or present.]`,
     );
   }
 
