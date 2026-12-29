@@ -6,7 +6,8 @@
  * a front has a clock), for the links between its parts, for what the player
  * and the setup card may see, and for the `campaign_review` step.
  */
-import { describe, expect, it } from "vitest";
+import { IDBFactory } from "fake-indexeddb";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { campaignRecordReady, hasCampaignPlan } from "@/app/misc/campaignPlan";
 import { formatCampaignBrief } from "@/app/misc/campaign/brief";
 import { publicCampaignView } from "@/app/misc/campaign/publicView";
@@ -17,6 +18,13 @@ import type { CampaignPart, ValidationContext } from "@/app/misc/campaign/valida
 import { buildSessionZeroBlock } from "@/app/misc/ai_staged";
 import { executeCampaign } from "@/app/misc/campaign/executor";
 import { adventureToDraft, draftToAdventure } from "@/app/misc/designer_executor";
+import { advanceGMTurn, resolveSign, runWorldTurn } from "@/app/misc/campaign/worldTurn";
+import { executeGMTools } from "@/app/misc/gmExecutor";
+import { currentSetupHashes } from "@/app/misc/campaignPlan";
+import { getLocalStory, startAdventureLocally } from "@/app/misc/localStoryManager";
+import { buildAdventureWelcome } from "@/app/misc/presets";
+import { closeOpening, restartScene, secretIn, shownScene } from "@/app/misc/scene/state";
+import { builtinStarterTemplate } from "@/app/misc/systems";
 import { estimateTokens } from "@/app/misc/tokenCounter";
 import { getCreationSteps } from "@/app/misc/setupSteps";
 import type { StoryData } from "@/app/misc/structs";
@@ -79,7 +87,7 @@ function ctxFor(story: StoryData, record: CampaignRecord): ValidationContext {
     npcs: story.npcs.map((n) => ({ id: n.id, name: n.name })),
     threads: [],
     beatsAllowed: record.style === "adventure_path",
-    fireableTriggers: ["manual", "scene", "miss", ...resolveSystem(story).tools.filter((t) => t === "take_rest" || t === "end_session").map((t) => (t === "take_rest" ? "rest" : "session"))],
+    fireableTriggers: ["manual", "scene", "miss", "day", "world", ...resolveSystem(story).tools.filter((t) => t === "take_rest" || t === "end_session").map((t) => (t === "take_rest" ? "rest" : "session"))],
   };
 }
 
@@ -124,7 +132,11 @@ for (const spec of SPECS) {
       check("pitch", record.pitch);
       for (const f of record.factions) check("faction", f);
       for (const f of record.fronts) check("front", f);
-      for (const c of record.clocks) check("clock", c);
+      // A new clock is 4, 6 or 8; a shipped longer one is checked as an edit is.
+      for (const c of record.clocks) {
+        const v = validatePart("clock", c, { ...ctx, isNew: c.segments <= 8 });
+        expect(v.ok, `clock: ${v.ok ? "" : v.error}`).toBe(true);
+      }
       for (const p of record.people) check("person", p);
       for (const s of record.secrets) check("secret", s);
       for (const l of record.locations) check("location", l);
@@ -251,9 +263,23 @@ describe("the starters' clock pacing", () => {
     expect(clk("Wolfwillow Crossing", "clk_ww_goblins").triggers).toEqual(["scene"]);
   });
 
-  it("leaves the season and bank clocks to the GM, who ticks them with the calendar", () => {
-    expect(clk("Grave Watcher", "clk_gw_season").triggers).toEqual(["manual"]);
-    expect(clk("The Last Resort", "clk_lr_bank").triggers).toEqual(["manual"]);
+  it("ticks the season and the bank with the calendar, and the buyers off screen", () => {
+    expect(clk("Grave Watcher", "clk_gw_season")).toMatchObject({ triggers: ["day"], everyDays: 28, visible: true });
+    expect(clk("The Last Resort", "clk_lr_bank")).toMatchObject({ triggers: ["day"], everyDays: 7, visible: true });
+    expect(clk("Grave Watcher", "clk_gw_ashcombe")).toMatchObject({ triggers: ["world"], segments: 12, visible: false });
+    expect(clk("The Last Resort", "clk_lr_corbin")).toMatchObject({ triggers: ["world"], segments: 6, visible: false });
+  });
+
+  it("leaves the other clocks as they were", () => {
+    for (const [id, cid] of [
+      ["The Hollow Hour", "clk_hh_heat"],
+      ["Grave Watcher", "clk_gw_tally"],
+      ["Grave Watcher", "clk_gw_six"],
+      ["The Last Resort", "clk_lr_boarder"],
+    ]) {
+      expect(clk(id, cid).triggers).toEqual(["manual"]);
+    }
+    expect(clk("Wolfwillow Crossing", "clk_ww_king").triggers).toEqual(["rest"]);
   });
 });
 
@@ -305,4 +331,242 @@ describe("a started starter in session zero", () => {
     expect(story.campaign!.style).toBe("horror");
     expect(story.campaign!.origin).toBe("starter");
   });
+});
+
+// ---------------------------------------------------------------------------
+// The opening scene and the calendar (living world W5)
+// ---------------------------------------------------------------------------
+
+const OPENINGS: Record<string, { place: string; part: string; present: string[] }> = {
+  "The Hollow Hour": { place: "The all-night café", part: "night", present: ["the café owner"] },
+  "Grave Watcher": {
+    place: "Main Street",
+    part: "morning",
+    present: ["Walt Pruitt", "Marisol Ochoa", "June Abernathy", "Cora Pruitt"],
+  },
+  "The Last Resort": { place: "The Belhaven's front steps", part: "afternoon", present: ["the lawyer"] },
+  "Wolfwillow Crossing": {
+    place: "Wolfwillow Crossing",
+    part: "evening",
+    present: ["Hettie Marlow", "Orrin Fash"],
+  },
+};
+
+let toolCall = 0;
+async function run(story: StoryData, name: string, args: Record<string, unknown>) {
+  const out = await executeGMTools(
+    [{ id: `c${++toolCall}`, function: { name, arguments: JSON.stringify(args) } }],
+    story,
+  );
+  expect(out.results[0].success, out.results[0].contextForStory).toBe(true);
+  return out;
+}
+
+/** The adventure started as the library does it, welcomed and set up as far as start_game needs. */
+async function startedStory(spec: Spec): Promise<StoryData> {
+  const id = await startAdventureLocally(spec.starter.adventure);
+  const story = (await getLocalStory(id))!.storyData as StoryData;
+  story.scene.parts.push({
+    content: buildAdventureWelcome(story, { id: "custom", name: "Custom" }),
+    imageUrl: "",
+    user: false,
+    role: "assistant",
+  });
+  story.sessionZeroActive = true;
+  return story;
+}
+
+function approve(story: StoryData): void {
+  story.lore.push({
+    title: "Character: Ash",
+    type: "character_sheet",
+    content: "Name: Ash. A courier with a long memory and a short temper.",
+    relatedCharacters: [],
+    relatedLocations: [],
+    secrtet: false,
+    keys: [],
+    on: true,
+  });
+  story.setup = { mode: "quick", conceptDone: true, covered: { table: ["setting", "tone", "tone_safety"], players: {} } };
+  story.setup.approval = currentSetupHashes(story);
+}
+
+/** mulberry32. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), a | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const fakeStorage = new Map<string, string>();
+function freshStorage(): void {
+  globalThis.indexedDB = new IDBFactory();
+  vi.stubGlobal("localStorage", {
+    getItem: (k: string) => fakeStorage.get(k) ?? null,
+    setItem: (k: string, v: string) => void fakeStorage.set(k, v),
+    removeItem: (k: string) => void fakeStorage.delete(k),
+  });
+}
+
+describe("each starter starts on its opening scene", () => {
+  beforeAll(freshStorage);
+  afterAll(() => void vi.unstubAllGlobals());
+
+  for (const spec of SPECS) {
+    it(`${spec.id}: hidden through session zero, kept by start_game`, async () => {
+      const opening = OPENINGS[spec.id];
+      const story = await startedStory(spec);
+      // Hidden from the player until the game starts.
+      expect(story.sceneState).toBeDefined();
+      expect(shownScene(story)).toBeNull();
+
+      approve(story);
+      const out = await run(story, "start_game", { story_name: spec.id });
+      const started = out.modifiedStoryData;
+      expect(shownScene(started)).toEqual({
+        place: opening.place,
+        time: `Day 1, ${opening.part}`,
+        present: opening.present,
+      });
+      expect(started.sceneState).toMatchObject({ hidden: [], inPlay: [], startedAtPart: 1 });
+      const gm = out.results[0].gmOnlyContext ?? "";
+      expect(gm).toContain("The opening scene is recorded");
+      expect(gm).toContain(opening.place);
+      expect(gm).not.toContain("Set the opening scene");
+      expect(out.results[0].contextForStory).toContain("The adventure's author wrote the opening scene");
+
+      // The calendar runs from it on the next turn: no second "it starts at Day N".
+      closeOpening(started);
+      const next = await run(started, "increment_scene", { same_scene: true, days: 1 });
+      expect(next.modifiedStoryData.sceneState!.time).toEqual({ day: 2, part: opening.part });
+      expect(next.results[0].gmOnlyContext ?? "").not.toContain("The calendar starts");
+    });
+
+    it(`${spec.id}: names a place and people the player may see`, () => {
+      const story = storyFor(spec);
+      const scene = story.sceneState!;
+      expect(scene.time).toEqual({ day: 1, part: OPENINGS[spec.id].part });
+      expect(secretIn(story, scene.place!)).toBe(false);
+      for (const p of scene.present.filter((x) => x.npcId)) {
+        const npc = story.npcs.find((n) => n.id === p.npcId);
+        expect(npc, p.npcId).toBeDefined();
+        expect(["dead", "departed"]).not.toContain(npc!.status);
+      }
+      if (scene.locationId) {
+        expect(story.campaign!.locations.find((l) => l.id === scene.locationId)?.name).toBe(scene.place);
+      }
+    });
+
+    it(`${spec.id}: keeps the scene through the Designer and a Restart`, () => {
+      const template = spec.starter.adventure.storyTemplate!;
+      const back = draftToAdventure(adventureToDraft(spec.starter.adventure));
+      expect(back.storyTemplate?.sceneState).toEqual(template.sceneState);
+      // A built-in starter is never stored, so Restart finds it by its record.
+      const story = storyFor(spec);
+      story.campaign!.clocks[0].filled = 2;
+      expect(builtinStarterTemplate(story)).toBe(template);
+      const restarted = restartScene(story, builtinStarterTemplate(story));
+      expect(restarted.sceneState).toEqual(template.sceneState);
+      // Back in session zero before the hero is picked, so no screen shows it.
+      expect(shownScene({ ...story, ...restarted })).toBeNull();
+    });
+
+    it(`${spec.id}: a rewritten copy does not get the starter's scene`, () => {
+      const story = storyFor(spec);
+      expect(builtinStarterTemplate({ ...story, intro: "A different opening, on another night." })).toBeNull();
+    });
+  }
+
+  it("finds no starter for a story of the player's own", () => {
+    expect(builtinStarterTemplate({ campaign: undefined, intro: "x" })).toBeNull();
+  });
+});
+
+describe("the calendar ticks the starters' clocks", () => {
+  beforeAll(freshStorage);
+  afterAll(() => void vi.unstubAllGlobals());
+
+  /** Runs `days` one-day skips, a turn each, noting the day each tick of `clockId` lands on. */
+  async function live(spec: Spec, clockId: string, days: number) {
+    let story = await startedStory(spec);
+    approve(story);
+    story = (await run(story, "start_game", { story_name: spec.id })).modifiedStoryData;
+    const landed: number[] = [];
+    let fill = 0;
+    for (let i = 0; i < days; i++) {
+      advanceGMTurn(story);
+      closeOpening(story);
+      story = (await run(story, "increment_scene", { same_scene: true, days: 1 })).modifiedStoryData;
+      const now = story.campaign!.clocks.find((c) => c.id === clockId)!.filled;
+      if (now > fill) landed.push(story.sceneState!.time!.day);
+      expect(now - fill).toBeLessThanOrEqual(1);
+      fill = now;
+    }
+    return { story, landed };
+  }
+
+  it("the bank: eight ticks, a week apart, from Day 8 to Day 57", async () => {
+    const { story, landed } = await live(SPECS[2], "clk_lr_bank", 57);
+    expect(landed).toEqual([8, 15, 22, 29, 36, 43, 50, 57]);
+    const signs = story.worldState!.signs.filter((s) => s.clockId === "clk_lr_bank");
+    // Visible, so it fills on time with no warning first, and lands with its final notice.
+    expect(signs.some((s) => s.kind === "warning")).toBe(false);
+    expect(signs.find((s) => s.kind === "doom")?.fate).toContain("The bank's final notice arrives");
+  });
+
+  it("the season: eight ticks, 28 days apart", async () => {
+    const { landed } = await live(SPECS[1], "clk_gw_season", 240);
+    expect(landed).toEqual([29, 57, 85, 113, 141, 169, 197, 225]);
+  }, 30_000);
+});
+
+describe("the buyers' clocks, with every sign shown", () => {
+  /** The day each seeded run fills `clockId`, stepping `step` days a turn and resolving every sign. */
+  function fillDays(spec: Spec, clockId: string, step: number): number[] {
+    const out: number[] = [];
+    for (let seed = 1; seed <= 200; seed++) {
+      const rng = seeded(seed);
+      const story = storyFor(spec);
+      story.sceneState = { ...story.sceneState!, time: { day: 1, part: "morning" } };
+      story.sessionZeroActive = false;
+      let day = 1;
+      let warned = false;
+      for (let turn = 0; turn < 2000; turn++) {
+        advanceGMTurn(story);
+        day += step;
+        story.sceneState.time = { day, part: "morning" };
+        runWorldTurn(story, step, { daysCrossed: step }, "", rng);
+        for (const sign of [...(story.worldState?.signs ?? [])]) {
+          warned ||= sign.kind === "warning" && sign.clockId === clockId;
+          resolveSign(story, sign.id);
+        }
+        const clock = story.campaign!.clocks.find((c) => c.id === clockId)!;
+        if (clock.filled >= clock.segments) break;
+      }
+      // Hidden: never full without a warning first.
+      expect(warned).toBe(true);
+      out.push(day);
+    }
+    return out.sort((a, b) => a - b);
+  }
+  const median = (days: number[]) => days[Math.floor(days.length / 2)];
+
+  it("Ashcombe's lawyer arrives after the winter in day-by-day play, in the season by the week", () => {
+    const daily = median(fillDays(SPECS[1], "clk_gw_ashcombe", 1));
+    expect(daily).toBeGreaterThanOrEqual(50);
+    expect(daily).toBeLessThanOrEqual(90);
+    const weekly = median(fillDays(SPECS[1], "clk_gw_ashcombe", 7));
+    expect(weekly).toBeGreaterThanOrEqual(170);
+    expect(weekly).toBeLessThanOrEqual(260);
+  }, 30_000);
+
+  it("the buyer at the Belhaven closes in after the bank's sixth tick in day-by-day play", () => {
+    const daily = median(fillDays(SPECS[2], "clk_lr_corbin", 1));
+    expect(daily).toBeGreaterThanOrEqual(43);
+    expect(daily).toBeLessThanOrEqual(65);
+  }, 30_000);
 });

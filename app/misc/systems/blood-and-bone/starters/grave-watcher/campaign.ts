@@ -1,9 +1,10 @@
 /**
  * Grave Watcher's campaign record (docs/campaign-format-design.md section 9,
- * decision 224): slice of life. A season clock that runs on played sessions,
- * the town's regulars with their wants, the places the season visits, and
- * underneath two slow fronts (the Tally and Tower Six) the GM ticks as the
- * calendar reaches them. Original text (decision 3). Blood & Bone has no
+ * decision 224): slice of life. A season clock the engine ticks every 28 days
+ * of the story's calendar, the town's regulars with their wants, the places
+ * the season visits, and underneath two slow fronts (the Tally and Tower Six)
+ * the GM ticks as their beats arrive. The outside buyer's clock moves off
+ * screen (living world W5). Original text (decision 3). Blood & Bone has no
  * `take_rest`, so no clock here uses the `rest` trigger.
  */
 import type { CampaignRecord } from "../../../../campaign/types";
@@ -81,8 +82,9 @@ export function graveWatcherCampaign(): CampaignRecord {
         id: "clk_gw_season",
         name: "The season turns",
         segments: 8,
-        triggers: ["manual"],
-        onFill: "Ferry Day arrives. The season is over, and what the town does that day is the ending.",
+        triggers: ["day"],
+        everyDays: 28,
+        onFill: "The season is over. What the town did on Ferry Day is the ending.",
         visible: true,
       }),
       starterClock({
@@ -106,8 +108,8 @@ export function graveWatcherCampaign(): CampaignRecord {
       starterClock({
         id: "clk_gw_ashcombe",
         name: "Ashcombe's lawyer arrives",
-        segments: 4,
-        triggers: ["manual"],
+        segments: 12,
+        triggers: ["world"],
         link: { kind: "faction", id: "fac_gw_ashcombe" },
         onFill: "A lawyer in a good coat comes up the Main Street steps with a claim on the waterfront and a patient smile.",
         visible: false,

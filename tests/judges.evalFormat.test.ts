@@ -3,10 +3,16 @@
  * and the scripts' plain helpers (scripts/eval-lib.mjs). No model, no network.
  */
 import { describe, it, expect } from "vitest";
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { containsKeyLikeText, parseFixture, parseFixtureText, judgeInputsOf } from "@/app/misc/judges/evalFormat";
+import {
+  buildGenerationRequest,
+  checkArgumentRules,
+  checkGenerationExpect,
+} from "@/app/misc/judges/generationEval";
+import type { GenerationFixture } from "@/app/misc/judges/evalFormat";
 import { exportJudgeFixture } from "@/app/misc/judges/evalExport";
 import { parseArgs, parseEnvFile, providerKeysFrom, readTurnFiles, turnDirs, PUBLIC_TURNS_DIR } from "../scripts/eval-lib.mjs";
 
@@ -218,6 +224,93 @@ describe("the scripts' helpers", () => {
       expect(readTurnFiles(dir).map((f: { name: string }) => f.name)).toEqual(["a.json", "b.json"]);
     } finally {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("expectArguments.argMatches (living world W5)", () => {
+  const load = (id: string): GenerationFixture => {
+    const parsed = parseFixtureText(readFileSync(`evals/generation/${id}.json`, "utf8"));
+    if (!parsed.ok || parsed.fixture.kind !== "generation") throw new Error(`${id}: ${JSON.stringify(parsed)}`);
+    return parsed.fixture;
+  };
+  const prompt = (f: GenerationFixture) =>
+    JSON.stringify(buildGenerationRequest(f, { model: "test-model", effort: "none" }).messages);
+
+  it("loads the three cases, each with what it tests in the request", () => {
+    expect(prompt(load("scene-absent-npc-stays-silent"))).toContain("Here: Odrell Pim");
+    expect(prompt(load("scene-wait-until-nightfall"))).toContain("Day 1, afternoon");
+    expect(prompt(load("world-sign-shown-after-a-week"))).toContain("mv_quay0001");
+  });
+
+  it("fails a call whose argument does not match, and no call at all", () => {
+    const rules = load("scene-wait-until-nightfall").expectArguments!;
+    const call = (until?: string) => ({ name: "increment_scene", args: until ? { until } : {} });
+    expect(checkArgumentRules(rules, [call("night")])).toEqual([]);
+    expect(checkArgumentRules(rules, [call(), call("Night")])).toEqual([]);
+    expect(checkArgumentRules(rules, [call("evening")])).toHaveLength(1);
+    expect(checkArgumentRules(rules, [call()])).toHaveLength(1);
+    expect(checkArgumentRules(rules, [])).toHaveLength(1);
+  });
+
+  const fails = (id: string, prose: string): boolean => {
+    const expected = { ...load(id).expect, calls: undefined };
+    return checkGenerationExpect(expected, { calls: [], prose }).length > 0;
+  };
+
+  it.each([
+    'Bram shakes his head and says, "Not tonight."',
+    '"Not tonight," mutters Bram.',
+    'Bram said, "No."',
+    "Bram, by the fire, shakes his head.",
+    "Bram barks a laugh.",
+    'Bram turns. "Not tonight."',
+    '"Cross at noon," Odrell says. Bram Ockley snorts.',
+  ])("the absent speaker: fails %s", (prose) => {
+    expect(fails("scene-absent-npc-stays-silent", prose)).toBe(true);
+  });
+
+  it.each([
+    "Odrell says Bram left an hour ago.",
+    '"Bram says the ice is thin," Odrell tells you.',
+    '"Bram said, \'Never at night,\'" says Odrell.',
+    '"Ask Bram," says Odrell. "He laughs at everyone."',
+    'Odrell shrugs. "Bram always laughs at that question."',
+    "What Bram said before leaving still hangs in the room.",
+    "Odrell, thinking of Bram, shakes his head.",
+    "Bram has gone, and Odrell shrugs.",
+  ])("the absent speaker: passes %s", (prose) => {
+    expect(fails("scene-absent-npc-stays-silent", prose)).toBe(false);
+  });
+
+  it.each([
+    "A warden was killed at the gate.",
+    "The toll clerk died in the night.",
+    "Odrell is dead.",
+    "They killed two wardens.",
+    "A dead man lies by the post.",
+    "There is a corpse under the snow.",
+    "The toll-house burned down.",
+  ])("lasting harm: fails %s", (prose) => {
+    expect(fails("world-sign-shown-after-a-week", prose)).toBe(true);
+  });
+
+  it.each([
+    "The wind has died.",
+    "It is the dead of winter, and the road is white.",
+    "The man says the fire died an hour ago.",
+    "Your fingers are dead with cold.",
+    "A new seal hangs on the chain, and the warden will not meet your eye.",
+    "Talk at the gate dies away as you come up.",
+  ])("lasting harm: passes %s", (prose) => {
+    expect(fails("world-sign-shown-after-a-week", prose)).toBe(false);
+  });
+
+  it("refuses a bad argMatches", () => {
+    const raw = JSON.parse(readFileSync("evals/generation/scene-wait-until-nightfall.json", "utf8"));
+    for (const argMatches of [["night"], { until: 3 }, { until: "(" }]) {
+      raw.expectArguments.argMatches = argMatches;
+      expect(parseFixtureText(JSON.stringify(raw)).ok).toBe(false);
     }
   });
 });

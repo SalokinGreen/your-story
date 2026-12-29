@@ -246,7 +246,9 @@ export async function runMemoryAgent(
   if (!narration.trim()) return { ran: false, entriesAdded: 0 };
 
   // Read before the call: the day and the scene of the turn this is about.
-  const record = turnView.sceneState;
+  // Nothing is upkept in session zero: its turns are talk about the story,
+  // and a starter's record already holds the opening.
+  const record = turnView.sessionZeroActive ? undefined : turnView.sceneState;
   const day = record?.time?.day;
   const reply = await callMemoryAgentApi(
     narration,

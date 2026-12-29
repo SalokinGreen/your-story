@@ -13,6 +13,7 @@ import { createMeter, createTrack } from "../../metersAndTracks";
 import type { BuiltinAdventure, BuiltinNote } from "../types";
 import { BLOOD_AND_BONE_METER_SETS } from "./meterSets";
 import { BLOOD_AND_BONE_SHEET_TEMPLATE } from "./sheet";
+import { starterScene } from "../../campaign/starterKit";
 import { hollowHourCampaign } from "./hollowHourCampaign";
 
 const STARTED_AT = Date.parse("2026-01-01T00:00:00.000Z");
@@ -173,6 +174,14 @@ export function buildHollowHour(packNotes: BuiltinNote[]): BuiltinAdventure {
       goals: [],
       sessionZeroActive: true,
       campaign: hollowHourCampaign(),
+      // Nobody from the cast is there yet; the owner is not one of them.
+      sceneState: starterScene({
+        place: "The all-night café",
+        locationId: "loc_hh_cafe",
+        time: { day: 1, part: "night" },
+        present: [],
+        labels: ["the café owner"],
+      }),
       meters: [heat()],
       progressTracks: [
         createTrack("Cohort", "Find Runa before Callum does", "vow", "dangerous"),

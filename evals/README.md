@@ -45,7 +45,7 @@ only; its runner is `app/misc/judges/generationEval.ts`.
 ```
 { v, kind: "generation", id, published, note?, storySnapshot, playerLine,
   expect: { calls?, callsAny?, noCalls?, proseMatching?, proseNotMatching?, narrationExcludes? },
-  expectArguments?: { tool, maxDistinctSetupStepsPerCall?, everyFirstItemPerTagHas?, setupStepIn? },
+  expectArguments?: { tool, maxDistinctSetupStepsPerCall?, everyFirstItemPerTagHas?, setupStepIn?, argMatches? },
   scriptedToolResponses?: [{ tool, result }] }
 ```
 
@@ -57,7 +57,7 @@ line) and goes on for at most `--max-rounds` (4). `calls` must all be called,
 `proseNotMatching` are case-insensitive regular expressions over the visible prose
 (thinking removed). `narrationExcludes` lists phrases (case-insensitive substrings)
 the prose must not contain; the runner checks the GM stage's prose, so a
-narration-call case is scored on what the GM wrote. `expectArguments` checks the
+narration-call case is scored on what the GM wrote. `expectArguments.argMatches` asks that at least one call to the tool match every named argument. `expectArguments` checks the
 `questions` of every call to `tool`: at most N distinct `setup_step` tags per call,
 the first question under each tag carries each named field (such as `intro`), and
 every tag is in `setupStepIn`. A provider failure is an error, counted apart from

@@ -41,6 +41,12 @@ export interface SceneState {
    * were set. Cleared by the GM's next scene write.
    */
   placeMovedSinceWrite?: boolean;
+  /**
+   * The game started in this turn: nothing is played in the scene yet, so a
+   * time request states the clock instead of moving it. Set by start_game,
+   * gone when the next turn opens (`closeOpening`).
+   */
+  openingTurn?: boolean;
   /** Goes up on every GM write, so a late patch can see it is stale. */
   rev: number;
 }
@@ -598,15 +604,26 @@ export function formatScene(story: SceneStory & Pick<StoryData, "scene" | "agmtS
   return [`## SCENE ${story.agmtState?.sceneCount ?? 0}${so}`, ...lines].join("\n");
 }
 
+/** A new turn: whatever the story opened on has been played. Mutates `story`. */
+export function closeOpening(story: Pick<StoryData, "sceneState">): void {
+  if (!story.sceneState?.openingTurn) return;
+  const scene = { ...story.sceneState };
+  delete scene.openingTurn;
+  story.sceneState = scene;
+}
+
 /**
  * The record and the NPCs as a restarted story begins: the adventure's own
- * scene, else none, and no "last seen" from the run that is gone.
+ * scene, else none, and no "last seen" from the run that is gone. It is back in
+ * session zero at once, so no screen or phone shows the opening before the
+ * player has chosen who they are (the page sets it again when they have).
  */
 export function restartScene(
   story: Pick<StoryData, "npcs">,
   template: Partial<Pick<StoryData, "sceneState" | "npcs">> | null,
-): { sceneState: SceneState | undefined; npcs: NPC[] } {
+): { sceneState: SceneState | undefined; npcs: NPC[]; sessionZeroActive: true } {
   return {
+    sessionZeroActive: true,
     sceneState: template?.sceneState ? structuredClone(template.sceneState) : undefined,
     npcs: (story.npcs ?? []).map((npc) => {
       const from =

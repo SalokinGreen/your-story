@@ -181,6 +181,14 @@ stay, marked for the GM to update. Memories record their day.
 
 ## The world moves off screen
 
+The four built-in starters open with their place, Day 1 and the people their
+opening shows already recorded. Until something has been played there (session
+zero and the turn that starts the game), a change of time corrects the clock
+and nothing counts as having passed. *Grave Watcher*'s season clock ticks every 28
+days, *The Last Resort*'s bank clock every 7, and the two buyers' clocks move
+with their owners off screen. A story begun before this keeps its hand-ticked
+clocks.
+
 A campaign clock can tick `day` (one segment every so many in-world days) or
 `world` (when its front or faction moves off screen). When time crosses a dawn
 in a story with a campaign record, the engine ticks the day clocks and rolls

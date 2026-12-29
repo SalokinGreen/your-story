@@ -258,3 +258,14 @@ describe("a place the Keeper changed", () => {
     expect(sceneSecretLines(out.modifiedStoryData).join("\n")).not.toContain("before the place changed");
   });
 });
+
+describe("session zero (living world W5)", () => {
+  it("shows the Keeper no scene and takes no upkeep from it, though a starter's record holds one", async () => {
+    const bodies = keeper('{"memories": [], "scene": {"arrived": ["Osk"], "place": "The tunnels"}}');
+    const s = { ...quay(), sessionZeroActive: true };
+    const out = await runMemoryAgent(s, "We could begin in the tunnels.", "Start me somewhere else", api);
+    expect(bodies[0].messages[0].content).not.toContain("scene record");
+    expect(bodies[0].messages[1].content).not.toContain("Place: Salt Quay");
+    expect(out.scene).toBeUndefined();
+  });
+});
