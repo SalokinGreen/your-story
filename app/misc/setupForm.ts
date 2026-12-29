@@ -33,11 +33,20 @@ export interface SetupTab {
   indexes: number[];
 }
 
-/** The shared questions first, then one tab per player in order of appearance. */
-export function groupSetupTabs(questions: AskQuestionItem[]): SetupTab[] {
+const NONE_HIDDEN: ReadonlySet<number> = new Set();
+
+/**
+ * The shared questions first, then one tab per player in order of appearance.
+ * `hidden` leaves out questions answered elsewhere (a party member's phone).
+ */
+export function groupSetupTabs(
+  questions: AskQuestionItem[],
+  hidden: ReadonlySet<number> = NONE_HIDDEN,
+): SetupTab[] {
   const shared: number[] = [];
   const players = new Map<string, SetupTab>();
   questions.forEach((q, i) => {
+    if (hidden.has(i)) return;
     const name = q.target_player_name?.trim();
     if (!name) {
       shared.push(i);
@@ -143,8 +152,12 @@ export function isAnswered(question: AskQuestionItem, entry: SetupDraftEntry): b
   return entry.selected.length > 0 || entry.text.trim().length > 0;
 }
 
-export function answeredCount(questions: AskQuestionItem[], draft: SetupDraft): number {
-  return questions.filter((q, i) => isAnswered(q, draftEntry(draft, i))).length;
+export function answeredCount(
+  questions: AskQuestionItem[],
+  draft: SetupDraft,
+  hidden: ReadonlySet<number> = NONE_HIDDEN,
+): number {
+  return questions.filter((q, i) => !hidden.has(i) && isAnswered(q, draftEntry(draft, i))).length;
 }
 
 export function isTabDone(
@@ -213,15 +226,19 @@ export type FinishOutcome =
   | { blocked: null; answer: AskQuestionAnswer };
 
 /** "Finish it for me": delegates everything open and asks the GM to finish. */
-export function finishForm(questions: AskQuestionItem[], draft: SetupDraft): FinishOutcome {
-  const blocked = groupSetupTabs(questions)
+export function finishForm(
+  questions: AskQuestionItem[],
+  draft: SetupDraft,
+  hidden: ReadonlySet<number> = NONE_HIDDEN,
+): FinishOutcome {
+  const blocked = groupSetupTabs(questions, hidden)
     .flatMap((t) => t.indexes)
     .find((i) => questions[i].no_delegate && !isAnswered(questions[i], draftEntry(draft, i)));
   if (blocked !== undefined) return { blocked };
   const all = decideRest(
     questions,
     draft,
-    questions.map((_, i) => i),
+    questions.map((_, i) => i).filter((i) => !hidden.has(i)),
   );
   return { blocked: null, answer: { ...draftToAnswer(questions, all), finish: true } };
 }

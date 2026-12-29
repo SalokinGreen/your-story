@@ -9,6 +9,7 @@ import { withHeldScene, type HeldScene } from "../scene/state";
 import type { CouchPlayer, StoryData } from "../structs";
 import type {
   AskQuestionAnswer,
+  AskQuestionAnswerItem,
   AskQuestionRequest,
   ManualRollAnswer,
   ManualRollRequest,
@@ -42,6 +43,15 @@ import {
   parsePhoneMessage,
   type DesktopMessage,
 } from "./protocol";
+import {
+  delegate,
+  mergedAnswer,
+  partRequest,
+  phoneQuestions,
+  type PartySetupForm,
+  type SetupPart,
+  type SetupSplit,
+} from "./setupSplit";
 import type { PartyBridge, PartyInfo, PartyServerEvent } from "./partyBridge";
 
 export interface PartyPending {
@@ -98,6 +108,9 @@ export interface RuntimeDeps {
   // prompt: its player was removed, or the table closed. The GM's promise is
   // still waiting, and the desktop now answers it.
   onReturnRequest?: (pending: PartyPending) => void;
+  // A setup form split between phones and the PC, or null once it is over. It
+  // outlives the table: a closed table leaves the rest of it to the PC.
+  onSetupForm?: (form: PartySetupForm | null) => void;
   cooldownMs: number;
   now?: () => number;
   newId?: () => string;
@@ -144,6 +157,8 @@ export class PartyRuntime {
   private early: PartyServerEvent[] | null = null;
   // requestId -> what to call with the phone's answer.
   private handlers = new Map<string, (answer: unknown) => void>();
+  private form: { split: SetupSplit; onAnswer: (answer: AskQuestionAnswer | null) => void } | null =
+    null;
   private timer: unknown = null;
   private cooldownMs: number;
   // Bumped by every start and stop, so a stop that lands while start() is
@@ -224,6 +239,7 @@ export class PartyRuntime {
     const wasRunning = this.host !== null || this.early !== null;
     this.clearExpiryTimer();
     this.releaseRequests(null, returnToDesktop);
+    if (!returnToDesktop) this.abandonForm();
     for (const handler of this.handlers.values()) handler(null);
     this.handlers.clear();
     this.pageBusy = false;
@@ -231,6 +247,7 @@ export class PartyRuntime {
     this.host = null;
     this.info = null;
     this.early = null;
+    this.publishForm();
     this.deps.onTable(null);
     if (wasRunning) {
       try {
@@ -272,6 +289,12 @@ export class PartyRuntime {
       if (playerId !== null && r.playerId !== playerId) continue;
       const handler = this.handlers.get(r.requestId);
       this.handlers.delete(r.requestId);
+      // A part of a setup form moves to the PC's form, which is already open.
+      const part = this.form?.split.parts.find((p) => p.requestId === r.requestId);
+      if (part) {
+        part.state = "pc";
+        continue;
+      }
       const player = s.players.find((p) => p.id === r.playerId);
       if (returnToDesktop && this.deps.onReturnRequest && player) {
         this.deps.onReturnRequest({
@@ -326,6 +349,7 @@ export class PartyRuntime {
     request: AskQuestionRequest,
     onAnswer: (answer: AskQuestionAnswer | null) => void,
   ): string | null {
+    if (request.setup) return this.offerSetupForm(request, onAnswer);
     const target = this.targetFor(request.questions.map((q) => q.target_player_name));
     if (!target) return null;
     return this.offer(target, "question", request, (a) => onAnswer(a as AskQuestionAnswer | null));
@@ -333,8 +357,171 @@ export class PartyRuntime {
 
   // The prompt was answered or abandoned at the desktop.
   cancelRequest(requestId: string): void {
+    if (this.form?.split.id === requestId) {
+      const { split } = this.form;
+      this.form = null;
+      for (const part of split.parts) this.cancelPart(part);
+      this.publishForm();
+      return;
+    }
     this.handlers.delete(requestId);
     this.step((s) => cancelRequest(s, requestId));
+  }
+
+  // ---------------------------------------------------------------- setup forms
+
+  // Session zero's form: each connected player's questions go to their phone,
+  // the rest stay on the PC, and onAnswer fires once every one is answered.
+  // Null when no question is for a phone, and the PC asks as it always has.
+  private offerSetupForm(
+    request: AskQuestionRequest,
+    onAnswer: (answer: AskQuestionAnswer | null) => void,
+  ): string | null {
+    if (this.form) this.cancelRequest(this.form.split.id);
+    const s = this.host;
+    if (!s) return null;
+    const connected = s.players.filter((p) => p.clientId !== null);
+    const phones = phoneQuestions(request, connected, this.deps.getStory());
+    if (phones.length === 0) return null;
+    const split: SetupSplit = {
+      id: this.newId(),
+      request,
+      items: request.questions.map(() => undefined),
+      parts: phones.map((p) => ({ ...p, requestId: this.newId(), state: "phone" })),
+    };
+    this.form = { split, onAnswer };
+    for (const part of split.parts) {
+      this.handlers.set(part.requestId, (a) =>
+        this.answerPart(split, part, a as AskQuestionAnswer | null),
+      );
+      this.step((state) =>
+        addRequest(state, {
+          requestId: part.requestId,
+          playerId: part.playerId,
+          kind: "question",
+          request: partRequest(split, part),
+        }),
+      );
+    }
+    this.publishForm();
+    return split.id;
+  }
+
+  // The PC's share of the form. Items it did not answer stay open.
+  answerSetupForm(id: string, answer: AskQuestionAnswer): void {
+    const split = this.form?.split;
+    if (!split || split.id !== id) return;
+    const onPhone = new Set(
+      split.parts.filter((p) => p.state === "phone").flatMap((p) => p.indexes),
+    );
+    answer.answers.forEach((item: AskQuestionAnswerItem, i) => {
+      if (i < split.items.length && !split.items[i] && !onPhone.has(i) && !item.skipped) {
+        split.items[i] = item;
+      }
+    });
+    // "Finish it for me": the phones' open questions are the GM's too. One
+    // only a person can answer comes to the PC.
+    if (answer.finish) {
+      split.finish = true;
+      delegate(split, split.items.map((_, i) => i));
+      for (const part of split.parts) if (part.state === "phone") this.closePart(split, part);
+    }
+    this.settleForm();
+  }
+
+  // "Answer here": one player's questions move to the PC.
+  takeSetupPart(requestId: string): void {
+    const part = this.openPart(requestId);
+    if (!part) return;
+    part.state = "pc";
+    this.cancelPart(part);
+    this.publishForm();
+  }
+
+  // "Decide for them": the GM picks for that player, except where it may not.
+  decideSetupPart(requestId: string): void {
+    const part = this.openPart(requestId);
+    const split = this.form?.split;
+    if (!part || !split) return;
+    delegate(split, part.indexes);
+    this.closePart(split, part);
+    this.settleForm();
+  }
+
+  private openPart(requestId: string): SetupPart | undefined {
+    return this.form?.split.parts.find((p) => p.requestId === requestId && p.state === "phone");
+  }
+
+  private closePart(split: SetupSplit, part: SetupPart): void {
+    part.state = part.indexes.every((i) => split.items[i]) ? "done" : "pc";
+    this.cancelPart(part);
+  }
+
+  // Takes a part's prompt off its phone.
+  private cancelPart(part: SetupPart): void {
+    this.handlers.delete(part.requestId);
+    this.step((s) => cancelRequest(s, part.requestId));
+  }
+
+  private answerPart(split: SetupSplit, part: SetupPart, answer: AskQuestionAnswer | null): void {
+    if (this.form?.split !== split || !answer) return;
+    part.indexes.forEach((i, k) => {
+      split.items[i] ??= answer.answers[k];
+    });
+    part.state = part.indexes.every((i) => split.items[i]) ? "done" : "pc";
+    this.settleForm();
+  }
+
+  // Resolves the GM's pause once every question has an answer.
+  private settleForm(): void {
+    if (!this.form) return;
+    const answer = mergedAnswer(this.form.split);
+    if (!answer) {
+      this.publishForm();
+      return;
+    }
+    const { onAnswer } = this.form;
+    this.form = null;
+    this.publishForm();
+    onAnswer(answer);
+  }
+
+  private abandonForm(): void {
+    if (!this.form) return;
+    const { split, onAnswer } = this.form;
+    this.form = null;
+    for (const part of split.parts) this.handlers.delete(part.requestId);
+    onAnswer(null);
+  }
+
+  private publishForm(): void {
+    if (!this.deps.onSetupForm) return;
+    const split = this.form?.split;
+    if (!split) {
+      this.deps.onSetupForm(null);
+      return;
+    }
+    const players = this.host?.players ?? [];
+    this.deps.onSetupForm({
+      id: split.id,
+      request: split.request,
+      answered: split.items.flatMap((a, i) => (a ? [i] : [])),
+      onPhone: split.parts.filter((p) => p.state === "phone").flatMap((p) => p.indexes),
+      phones: split.parts.flatMap((part) => {
+        const player = players.find((p) => p.id === part.playerId);
+        if (part.state === "pc" || !player) return [];
+        return [
+          {
+            requestId: part.requestId,
+            name: player.name,
+            color: player.color,
+            count: part.indexes.length,
+            status:
+              part.state === "done" ? "done" : player.clientId ? "answering" : "offline",
+          } as const,
+        ];
+      }),
+    });
   }
 
   // Who a roll or question goes to: the one connected party player the GM
@@ -429,6 +616,8 @@ export class PartyRuntime {
 
   private publish(): void {
     if (this.host) this.deps.onTable(this.snapshot(this.host));
+    // A phone dropping or returning changes what the PC's form says about it.
+    if (this.form) this.publishForm();
   }
 
   private clearExpiryTimer(): void {

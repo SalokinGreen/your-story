@@ -539,8 +539,10 @@ function answer(
   if (answers.length !== questions.length) {
     return { state: s, effects: [toast(clientId, "Answer every question, or skip it.")] };
   }
+  const setup = req.request.setup === true;
   const cleaned = questions.map((q, i) => {
     const a = answers[i];
+    if (setup && a.delegated && !q.no_delegate) return { delegated: true, skipped: false };
     if (a.skipped) return { skipped: true };
     if (q.multi_select) {
       // Every ticked label the GM actually offered, once each, in option order.
@@ -560,6 +562,10 @@ function answer(
     const custom = q.allow_custom === false ? "" : cleanLine(a.customText ?? "");
     return custom ? { customText: custom, skipped: false } : { skipped: true };
   });
+  // A setup form has no Skip: it stays on the phone until it is complete.
+  if (setup && cleaned.some((a) => a.skipped)) {
+    return { state: s, effects: [toast(clientId, "Answer every question first.")] };
+  }
   return {
     state: { ...s, requests: s.requests.filter((r) => r !== req) },
     effects: [
@@ -808,6 +814,7 @@ function requestView(req: PartyRequest): PartyRequestView {
   return {
     requestId: req.requestId,
     kind: "question",
+    ...(req.request.setup ? { setup: true as const } : {}),
     questions: req.request.questions.map((q) => ({
       question: q.question,
       ...(q.intro?.trim() ? { intro: q.intro.trim() } : {}),
@@ -817,6 +824,7 @@ function requestView(req: PartyRequest): PartyRequestView {
       })),
       allowCustom: q.allow_custom !== false,
       ...(q.multi_select ? { multiSelect: true } : {}),
+      ...(req.request.setup && q.no_delegate ? { noDelegate: true as const } : {}),
     })),
   };
 }

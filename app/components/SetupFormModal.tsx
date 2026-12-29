@@ -26,6 +26,7 @@ import {
   typeAnswer,
   type SetupDraft,
 } from "../misc/setupForm";
+import type { PartySetupForm } from "../misc/party/setupSplit";
 
 interface SetupFormModalProps {
   /** A session-zero question batch (`setup: true`), or null. */
@@ -33,6 +34,10 @@ interface SetupFormModalProps {
   /** Couch players, for the tabs' colours. */
   couchPlayers?: CouchPlayer[];
   onAnswer: (answer: AskQuestionAnswer) => void;
+  /** Party mode: what of this form is on the phones. */
+  party?: PartySetupForm | null;
+  onAnswerHere?: (requestId: string) => void;
+  onDecideFor?: (requestId: string) => void;
 }
 
 const BLOCKED_LINE = 'Lines and veils need your own answer. "None" is fine.';
@@ -60,6 +65,9 @@ export default function SetupFormModal({
   request,
   couchPlayers = [],
   onAnswer,
+  party = null,
+  onAnswerHere,
+  onDecideFor,
 }: SetupFormModalProps) {
   const [draft, setDraft] = useState<SetupDraft>({});
   const [tabKey, setTabKey] = useState<string | null>(null);
@@ -104,13 +112,18 @@ export default function SetupFormModal({
   if (!request || request.questions.length === 0) return null;
 
   const { questions } = request;
-  const tabs = groupSetupTabs(questions);
-  const tab = tabs.find((t) => t.key === tabKey) ?? tabs[0];
-  const intros = setupIntros(questions, tab);
-  const count = answeredCount(questions, draft);
-  const tabDone = isTabDone(questions, draft, tab);
+  // Questions answered already, or waiting on a phone, are not asked here.
+  const hidden = new Set(party ? [...party.answered, ...party.onPhone] : []);
+  const tabs = groupSetupTabs(questions, hidden);
+  // Undefined when nothing is left for this screen: it then shows the phones.
+  const tab = tabs.find((t) => t.key === tabKey) ?? tabs.at(0);
+  const intros = tab ? setupIntros(questions, tab) : {};
+  const count = (party?.answered.length ?? 0) + answeredCount(questions, draft, hidden);
+  const tabDone = !!tab && isTabDone(questions, draft, tab);
   const stillBlocked =
-    !!blocked && !isAnswered(questions[blocked.index], draftEntry(draft, blocked.index));
+    !!blocked &&
+    !hidden.has(blocked.index) &&
+    !isAnswered(questions[blocked.index], draftEntry(draft, blocked.index));
 
   if (minimised) {
     return (
@@ -137,6 +150,7 @@ export default function SetupFormModal({
       : undefined;
 
   const handleContinue = () => {
+    if (!tab) return;
     const next = nextOpenTab(questions, draft, tabs, tab.key);
     if (next) setTabKey(next.key);
     else onAnswer(draftToAnswer(questions, draft));
@@ -146,6 +160,7 @@ export default function SetupFormModal({
     setBlocked((prev) => ({ index, n: (prev?.n ?? 0) + 1 }));
 
   const handleDecideRest = () => {
+    if (!tab) return;
     const next = decideRest(questions, draft, tab.indexes);
     setDraft(next);
     // Lines and veils stay open: show which question still needs the player.
@@ -154,7 +169,7 @@ export default function SetupFormModal({
   };
 
   const handleFinish = () => {
-    const outcome = finishForm(questions, draft);
+    const outcome = finishForm(questions, draft, hidden);
     if (outcome.blocked === null) {
       onAnswer(outcome.answer);
       return;
@@ -200,7 +215,7 @@ export default function SetupFormModal({
           </div>
           <div role="tablist" className="mt-1 flex gap-2 overflow-x-auto pb-2">
             {tabs.map((t) => {
-              const selected = t.key === tab.key;
+              const selected = t.key === tab?.key;
               const done = isTabDone(questions, draft, t);
               const color = colorOf(t.player);
               return (
@@ -227,13 +242,59 @@ export default function SetupFormModal({
           </div>
         </div>
 
+        {/* Party mode: who is answering on their phone, and who is done */}
+        {party && party.phones.length > 0 && (
+          <ul aria-label="On the phones" className="shrink-0 space-y-1 px-4 py-2 text-sm">
+            {party.phones.map((phone) => (
+              <li key={phone.requestId} className="flex flex-wrap items-center gap-2">
+                <span
+                  className="size-2.5 rounded-full"
+                  style={{ backgroundColor: phone.color }}
+                  aria-hidden="true"
+                />
+                <span className="font-semibold text-ys-text">{phone.name}</span>
+                <span className="mr-auto text-ys-muted">
+                  {phone.status === "done"
+                    ? "done"
+                    : phone.status === "offline"
+                      ? "phone disconnected, their questions are waiting"
+                      : `answering ${phone.count} on their phone`}
+                </span>
+                {phone.status === "offline" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => onAnswerHere?.(phone.requestId)}
+                      className={toggleClass(false)}
+                    >
+                      Answer here
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDecideFor?.(phone.requestId)}
+                      className={toggleClass(false)}
+                    >
+                      Decide for them
+                    </button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+
         {/* The open tab's questions */}
         <div
           ref={bodyRef}
           role="tabpanel"
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3 sm:p-4 space-y-3"
         >
-          {tab.indexes.map((i) => {
+          {!tab && (
+            <p className="py-4 text-center text-ys-muted">
+              Waiting for the answers from the phones.
+            </p>
+          )}
+          {tab?.indexes.map((i) => {
             const question = questions[i];
             const entry = draftEntry(draft, i);
             const multi = question.multi_select === true;
@@ -351,13 +412,15 @@ export default function SetupFormModal({
             </p>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={handleDecideRest}
-              className="rounded-xl border border-ys-border px-3 py-2 text-sm text-ys-muted hover:text-ys-text"
-            >
-              Decide the rest for me
-            </button>
+            {tab && (
+              <button
+                type="button"
+                onClick={handleDecideRest}
+                className="rounded-xl border border-ys-border px-3 py-2 text-sm text-ys-muted hover:text-ys-text"
+              >
+                Decide the rest for me
+              </button>
+            )}
             <button
               type="button"
               onClick={handleFinish}
@@ -365,14 +428,16 @@ export default function SetupFormModal({
             >
               Finish it for me
             </button>
-            <button
-              type="button"
-              onClick={handleContinue}
-              disabled={!tabDone}
-              className="w-full sm:w-auto sm:ml-auto rounded-xl bg-ys-text px-6 py-2 text-sm font-semibold text-ys-bg hover:opacity-90 disabled:opacity-40"
-            >
-              Continue
-            </button>
+            {tab && (
+              <button
+                type="button"
+                onClick={handleContinue}
+                disabled={!tabDone}
+                className="w-full sm:w-auto sm:ml-auto rounded-xl bg-ys-text px-6 py-2 text-sm font-semibold text-ys-bg hover:opacity-90 disabled:opacity-40"
+              >
+                Continue
+              </button>
+            )}
           </div>
         </div>
       </div>

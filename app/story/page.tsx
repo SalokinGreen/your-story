@@ -1115,6 +1115,10 @@ function StoryPageContent() {
   const answerPartyRequestHere = (requestId: string) => {
     const pending = partyPending?.find((p) => p.requestId === requestId);
     if (!pending) return;
+    if (pending.kind === "question" && (pending.request as AskQuestionRequest).setup) {
+      party.takeSetupPart(requestId);
+      return;
+    }
     partyCancelRequest(requestId);
     returnPartyRequestToDesktop(pending);
   };
@@ -4135,13 +4139,11 @@ function StoryPageContent() {
     return new Promise<AskQuestionAnswer | null>((resolve) => {
       askQuestionResolveRef.current = resolve;
       // Party mode: questions for a player on a phone go to their phone. A
-      // setup form stays on this screen: a phone takes 3 answers at most.
-      const partyId = request.setup
-        ? null
-        : party.offerQuestion(request, (answer) => resolveAskQuestion(answer));
+      // setup form is split, so this screen keeps its share of it open.
+      const partyId = party.offerQuestion(request, (answer) => resolveAskQuestion(answer));
       if (partyId) {
         partyQuestionRequestIdRef.current = partyId;
-        return;
+        if (!request.setup) return;
       }
       setAskQuestionRequest(request);
       notifyPlayerNeeded("question", request.questions[0]?.question);
@@ -5727,7 +5729,14 @@ function StoryPageContent() {
       <SetupFormModal
         request={askQuestionRequest?.setup ? askQuestionRequest : null}
         couchPlayers={storyData?.multiplayer?.couchPlayers}
-        onAnswer={resolveAskQuestion}
+        onAnswer={(answer) =>
+          party.setupForm
+            ? party.answerSetupForm(party.setupForm.id, answer)
+            : resolveAskQuestion(answer)
+        }
+        party={party.setupForm}
+        onAnswerHere={party.takeSetupPart}
+        onDecideFor={party.decideSetupPart}
       />
 
       {/* Session zero: the setup card (confirm_setup) - generation is paused

@@ -48,10 +48,14 @@ export interface AnswerItem {
   selectedLabels?: string[];
   customText?: string;
   skipped: boolean;
+  // Setup forms: "You decide".
+  delegated?: boolean;
 }
 
 // A question has at most four options, so no honest answer ticks more.
 export const PARTY_MAX_PICKS = 4;
+// A session-zero form holds up to 12 questions.
+export const PARTY_MAX_ANSWERS = 12;
 
 export type PhoneMessage =
   // First message on every connection. playerId + seatKey reclaim a seat
@@ -120,6 +124,8 @@ export type PartyRequestView =
   | {
       requestId: string;
       kind: "question";
+      // A session-zero form: "You decide" in place of "Skip".
+      setup?: true;
       questions: {
         question: string;
         // Session zero: a sentence or two shown above the options.
@@ -128,6 +134,8 @@ export type PartyRequestView =
         allowCustom: boolean;
         // Present (true) only on a multi-select question.
         multiSelect?: boolean;
+        // Setup forms: lines and veils, which only a person can answer.
+        noDelegate?: true;
       }[];
     };
 
@@ -266,7 +274,7 @@ export function parsePhoneMessage(raw: string): PhoneMessage | null {
     case "answer": {
       const requestId = str(data.requestId, ID_MAX);
       if (requestId === undefined || !Array.isArray(data.answers)) return null;
-      if (data.answers.length > 3) return null;
+      if (data.answers.length > PARTY_MAX_ANSWERS) return null;
       const answers: AnswerItem[] = [];
       for (const a of data.answers) {
         if (!isObj(a) || typeof a.skipped !== "boolean") return null;
@@ -293,6 +301,7 @@ export function parsePhoneMessage(raw: string): PhoneMessage | null {
           ...(selectedLabels ? { selectedLabels } : {}),
           customText,
           skipped: a.skipped,
+          ...(a.delegated === true ? { delegated: true } : {}),
         });
       }
       return { type: "answer", requestId, answers };

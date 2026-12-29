@@ -168,7 +168,8 @@ form that holds its next missing step.
 2. **Saved answers.** In the same pull request as step 1, never after it.
 3. **The PC's form and buttons.**
 4. **Phones.** After `claude/party-mode-pc-improvements-10ebe4` merges, because
-   it rebuilds the same phone screens (decisions 280–283).
+   it rebuilds the same phone screens (decisions 280–283). Built 2026-12-28;
+   the implementation plan records what was decided while building it.
 
 Steps 1 to 3 already help on one shared screen. Answering at the same time
 needs step 4.

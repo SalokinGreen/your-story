@@ -6,9 +6,13 @@
 import { useState } from "react";
 import type { PartySocket } from "./usePartySocket";
 import { PARTY_MAX_LINE_CHARS, type AnswerItem, type PartyRequestView } from "../misc/party/protocol";
+import { NONE_ANSWER, offersNone } from "../misc/setupForm";
 import TextRow from "./TextRow";
 import { useVoiceClip } from "./VoiceInput";
-import { primaryButton, secondaryButton, tile } from "./phoneStyles";
+import { label, pill, primaryButton, secondaryButton, tile } from "./phoneStyles";
+
+const choicePill = (on: boolean) =>
+  `${pill} ${on ? "bg-ys-accent text-ys-on-accent" : "bg-ys-surface text-ys-text active:bg-ys-surface-2"}`;
 
 export default function RequestCard({
   sendClip,
@@ -83,13 +87,27 @@ function QuestionCard({
   const [answers, setAnswers] = useState<AnswerItem[]>(() =>
     request.questions.map(() => ({ skipped: false })),
   );
+  const setup = request.setup === true;
   const set = (index: number, answer: AnswerItem) =>
     setAnswers((prev) => prev.map((a, i) => (i === index ? answer : a)));
-  // A question is answered once it has a pick, some text, or is skipped.
-  const complete = answers.every(
-    (a) =>
-      a.skipped || a.selectedLabel || (a.selectedLabels?.length ?? 0) > 0 || a.customText?.trim(),
-  );
+  // A question is answered once it has a pick, some text, or is skipped (in a
+  // setup form: left to the GM).
+  const isAnswered = (a: AnswerItem) =>
+    !!(
+      a.skipped ||
+      a.delegated ||
+      a.selectedLabel ||
+      (a.selectedLabels?.length ?? 0) > 0 ||
+      a.customText?.trim()
+    );
+  const count = answers.filter(isAnswered).length;
+  const complete = count === answers.length;
+  const decideRest = () =>
+    setAnswers((prev) =>
+      prev.map((a, i) =>
+        isAnswered(a) || request.questions[i].noDelegate ? a : { delegated: true, skipped: false },
+      ),
+    );
   // A multi-select question ticks and unticks; typing keeps the ticks.
   const toggle = (index: number, label: string) =>
     setAnswers((prev) =>
@@ -99,12 +117,19 @@ function QuestionCard({
         const next = current.includes(label)
           ? current.filter((l) => l !== label)
           : [...current, label];
-        return { selectedLabels: next, customText: a.customText, skipped: false };
+        // A one-tap "None" cannot sit beside a pick.
+        const text = request.questions[i].noDelegate && a.customText === NONE_ANSWER ? undefined : a.customText;
+        return { selectedLabels: next, customText: text, skipped: false };
       }),
     );
 
   return (
     <section className="space-y-6" aria-label="The GM asks you a question">
+      {setup && (
+        <p role="status" className={label}>
+          Your setup: {count} of {answers.length} answered
+        </p>
+      )}
       {request.questions.map((q, i) => (
         <div key={i} className="space-y-2">
           <h2 className="text-xl font-semibold leading-snug">{q.question}</h2>
@@ -152,16 +177,53 @@ function QuestionCard({
               }
             />
           )}
-          <button
-            type="button"
-            aria-pressed={answers[i].skipped}
-            className="min-h-11 px-1 text-sm text-ys-muted underline"
-            onClick={() => set(i, { skipped: true })}
-          >
-            {answers[i].skipped ? "Skipped" : "Skip this one"}
-          </button>
+          {setup ? (
+            <div className="flex gap-2">
+              {offersNone({ question: q.question, options: q.options, no_delegate: q.noDelegate }) && (
+                <button
+                  type="button"
+                  aria-pressed={answers[i].customText === NONE_ANSWER}
+                  className={choicePill(answers[i].customText === NONE_ANSWER)}
+                  onClick={() =>
+                    set(i, {
+                      ...(answers[i].customText === NONE_ANSWER ? {} : { customText: NONE_ANSWER }),
+                      skipped: false,
+                    })
+                  }
+                >
+                  {NONE_ANSWER}
+                </button>
+              )}
+              {!q.noDelegate && (
+                <button
+                  type="button"
+                  aria-pressed={!!answers[i].delegated}
+                  className={choicePill(!!answers[i].delegated)}
+                  onClick={() =>
+                    set(i, answers[i].delegated ? { skipped: false } : { delegated: true, skipped: false })
+                  }
+                >
+                  You decide
+                </button>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              aria-pressed={answers[i].skipped}
+              className="min-h-11 px-1 text-sm text-ys-muted underline"
+              onClick={() => set(i, { skipped: true })}
+            >
+              {answers[i].skipped ? "Skipped" : "Skip this one"}
+            </button>
+          )}
         </div>
       ))}
+      {setup && !complete && (
+        <button type="button" className={`${secondaryButton} w-full`} onClick={decideRest}>
+          Decide the rest for me
+        </button>
+      )}
       <button
         type="button"
         className={primaryButton}
