@@ -35,6 +35,11 @@ export interface SceneState {
   startedAtPart: number;
   /** The part count when time last moved (the time reminder, slice W2). */
   timeMovedAtPart?: number;
+  /**
+   * GM only: the Memory Keeper moved the place after the hidden people and facts
+   * were set. Cleared by the GM's next scene write.
+   */
+  placeMovedSinceWrite?: boolean;
   /** Goes up on every GM write, so a late patch can see it is stale. */
   rev: number;
 }
@@ -56,7 +61,6 @@ const LABEL_CHARS = 80;
 const FACT_CHARS = 100;
 const QUESTION_CHARS = 160;
 const IN_PLAY_MAX = 5;
-const PRESENT_MAX = 12;
 const HIDDEN_MAX = 8;
 
 export function emptyScene(startedAtPart: number): SceneState {
@@ -102,14 +106,14 @@ export function sceneTimeRequest(args: SceneArgs): { request?: TimeRequest; gmNo
 }
 
 /** The unrevealed secret's title or key phrase that `text` holds, if any. */
-function secretIn(story: StoryData, text: string): boolean {
+export function secretIn(story: StoryData, text: string): boolean {
   return (story.campaign?.secrets ?? [])
     .filter((s) => !s.revealed)
     .flatMap((s) => [s.title, ...(s.keyPhrases ?? [])])
     .some((x) => x?.trim() && hasWholeWord(text, x.trim(), "i"));
 }
 
-const isGone = (npc: NPC): boolean => npc.status === "dead" || npc.status === "departed";
+export const isGone = (npc: NPC): boolean => npc.status === "dead" || npc.status === "departed";
 
 const bare = (word: string): string => word.replace(/['’]s$/i, "").toLowerCase();
 
@@ -167,7 +171,7 @@ function isCountedGroup(all: readonly string[]): boolean {
 }
 
 /** The NPC an entry means: by name, or a name with only a title or role around it. */
-function npcFor(entry: string, npcs: readonly NPC[]): NPC | undefined {
+export function npcFor(entry: string, npcs: readonly NPC[]): NPC | undefined {
   const head = entry.split(/[,(]/)[0].trim();
   const direct = findNpcByName(entry, npcs) ?? findNpcByName(head, npcs);
   if (direct) return direct;
@@ -196,14 +200,40 @@ function unknownNames(label: string, isKnown: (name: string) => boolean): string
     .filter((w) => !isKnown(w));
 }
 
-/** The player's own characters, who are always there and never listed. */
-function isPlayerEntry(story: StoryData, entry: string): boolean {
-  const names = [story.player_name, ...(story.multiplayer?.couchPlayers ?? []).map((c) => c.name)];
-  const wanted = entry.toLowerCase();
-  return wanted === "you" || names.some((n) => n?.trim().toLowerCase() === wanted);
+/** Words for the players themselves. */
+const PLAYER_WORDS: ReadonlySet<string> = new Set([
+  "you", "the player", "player", "players", "your character", "the party",
+]);
+
+/**
+ * The players' characters by name: the story's player, couch and party seats and
+ * "Character: <name>" sheets. An NPC's name is never one of them.
+ */
+export function playerNames(story: Pick<StoryData, "player_name" | "multiplayer" | "lore" | "npcs">): string[] {
+  const sheets = (story.lore ?? [])
+    .filter((n) => n.type === "character_sheet")
+    .map((n) => /^\s*character:\s*(.+?)\s*$/i.exec(n.title ?? "")?.[1]);
+  const all = [story.player_name, ...(story.multiplayer?.couchPlayers ?? []).map((c) => c.name), ...sheets];
+  const out = new Map<string, string>();
+  for (const raw of all) {
+    const name = raw?.trim();
+    if (name && !findNpcByName(name, story.npcs ?? [])) out.set(name.toLowerCase(), name);
+  }
+  return [...out.values()];
 }
 
-function resolvePeople(
+/** The player's own characters, who are always there and never listed. */
+function isPlayerEntry(story: StoryData, entry: string): boolean {
+  const wanted = entry.toLowerCase().replace(/[.!]+$/, "");
+  if (PLAYER_WORDS.has(wanted)) return true;
+  const names = playerNames(story);
+  if (names.some((n) => n.toLowerCase() === wanted)) return true;
+  // "Ayla" for Ayla Reed, unless an NPC goes by it.
+  if (wanted.length < 3 || isCommonWord(wanted) || findNpcByName(entry, story.npcs ?? [])) return false;
+  return names.some((n) => words(n).some((w) => w.toLowerCase() === wanted));
+}
+
+export function resolvePeople(
   story: StoryData,
   entries: readonly string[],
   visible: boolean,
@@ -237,15 +267,22 @@ function resolvePeople(
   return { people: people.slice(0, visible ? PRESENT_MAX : HIDDEN_MAX), refused, secret };
 }
 
-const placeKey = (s: string): string => s.toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
+export const placeKey = (s: string): string => s.toLowerCase().replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
 
-const samePerson = (a: ScenePerson, b: ScenePerson): boolean =>
+export const samePerson = (a: ScenePerson, b: ScenePerson): boolean =>
   a.npcId ? a.npcId === b.npcId : a.label?.toLowerCase() === b.label?.toLowerCase();
+
+/** "Salt Quay (day 3, evening)", or "" with neither a place nor a time. */
+export function lastSeenText(scene: Pick<SceneState, "place" | "time">): string {
+  const when = scene.time ? formatTime(scene.time).replace(/^Day/, "day") : "";
+  return scene.place ? (when ? `${scene.place} (${when})` : scene.place) : when;
+}
+
+export const PRESENT_MAX = 12;
 
 /** "Salt Quay (day 3, evening)" on everyone who was visibly there. */
 function stampLastSeen(story: StoryData, scene: SceneState): void {
-  const when = scene.time ? formatTime(scene.time).replace(/^Day/, "day") : "";
-  const seen = scene.place ? (when ? `${scene.place} (${when})` : scene.place) : when;
+  const seen = lastSeenText(scene);
   if (!seen) return;
   const ids = new Set(scene.present.map((p) => p.npcId));
   for (const npc of story.npcs ?? []) if (ids.has(npc.id)) npc.lastSeen = seen;
@@ -271,6 +308,7 @@ export function applySceneArgs(
   if (before && !same) stampLastSeen(story, before);
 
   const scene: SceneState = { ...(before ?? emptyScene(parts)) };
+  delete scene.placeMovedSinceWrite;
   scene.present = [...(scene.present ?? [])];
   scene.hidden = [...(scene.hidden ?? [])];
   scene.inPlay = [...(scene.inPlay ?? [])];
@@ -386,6 +424,9 @@ export function sceneSecretLines(story: SceneStory): string[] {
   const hidden = namesOf(scene.hidden, story.npcs);
   if (hidden.length) out.push(`Hidden from the player: ${hidden.join("; ")}`);
   if (scene.inPlay?.length) out.push(`In play: ${scene.inPlay.join("; ")}`);
+  if (scene.placeMovedSinceWrite && (hidden.length || scene.inPlay?.length)) {
+    out.push("(Hidden and in play were set before the place changed; update with same_scene.)");
+  }
   if (scene.question) out.push(`Question: ${scene.question}`);
   return out;
 }

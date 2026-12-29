@@ -15,6 +15,8 @@ import { escapeRegExp } from "../compaction";
 import { findRepeatedPhrases } from "../storyProgressObserver";
 import type { StoryData, StoryLore } from "../structs";
 import { createNameChecker } from "../names/accept";
+import { formatTime, stepsOf } from "../scene/time";
+import { timeSkipIn } from "../tripwires";
 import { isRoleLabel } from "../names/roleWords";
 import type { BuiltinSystem } from "../systems/types";
 import { collectTurnFacts } from "./facts";
@@ -55,6 +57,20 @@ export interface Rung1Turn {
   facts?: Fact[];
   /** The story's parts before this turn, for the pacing checks. */
   priorParts?: readonly PriorPartView[];
+  /**
+   * The part count the calendar must have moved past to count as moved this
+   * turn or the one before (`timeBoundaryOf`). Omitted: no time reminder.
+   */
+  timeBoundary?: number;
+  /**
+   * The turn's whole GM prose, what a pause already released included, for the
+   * time reminder alone. Omitted: `prose`.
+   */
+  fullProse?: string;
+  /** The previous turn's reply: a skip already there is not reminded of again. */
+  previousProse?: string;
+  /** The players' character names (the time reminder). */
+  playerNames?: readonly string[];
   /** Couch or party players, when there are two or more. */
   players?: readonly { id: string; name: string; aliases?: readonly string[] }[];
   /** The story and the turn's name state, for the unrolled-name flag (R2). Omitted: no flag. */
@@ -368,6 +384,46 @@ function unrolledNameHits(turn: Rung1Turn): Rung1Hit[] {
   ];
 }
 
+/**
+ * Where the previous turn began, from the parts as this turn found them (the
+ * player's line in, no reply yet): just past the reply before the last one. A
+ * turn is everything after a reply, so several player parts count as one turn.
+ * The calendar moved in this turn or the previous one when `timeMovedAtPart`
+ * (the part count at the move) is greater than this.
+ */
+export function timeBoundaryOf(parts: ReadonlyArray<{ user?: boolean }>): number {
+  let replies = 0;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    if (!parts[i].user && ++replies === 2) return i + 1;
+  }
+  return 0;
+}
+
+function timeSkipHit(turn: Rung1Turn): Rung1Hit[] {
+  const before = turn.storyBefore.sceneState?.time;
+  const scene = turn.storyAfter.sceneState;
+  if (turn.timeBoundary === undefined || !before || !scene?.time) return [];
+  if (stepsOf(scene.time) !== stepsOf(before)) return [];
+  if (scene.timeMovedAtPart !== undefined && scene.timeMovedAtPart > turn.timeBoundary) return [];
+  const reading = { part: scene.time.part, names: turn.playerNames };
+  // The calendar did not move for the previous reply's skip either, so the GM
+  // was reminded and left it, or could not be: once is enough.
+  if (timeSkipIn(turn.previousProse ?? "", reading)) return [];
+  const sentence = timeSkipIn(turn.fullProse ?? turn.prose, reading);
+  if (!sentence) return [];
+  const span = sentence.replace(/\s+/g, " ").slice(0, 160);
+  return [
+    {
+      check: "time_skip",
+      verified: true,
+      evidence: `The prose skips time and the calendar has not moved: ${span}`,
+      factIds: [],
+      replacesProse: false,
+      reask: `The prose you have written this turn skips time ("${span}"), but the calendar still reads ${formatTime(scene.time)}. If that time passed, call increment_scene with same_scene: true and until (the part of day it is now) or days (how many days went by). Do not rewrite or repeat the prose: it stands as written. If no time passed, reply with just "ok".`,
+    },
+  ];
+}
+
 /** Runs every rung-1 check on a turn. Never throws on a missing part of the story. */
 export function runRung1(turn: Rung1Turn): Rung1Hit[] {
   const facts = turn.facts ?? collectTurnFacts(turn.storyBefore, turn.storyAfter, turn.results);
@@ -380,6 +436,7 @@ export function runRung1(turn: Rung1Turn): Rung1Hit[] {
     ...spotlightHit(turn),
     ...repeatedPhraseHit(turn),
     ...unrolledNameHits(turn),
+    ...timeSkipHit(turn),
   ];
 }
 
@@ -392,7 +449,11 @@ export interface Reask {
 }
 
 export function buildReask(hits: readonly Rung1Hit[]): Reask | null {
-  const fixable = hits.filter((h) => h.verified && h.reask);
+  const all = hits.filter((h) => h.verified && h.reask);
+  // The time reminder gives way: it says to leave the prose alone, which a
+  // line's re-ask contradicts, and the one re-ask belongs to the graver fault.
+  const graver = all.filter((h) => h.check !== "time_skip");
+  const fixable = graver.length > 0 ? graver : all;
   if (fixable.length === 0) return null;
   return {
     message: fixable.map((h) => h.reask as string).join("\n\n"),

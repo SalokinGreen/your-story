@@ -156,6 +156,7 @@ const RUNG1_CHECKS: ReadonlySet<string> = new Set<Rung1Check>([
   "line",
   "secret_phrase",
   "pacing_clock",
+  "time_skip",
   "pacing_spotlight",
   "repeated_phrase",
   "unrolled_name",

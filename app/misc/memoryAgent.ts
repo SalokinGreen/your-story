@@ -25,6 +25,8 @@
  */
 
 import { StoryData } from "./structs";
+import { logger } from "./logger";
+import { resolveUpkeep, upkeepContext, type SceneUpkeep } from "./scene/upkeep";
 import { countNameMentions } from "./compaction";
 import { SideCallCostContext } from "./turnCost";
 import { callSideModel, ProviderKeys } from "./sideModelCall";
@@ -32,7 +34,7 @@ import { callSideModel, ProviderKeys } from "./sideModelCall";
 // Mirrors the guidance the GM's own add_memory tool used to carry
 // (toolSchemas.ts) - kept in sync in spirit, not literally imported, since
 // this is now a standalone prompt rather than a tool description.
-const SYSTEM_PROMPT = `You are the memory-curation layer for an interactive story's AI game master. Read one completed turn (the player's action and the GM's narration) and decide what, if anything, is worth persisting as a long-term memory fact.
+const MEMORY_RULES = `You are the memory-curation layer for an interactive story's AI game master. Read one completed turn (the player's action and the GM's narration) and decide what, if anything, is worth persisting as a long-term memory fact.
 
 Only extract SHORT, ACTIONABLE facts that might matter later:
 - Promises/debts ("Owes the blacksmith 50 gold")
@@ -41,10 +43,24 @@ Only extract SHORT, ACTIONABLE facts that might matter later:
 - Quick facts ("The mayor's daughter is kidnapped")
 - Plot clues ("The killer has a limp")
 
-NEVER extract atmosphere, physical descriptions, or story summaries - only facts that will matter mechanically or narratively later. Most turns produce ZERO memories - that is normal and expected, not a failure. Each entry must be 1-2 sentences MAX. Rate each entry's importance 0-10 - higher only for facts that will clearly matter later (a debt, a deadline, a betrayal); most facts are mid-importance.
+NEVER extract atmosphere, physical descriptions, or story summaries - only facts that will matter mechanically or narratively later. Most turns produce ZERO memories - that is normal and expected, not a failure. Each entry must be 1-2 sentences MAX. Rate each entry's importance 0-10 - higher only for facts that will clearly matter later (a debt, a deadline, a betrayal); most facts are mid-importance.`;
+
+const SYSTEM_PROMPT = `${MEMORY_RULES}
 
 Respond with ONLY a JSON array, no other text. Return an empty array if nothing is worth remembering:
 [{"content": "...", "importance": 7}, ...]`;
+
+/** For a story with a scene record: the same call also reports who came and went. */
+const SCENE_SYSTEM_PROMPT = `${MEMORY_RULES}
+
+You also keep the scene record: who is here and where, as the player sees it. Report only changes this turn's narration states:
+- "arrived": people now in the scene who are not in the record. Use a known name when it is that person, else a short description ("two customs men"). Never include the player's own character.
+- "left": people in the record who are no longer there.
+- "place": the new place's short name if the scene moved somewhere else, else null.
+Someone only mentioned, remembered or talked about has not arrived. When unsure, report no change.
+
+Respond with ONLY a JSON object, no other text. "memories" is empty if nothing is worth remembering:
+{"memories": [{"content": "...", "importance": 7}], "scene": {"arrived": [], "left": [], "place": null}}`;
 
 const MAX_ENTRIES_PER_TURN = 3;
 
@@ -61,6 +77,8 @@ export interface MemoryAgentApiOptions
 export interface MemoryAgentResult {
   ran: boolean;
   entriesAdded: number;
+  /** Scene changes to patch onto the current story (never written here). */
+  scene?: SceneUpkeep & { rev: number };
 }
 
 interface CandidateMemory {
@@ -68,41 +86,93 @@ interface CandidateMemory {
   importance?: number;
 }
 
-/** Strips a ```json ... ``` fence if present and parses the first [...] array. */
-function extractCandidates(content: string): CandidateMemory[] {
-  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  const candidate = fenced ? fenced[1] : content;
-  const arrayMatch = candidate.match(/\[[\s\S]*\]/);
-  if (!arrayMatch) return [];
+function toCandidates(parsed: unknown): CandidateMemory[] {
+  if (!Array.isArray(parsed)) return [];
+  return parsed
+    .filter(
+      (e): e is CandidateMemory =>
+        !!e && typeof e.content === "string" && e.content.trim().length > 0
+    )
+    .map((e) => ({
+      content: e.content.trim(),
+      importance:
+        typeof e.importance === "number" && !isNaN(e.importance)
+          ? Math.max(0, Math.min(10, e.importance))
+          : undefined,
+    }));
+}
 
+/** Strips a ```json ... ``` fence if present. */
+function unfenced(content: string): string {
+  const fenced = content.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  return fenced ? fenced[1] : content;
+}
+
+function tryParse(text: string): unknown {
   try {
-    const parsed = JSON.parse(arrayMatch[0]);
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (e): e is CandidateMemory =>
-          !!e && typeof e.content === "string" && e.content.trim().length > 0
-      )
-      .map((e) => ({
-        content: e.content.trim(),
-        importance:
-          typeof e.importance === "number" && !isNaN(e.importance)
-            ? Math.max(0, Math.min(10, e.importance))
-            : undefined,
-      }));
+    return JSON.parse(text);
   } catch {
-    return [];
+    return undefined;
   }
+}
+
+/** Parses the first [...] array. */
+function extractCandidates(content: string): CandidateMemory[] {
+  const arrayMatch = unfenced(content).match(/\[[\s\S]*\]/);
+  return arrayMatch ? toCandidates(tryParse(arrayMatch[0])) : [];
+}
+
+/** The balanced [...] that follows "memories", for an object that will not parse. */
+function memoriesArrayIn(text: string): unknown {
+  const head = /"memories"\s*:\s*\[/.exec(text);
+  if (!head) return undefined;
+  const start = head.index + head[0].length - 1;
+  let depth = 0;
+  let quoted = false;
+  for (let i = start; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === "\\") i++;
+      else if (c === '"') quoted = false;
+    } else if (c === '"') quoted = true;
+    else if (c === "[") depth++;
+    else if (c === "]" && --depth === 0) return tryParse(text.slice(start, i + 1));
+  }
+  return undefined;
+}
+
+/**
+ * The reply when a scene was asked for: the object, or still a bare array. A
+ * broken or missing `scene` never loses the memories.
+ */
+function extractReply(content: string): { memories: CandidateMemory[]; scene?: unknown } {
+  const text = unfenced(content);
+  const open = text.indexOf("{");
+  const bracket = text.indexOf("[");
+  if (open < 0 || (bracket >= 0 && bracket < open)) {
+    const memories = extractCandidates(content);
+    if (memories.length > 0 || open < 0) return { memories };
+  }
+  const parsed = tryParse(text.slice(open, text.lastIndexOf("}") + 1)) as
+    | { memories?: unknown; scene?: unknown }
+    | undefined;
+  if (parsed && typeof parsed === "object") {
+    return { memories: toCandidates(parsed.memories), scene: parsed.scene };
+  }
+  return { memories: toCandidates(memoriesArrayIn(text)) };
 }
 
 async function callMemoryAgentApi(
   narration: string,
   playerChoice: string,
-  apiOptions: MemoryAgentApiOptions
-): Promise<CandidateMemory[] | null> {
-  const user = `Player's action:\n"""\n${
+  apiOptions: MemoryAgentApiOptions,
+  /** The public scene (upkeep.ts), or null for a story with no scene record. */
+  scene: string | null
+): Promise<{ memories: CandidateMemory[]; scene?: unknown } | null> {
+  const turn = `Player's action:\n"""\n${
     playerChoice.trim() || "(none - opening scene)"
   }\n"""\n\nGM's narration:\n"""\n${narration.trim()}\n"""`;
+  const user = scene === null ? turn : `${turn}\n\n${scene}`;
 
   try {
     const result = await callSideModel({
@@ -110,11 +180,11 @@ async function callMemoryAgentApi(
       label: "Memory Keeper",
       model: apiOptions.model,
       messages: [
-        { role: "system", content: SYSTEM_PROMPT },
+        { role: "system", content: scene === null ? SYSTEM_PROMPT : SCENE_SYSTEM_PROMPT },
         { role: "user", content: user },
       ],
       keys: apiOptions,
-      maxTokens: 300,
+      maxTokens: scene === null ? 300 : 400,
       temperature: 0.3,
       reasoningEffort: apiOptions.reasoningEffort,
       abortSignal: apiOptions.abortSignal,
@@ -123,9 +193,9 @@ async function callMemoryAgentApi(
     if (!result.ok) return null;
 
     const content = (result.data.content || "").trim();
-    if (!content) return [];
+    if (!content) return { memories: [] };
 
-    return extractCandidates(content);
+    return scene === null ? { memories: extractCandidates(content) } : extractReply(content);
   } catch {
     return null;
   }
@@ -165,13 +235,40 @@ export async function runMemoryAgent(
   storyData: StoryData,
   narration: string,
   playerChoice: string,
-  apiOptions: MemoryAgentApiOptions
+  apiOptions: MemoryAgentApiOptions,
+  /**
+   * The story as this turn left it, without the turn's own reply (whose names
+   * would otherwise prove themselves). Passed by a caller whose `storyData` a
+   * later turn may change while this one waits.
+   */
+  turnView: StoryData = storyData
 ): Promise<MemoryAgentResult> {
   if (!narration.trim()) return { ran: false, entriesAdded: 0 };
 
-  const candidates = await callMemoryAgentApi(narration, playerChoice, apiOptions);
-  if (candidates === null) return { ran: false, entriesAdded: 0 };
-  if (candidates.length === 0) return { ran: true, entriesAdded: 0 };
+  // Read before the call: the day and the scene of the turn this is about.
+  const record = turnView.sceneState;
+  const day = record?.time?.day;
+  const reply = await callMemoryAgentApi(
+    narration,
+    playerChoice,
+    apiOptions,
+    record ? upkeepContext(turnView) : null
+  );
+  if (reply === null) return { ran: false, entriesAdded: 0 };
+
+  let scene: MemoryAgentResult["scene"];
+  if (record) {
+    try {
+      const upkeep = resolveUpkeep(turnView, reply.scene);
+      if (upkeep) scene = { ...upkeep, rev: record.rev };
+    } catch (error) {
+      logger.action("Scene upkeep failed, skipping", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+  const candidates = reply.memories;
+  if (candidates.length === 0) return { ran: true, entriesAdded: 0, ...(scene && { scene }) };
 
   if (!storyData.memory) storyData.memory = [];
   const sceneIndex = storyData.scene.parts.length;
@@ -186,9 +283,10 @@ export async function runMemoryAgent(
       sceneIndex,
       entityIds: computeEntityIds(storyData, candidate.content),
       importance: candidate.importance,
+      ...(day !== undefined && { day }),
     });
     entriesAdded++;
   }
 
-  return { ran: true, entriesAdded };
+  return { ran: true, entriesAdded, ...(scene && { scene }) };
 }

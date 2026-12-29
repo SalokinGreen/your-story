@@ -169,6 +169,16 @@ question the scene will settle. The GM writes it with `increment_scene`; with
 forward, through `increment_scene`, a Fantastic Realms rest (by realm) and
 Blood & Bone's `end_session` (to dawn). The day number changes at dawn.
 
+Two things keep the record true when the GM forgets. After each turn the Memory
+Keeper, on the same side call that writes memories, reports who arrived, who
+left and whether the place changed; it sees and changes only what the player
+can see, never the time, and its report is dropped if the turn was undone or
+the GM has written the scene since. And if the GM's prose skips time ("Hours
+later, ...") while the calendar moved neither that turn nor the one before, the
+GM gets one reminder, which it may decline, and is not reminded again on the
+next turn. If the Keeper moves the place, the hidden people and facts set before
+stay, marked for the GM to update. Memories record their day.
+
 ## Rolling behind the screen
 
 `gm_roll` is `formula_roll` for checks the player must not know happened.

@@ -20,6 +20,7 @@ import {
   NPCStatus,
   NPCAttitude,
   getMemoryContent,
+  MemoryEntry,
   MAX_PENDING_RANDOM_EVENTS,
   PendingRandomEvent,
   LoreVisibility,
@@ -1848,6 +1849,8 @@ export async function executeGMTools(
             ...(modified.sceneState ?? emptyScene(parts)),
             time: moved.time,
             timeMovedAtPart: parts,
+            // A GM write: a Keeper patch from before it is stale.
+            rev: (modified.sceneState?.rev ?? 0) + 1,
           };
           const line = before
             ? `[Time: ${formatTime(before)} → ${formatTime(moved.time)}]`
@@ -4604,6 +4607,9 @@ async function executeSearchMemory(
     .filter((m) => m.hits > 0)
     .sort((a, b) => b.hits - a.hits || b.index - a.index);
   const matches = ranked.slice(0, limit).map((m) => m.content);
+  // " (day 3)" for an entry that knows its in-world day; nothing for the rest.
+  const dayOf = (entry: string | MemoryEntry | undefined): string =>
+    typeof entry === "object" && typeof entry.day === "number" ? ` (day ${entry.day})` : "";
 
   // Build context for the GM
   let contextForStory = `[Search Memory: ${patterns.join(", ")}]`;
@@ -4624,7 +4630,8 @@ async function executeSearchMemory(
         semanticMatches.length === 1 ? "memory" : "memories"
       }]`;
       for (let i = 0; i < semanticMatches.length; i++) {
-        contextForStory += `\n\n**Related memory ${i + 1}:** ${semanticMatches[i].content}`;
+        const source = memoryEntries.find((m) => getMemoryContent(m) === semanticMatches[i].content);
+        contextForStory += `\n\n**Related memory ${i + 1}:** ${semanticMatches[i].content}${dayOf(source)}`;
       }
       return {
         toolName: "search_memory",
@@ -4652,7 +4659,7 @@ async function executeSearchMemory(
       ranked.length > matches.length ? ` of ${ranked.length}` : ""
     }, best match first, then newest first]`;
     for (let i = 0; i < matches.length; i++) {
-      contextForStory += `\n\n**Memory ${i + 1}:** ${matches[i]}`;
+      contextForStory += `\n\n**Memory ${i + 1}:** ${matches[i]}${dayOf(memoryEntries[ranked[i].index])}`;
     }
   }
 

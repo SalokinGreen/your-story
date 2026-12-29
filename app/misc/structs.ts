@@ -178,6 +178,7 @@ export interface MemoryEntry {
   sceneIndex?: number; // storyData.scene.parts.length at creation, for recency ranking
   entityIds?: string[]; // Names of NPCs/threads mentioned in content, for entity-relevance ranking
   importance?: number; // 0-10, optionally self-rated by the GM at creation time (Generative-Agents-style significance signal)
+  day?: number; // In-world day of the turn this is about (scene/time.ts), when the story has a calendar
   isReflection?: boolean; // True if this entry is a synthesized higher-level insight (see reflection.ts) rather than a directly-observed memory
 }
 

@@ -18,6 +18,7 @@
 // Nothing here ever saves, or returns, a captured whole-story object.
 
 import { hashNotes } from "./campaignPlan";
+import { applyUpkeep, type SceneUpkeep } from "./scene/upkeep";
 import type {
   MemoryEntry,
   ObserverFlag,
@@ -100,6 +101,11 @@ export interface BackgroundLayersDelta {
     ScenePart,
     "storyProgressNote" | "repetitionNote" | "knowledgeNote"
   >;
+  /**
+   * Who the Memory Keeper saw arrive and leave, with the scene's `rev` as it
+   * read it. Dropped once the GM has written the scene since.
+   */
+  scene?: SceneUpkeep & { rev: number };
 }
 
 function memoryKey(entry: MemoryEntry | string): string {
@@ -113,7 +119,8 @@ export function isEmptyLayersDelta(delta: BackgroundLayersDelta): boolean {
     delta.newMemory.length === 0 &&
     delta.directorAssistant === undefined &&
     delta.turnsSinceStoryProgressCheck === undefined &&
-    !delta.partNotes
+    !delta.partNotes &&
+    !delta.scene
   );
 }
 
@@ -143,6 +150,9 @@ export function applyBackgroundLayersDelta(
       ...next,
       turnsSinceStoryProgressCheck: delta.turnsSinceStoryProgressCheck,
     };
+  }
+  if (delta.scene && delta.partId && next.sceneState?.rev === delta.scene.rev) {
+    next = applyUpkeep(next, delta.scene);
   }
   if (delta.partNotes) {
     const index = findPartIndexById(next, delta.partId);
