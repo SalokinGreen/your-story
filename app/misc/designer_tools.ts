@@ -477,7 +477,7 @@ export const write_campaign: ToolDefinition = {
       data: {
         type: "object",
         description:
-          "The part's fields. style {style: sandbox|adventure_path|mystery|horror|episodic|slice_of_life|solo}; pitch {premise, tone[]}; safety {lines[{text, keywords}], veils[...]}; faction {name, goal, methods?, clockId?}; front {name, doom, dangers[{name, impulse}], portents[], stakes[], clockId?}; clock {name, segments 4|6|8, triggers[miss|scene|rest|session|manual], link?{kind, id}, onFill?, visible?}; person {npcId, want?, secret?, voice?}; secret {title, truth, keyPhrases[], clues[{text, where?}]} (three clues); location {name, features[], npcIds[]}; beat {title, summary} (adventure_path only); end_state {text}.",
+          "The part's fields. style {style: sandbox|adventure_path|mystery|horror|episodic|slice_of_life|solo}; pitch {premise, tone[]}; safety {lines[{text, keywords}], veils[...]}; faction {name, goal, methods?, clockId?}; front {name, doom, dangers[{name, impulse}], portents[], stakes[], clockId?}; clock {name, segments 4|6|8, triggers[miss|scene|rest|session|manual|day|world], everyDays? (1-365, needed with day), link?{kind, id} (world needs a front or faction), onFill?, visible?}; person {npcId, want?, secret?, voice?}; secret {title, truth, keyPhrases[], clues[{text, where?}]} (three clues); location {name, features[], npcIds[]}; beat {title, summary} (adventure_path only); end_state {text}.",
       },
     },
     required: ["action", "part"],

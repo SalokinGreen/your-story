@@ -344,6 +344,8 @@ export async function buildCondensedStorySeed(
   // are spent (full or cancelled); a migrated clock still running is live
   // campaign state and is carried, like the record's other parts.
   if (seed.campaign) {
+    // The copy counts its GM turns afresh, so no warning is carried as shown.
+    for (const c of seed.campaign.clocks) delete c.announcedTurn;
     seed.campaign = {
       ...seed.campaign,
       clocks: seed.campaign.clocks.filter(
@@ -364,6 +366,9 @@ export async function buildCondensedStorySeed(
   seed.combatState = undefined;
   seed.reasoningTierState = undefined;
   seed.pendingRandomEvents = [];
+  // Signs waiting in the old story go too; a clock left one step short warns
+  // again on its next off-screen tick.
+  delete seed.worldState;
   seed.pendingDirectorMoves = [];
   if (seed.agmtState) {
     seed.agmtState = {

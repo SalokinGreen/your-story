@@ -227,7 +227,9 @@ function pacingClockHit(turn: Rung1Turn, facts: Fact[]): Rung1Hit[] {
       !c.paused &&
       c.filled < c.segments &&
       !c.migratedFromTimerId &&
-      c.triggers.some((t) => t !== "manual"),
+      // Day and world clocks move with the calendar, not with play: a long
+      // evening is no reason to nag.
+      c.triggers.some((t) => t !== "manual" && t !== "day" && t !== "world"),
   );
   if (clocks.length === 0 || !turn.priorParts) return [];
   const movedNow = turn.results.some(

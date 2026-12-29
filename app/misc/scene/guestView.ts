@@ -3,10 +3,19 @@
  * it is rebuilt from the public projection, never by deleting fields, so a
  * field added to the record later is hidden by default.
  */
+import type { WorldState } from "../campaign/types";
 import type { NPC } from "../structs";
 import { publicScene, type SceneState } from "./state";
 
-export function withGuestScene<T extends { sceneState?: SceneState; npcs?: NPC[] }>(story: T): T {
+export function withGuestScene<T extends { sceneState?: SceneState; npcs?: NPC[]; worldState?: WorldState }>(
+  full: T,
+): T {
+  // The off-screen signs are the GM's alone, record or no record.
+  let story = full;
+  if (full.worldState) {
+    story = { ...full };
+    delete story.worldState;
+  }
   const record = story.sceneState;
   if (!record) return story;
   const view = publicScene(story);

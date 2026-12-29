@@ -28,7 +28,7 @@ export const CAMPAIGN_STYLES: readonly CampaignStyle[] = [
   "solo",
 ];
 
-export type ClockTrigger = "miss" | "scene" | "rest" | "session" | "manual";
+export type ClockTrigger = "miss" | "scene" | "rest" | "session" | "manual" | "day" | "world";
 
 export const CLOCK_TRIGGERS: readonly ClockTrigger[] = [
   "miss",
@@ -36,6 +36,8 @@ export const CLOCK_TRIGGERS: readonly ClockTrigger[] = [
   "rest",
   "session",
   "manual",
+  "day",
+  "world",
 ];
 
 /** A grim portent: reported once, when the clock's fill reaches `at`. */
@@ -94,6 +96,15 @@ export interface Clock {
   crossed: number[];
   migratedFromTimerId?: string;
   cancelled?: boolean;
+  /** With the `day` trigger: one tick every this many days (living world W4). */
+  everyDays?: number;
+  /** Days counted since the last `day` tick. */
+  dayCount?: number;
+  /**
+   * The GM turn (`WorldState.turn`) a warning of this clock was shown in. From
+   * the next turn it may fill off screen. Cleared when it fills or is unticked.
+   */
+  announcedTurn?: number;
 }
 
 /** Extra text for a person; joins `StoryData.npcs` by `npcId`. */
@@ -171,4 +182,45 @@ export function emptyCampaign(): CampaignRecord {
     locations: [],
     endStates: [],
   };
+}
+
+// ---------------------------------------------------------------------------
+// The world turn (living world slice W4, campaign/worldTurn.ts)
+// ---------------------------------------------------------------------------
+
+/** How news of an off-screen move reaches the player (design 6.2). */
+export type SignRoute = "rumour" | "visitor" | "changed" | "behaving" | "missing" | "approach";
+
+export interface WorldSign {
+  /** `mv_…`; the GM passes it to resolve_random_event. */
+  id: string;
+  /** A move made, a clock one step from full, or a clock that filled. */
+  kind: "move" | "warning" | "doom";
+  owner?: { kind: "front" | "faction"; id: string };
+  clockId?: string;
+  result?: "setback" | "progress" | "strong";
+  arrives: SignRoute;
+  /** The portent this tick reached; without one, `words` inspire. */
+  portent?: string;
+  words?: [string, string];
+  /** What a doom sign lands: the clock's `onFill` or the front's doom. */
+  fate?: string;
+  day: number;
+  /** The GM turn (`WorldState.turn`) the sign was added in. */
+  turn: number;
+}
+
+/**
+ * `StoryData.worldState`: the signs waiting to be shown (the GM's alone) and
+ * who has moved when. Signs have their own list, not the pending random
+ * events, which drop their oldest past five.
+ */
+export interface WorldState {
+  /** GM turns counted since there has been a world state. */
+  turn: number;
+  /** Turns in which the world has moved. */
+  jumps: number;
+  /** Owner id to the jump of its last move. */
+  lastMove: Record<string, number>;
+  signs: WorldSign[];
 }

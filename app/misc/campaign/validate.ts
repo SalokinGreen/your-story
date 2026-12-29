@@ -86,6 +86,7 @@ export interface ClockValue {
   link?: { kind: ClockLinkKind; id: string };
   onFill?: string;
   visible?: boolean;
+  everyDays?: number;
 }
 export interface PersonValue { npcId: string; want?: string; secret?: string; voice?: string }
 export interface SecretValue {
@@ -125,7 +126,7 @@ export const PART_SHAPES: Record<CampaignPart, string> = {
   front:
     '{"name", "doom", "dangers": [{"name", "impulse"}] (max 3), "portents": ["in order"], "stakes": ["question"] (max 3), "clockId"?}',
   clock:
-    '{"name", "segments": 4|6|8, "triggers": ["miss"|"scene"|"rest"|"session"|"manual"], "link"?: {"kind": "front"|"faction"|"thread", "id"}, "onFill"?, "visible"?}',
+    '{"name", "segments": 4|6|8, "triggers": ["miss"|"scene"|"rest"|"session"|"manual"|"day"|"world"], "everyDays"?: 1-365 (needed with day), "link"? (world needs a front or faction): {"kind": "front"|"faction"|"thread", "id"}, "onFill"?, "visible"?}',
   person: '{"npcId", "want"?, "secret"?, "voice"?} (the NPC must exist: add_npc first; the narrator sees `voice`, so it says how they talk and never hints at a secret)',
   secret: '{"title", "truth", "keyPhrases"?: [..], "clues": [{"text", "where"?}]} (three clues is the rule)',
   location: '{"name", "features": [3 evocative], "noteId"?, "npcIds"?: [..]}',
@@ -387,6 +388,16 @@ export function validatePart(
           return fail(`clock link: unknown ${kind} id "${id}". Valid ids: ${listIds(pool)}`);
         }
         value.link = { kind, id };
+      }
+      if (triggers.includes("day")) {
+        const every = data.everyDays;
+        if (typeof every !== "number" || !Number.isInteger(every) || every < 1 || every > 365) {
+          return fail('a `day` clock needs `everyDays`, a whole number from 1 to 365 (one tick every that many days)');
+        }
+        value.everyDays = every;
+      }
+      if (triggers.includes("world") && value.link?.kind !== "front" && value.link?.kind !== "faction") {
+        return fail('a `world` clock needs `link` {kind: front|faction, id}: it moves when that front or faction does');
       }
       const onFill = text(data.onFill);
       if (onFill) value.onFill = onFill;

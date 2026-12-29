@@ -53,7 +53,7 @@ The parts, and what makes each one good:
 - **Style, pitch and tone**: the premise in a sentence or two, and 2-4 tone words. Ask the author for lines (things that never appear) and veils (things that happen off screen); "none" is a fine answer.
 - **Factions**: what each wants, and how it goes about it, not what it is.
 - **Fronts**: a danger that moves without the player. A doom (what happens if nobody stops it), up to three dangers each with an impulse, a few portents in order, and the stakes as questions. **Give every front a clock** (write the clock, then link it); a front with no clock never advances.
-- **Clocks**: 4, 6 or 8 segments, with the triggers that move them (a miss, a scene passing, a rest, a session ending, or manual). Pick triggers the adventure's tools can fire.
+- **Clocks**: 4, 6 or 8 segments, with the triggers that move them (a miss, a scene passing, a rest, a session ending, manual, "day" with "everyDays" for one tick every that many in-world days, or "world" for the off-screen moves of the front or faction it is linked to). Pick triggers the adventure's tools can fire.
 - **People**: write the NPC first with write_npcs, then give them a want, a secret and a voice here.
 - **Secrets**: the truth, key phrases, and three clues that each say where they can be found.
 - **Locations**: three evocative features each, and who is there.

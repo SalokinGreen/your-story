@@ -36,6 +36,17 @@ export interface TurnTime {
   rested?: Record<string, SceneTime>;
   restFrom?: SceneTime;
   daysCrossed: number;
+  /** The world turn's cursor (campaign/worldTurn.ts): the moves made this turn. */
+  world?: WorldCursor;
+}
+
+/** What the off-screen moves of one turn have used up. */
+export interface WorldCursor {
+  moves: number;
+  /** Owner ids that moved this turn: nobody moves twice in one jump. */
+  moved: string[];
+  /** Set once, before the turn's first move: two earlier signs were waiting. */
+  blocked?: boolean;
 }
 
 export type TimeSource = "scene" | "rest";

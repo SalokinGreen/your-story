@@ -37,7 +37,7 @@ export const STYLE_SPECS: Record<CampaignStyle, StyleSpec> = {
     label: "Sandbox",
     blurb: "a place full of factions and secrets; the player picks the thread",
     expects: ["pitch", "factions", "fronts", "locations", "people", "secrets"],
-    triggers: ["scene", "rest"],
+    triggers: ["scene", "rest", "world"],
   },
   adventure_path: {
     label: "Adventure path",
@@ -71,7 +71,7 @@ export const STYLE_SPECS: Record<CampaignStyle, StyleSpec> = {
     label: "Slice of life",
     blurb: "a season of days, people and small stakes",
     expects: ["pitch", "people", "locations", "clocks"],
-    triggers: ["session", "rest"],
+    triggers: ["session", "rest", "day"],
     note: "People with wants, small clocks, and threads for what the player cares about.",
   },
   solo: {

@@ -10,6 +10,21 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2026-12-28: the world turn (living world W4)
+
+- With a real GM model, in a story whose campaign has a faction with a goal:
+  say "we lie low for a week". The next replies should show a sign of an
+  off-screen move in the fiction (a rumour, a visitor, a change), with no death
+  or lost place, and the Context Viewer's "WHILE YOU WERE AWAY" lines should be
+  gone after the GM calls `resolve_random_event`. Failure: the GM recites the
+  brief or names a hidden faction outright, never resolves it (no further moves
+  until two waiting ones are dropped, 8 turns on), or invents lasting harm.
+- Give a hidden clock `day` with `everyDays: 1`, then skip two weeks. It should
+  stop one segment short and the GM should foreshadow it; a later skip after
+  that sign is resolved, in a later turn, fills it and the doom happens in the
+  story. Leave the warning unresolved for six turns once: the GM should then
+  show it.
+
 ## 2026-12-28: the player's scene line (living world W3)
 
 - In the built desktop app with a real phone at the table, in a story whose

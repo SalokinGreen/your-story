@@ -116,7 +116,8 @@ import {
   type TurnTime,
 } from "@/app/misc/scene/time";
 import { turnEventsFrom } from "./campaign/events";
-import { findNpcByName } from "./campaign/present";
+import { findNpcByName, sceneText } from "./campaign/present";
+import { formatSigns, heldShort, runWorldTurn } from "./campaign/worldTurn";
 import type { Clock } from "./campaign/types";
 import { styleWarningLine } from "./campaign/styles";
 import { campaignWarnings } from "./campaign/validate";
@@ -312,6 +313,9 @@ export interface GMToolResult {
   // views filter these out entirely; the GM's own context keeps them, since
   // the whole point is that the GM knows what the player doesn't.
   hiddenFromPlayer?: boolean;
+  // Off-screen signs were added by this call (campaign/worldTurn.ts): the
+  // turn rolls no tripwire.
+  worldMoved?: boolean;
   // Clock ticks this result caused (campaign clocks, see campaign/clocks.ts).
   // The GM sees their lines appended to contextForStory; the narration
   // context's public summary reads this field and drops hidden clocks.
@@ -1767,7 +1771,10 @@ export async function executeGMTools(
         contextForStory: `[ERROR: ${
           call.function.name
         } failed - ${errorMessage}]${
-          call.function.name === "increment_scene" ? "" : `\n[Debug: params=${JSON.stringify(params)}]`
+          // Their arguments can name hidden people and factions.
+          call.function.name === "increment_scene" || call.function.name === "resolve_random_event"
+            ? ""
+            : `\n[Debug: params=${JSON.stringify(params)}]`
         }`,
       };
     }
@@ -1799,6 +1806,14 @@ export async function executeGMTools(
       result.hiddenFromPlayer = true;
     }
 
+    // What this call does to the calendar is worked out first and written last:
+    // a tick in a call that crosses a dawn is time passing.
+    const asked = timeRequestFrom(result, modified);
+    const before = modified.sceneState?.time;
+    const moved = asked
+      ? applyTime(before, asked.request, asked.source, turnTime, asked.heroes)
+      : null;
+
     // Campaign clocks tick here, at the tool boundary and in call order, so a
     // pause earlier in a batch is honoured by a miss later in it (design
     // 14.2). A clock made by this tool starts ticking from the next event.
@@ -1813,7 +1828,13 @@ export async function executeGMTools(
         const applied = applyTurnEvents(
           modified.campaign,
           ledger,
-          kinds.map((kind) => ({ kind, toolCallId: call.id }))
+          kinds.map((kind) => ({ kind, toolCallId: call.id })),
+          // A skip may not fill a day or world clock that still owes a warning.
+          moved && moved.dawns > 0
+            ? (c) =>
+                (c.triggers.includes("day") || c.triggers.includes("world")) &&
+                heldShort(c, modified.worldState)
+            : undefined
         );
         ledger = applied.ledger;
         if (applied.reports.length > 0) {
@@ -1837,10 +1858,7 @@ export async function executeGMTools(
     }
 
     // Time moves here and nowhere else, after the clocks have ticked.
-    const asked = timeRequestFrom(result, modified);
     if (asked) {
-      const before = modified.sceneState?.time;
-      const moved = applyTime(before, asked.request, asked.source, turnTime, asked.heroes);
       if (moved) {
         turnTime = moved.turn;
         if (!before || stepsOf(moved.time) !== stepsOf(before)) {
@@ -1861,6 +1879,28 @@ export async function executeGMTools(
               .filter(Boolean)
               .join("\n");
           }
+        }
+        // The world turn: day clocks and off-screen moves for the days crossed.
+        if (moved.dawns > 0 && modified.campaign) {
+          const world = runWorldTurn(
+            modified,
+            moved.dawns,
+            turnTime,
+            sceneText(modified, nameTurn.playerTextThisTurn.join("\n")),
+          );
+          // contextForStory is the player's log and the narrator's: it gets
+          // the fill of a visible day clock and nothing else.
+          if (world.publicReports.length > 0) {
+            result.clockReports = [...(result.clockReports ?? []), ...world.publicReports];
+            result.contextForStory = [result.contextForStory, ...world.publicReports.map((r) => r.line)]
+              .filter(Boolean)
+              .join("\n");
+          }
+          const secret = [...world.reports.map((r) => r.line), formatSigns(modified, world.signs)].filter(Boolean);
+          if (secret.length > 0) {
+            result.gmOnlyContext = [result.gmOnlyContext, ...secret].filter(Boolean).join("\n");
+          }
+          if (world.signs.length > 0) result.worldMoved = true;
         }
       }
     }

@@ -31,7 +31,9 @@ function clockLine(record: CampaignRecord, c: Clock): string {
   const flags: string[] = [];
   if (!c.visible) flags.push("hidden");
   if (c.paused) flags.push("paused");
-  const trig = c.triggers.join("/");
+  const trig = c.triggers
+    .map((t) => (t === "day" && c.everyDays ? `every ${c.everyDays} days` : t))
+    .join("/");
   let line = `- ${c.name} ${c.filled}/${c.segments}`;
   if (flags.length) line += ` (${flags.join(", ")})`;
   line += ` [${trig}]`;
@@ -188,6 +190,9 @@ export function formatCampaignBrief(
     if (g.lines.length === 0) continue;
     let heading = "";
     if (g.noun === "clocks") heading = "Clocks (nearest to full first; the engine ticks miss/scene/rest/session ones on those events, [manual] ones move only when you tick):";
+    if (g.noun === "clocks" && clocks.some((c) => c.triggers.includes("day") || c.triggers.includes("world"))) {
+      heading += "\nDay clocks move with the calendar and world clocks with their owner's off-screen moves; do not tick them for time passing.";
+    }
     if (g.noun === "clocks" && missNeedsPlayerCheck(story) && clocks.some((c) => !c.paused && c.triggers.includes("miss"))) {
       heading += "\nA miss counts only when the `calculate` settling the player's action has player_check: true.";
     }

@@ -5,6 +5,7 @@ import {
   StoryData,
   StoryLore,
 } from "./structs";
+import { withoutAnnouncements } from "@/app/misc/campaign/clocks";
 import { customTableToNote } from "./tableNotes";
 import { mergeImportedLore } from "./localNotesLibraryManager";
 import { ensureStoryDataArrays, stripRemovedFields } from "./storyDataDefaults";
@@ -230,7 +231,7 @@ export async function startAdventureLocally(
     // story's clocks and clues never write back into the adventure. An old
     // adventure without one adds no key at all.
     ...(adventure.storyTemplate?.campaign
-      ? { campaign: structuredClone(adventure.storyTemplate.campaign) }
+      ? { campaign: withoutAnnouncements(adventure.storyTemplate.campaign) }
       : {}),
     // The opening scene a starter shipped, copied for the same reason.
     ...(adventure.storyTemplate?.sceneState
