@@ -3,6 +3,8 @@ import type { GMToolResult } from "./gmExecutor";
 // Collection of the various structs used throughout the application
 
 import type { CampaignRecord } from "./campaign/types";
+import type { SceneState } from "./scene/state";
+import type { TimeRequest } from "./scene/time";
 export type {
   CampaignRecord,
   CampaignStyle,
@@ -57,6 +59,11 @@ export interface CommandResponse {
   message: string; // Human-readable description of what happened
   timestamp: number; // When the command was executed
   toolCallId?: string; // Optional: links response to specific tool call for conversation coherency
+  // increment_scene: whether it began a scene, and the time it asked for.
+  scene?: { newScene: boolean; request?: TimeRequest };
+  // Text only the GM's tool message may carry (hidden people, the scene's
+  // facts and question). Never part of `message`, which the player can read.
+  gmOnly?: string;
 }
 
 // Lore types for categorizing notes
@@ -1043,6 +1050,9 @@ export interface StoryData {
   // The campaign record (docs/campaign-format-design.md): factions, fronts, clocks,
   // secrets and clues, beats. Absent on old saves, which run as they always did.
   campaign?: CampaignRecord;
+  // Where the story is, when and who is there (living world, slice W1). Its
+  // hidden people, facts and question are the GM's alone.
+  sceneState?: SceneState;
   meters?: Meter[]; // Numeric meters (Stress, Beast, Heat...), see metersAndTracks.ts
   progressTracks?: ProgressTrack[]; // Vows, conditions, enemies, journeys
   systemState?: SystemState; // Session count, once-per dedup keys, the tools switch

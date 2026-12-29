@@ -1,3 +1,4 @@
+import type { TimeRequest } from "../scene/time";
 import type { EventContract } from "../judges/types";
 import type { CreationStep } from "../setupSteps";
 import type {
@@ -145,6 +146,10 @@ export interface BuiltinSystem {
   stepForms?: Partial<Record<string, number>>;
   // Realm id to the condition of a rest there (take_rest).
   rests?: Record<string, string>;
+  // How much in-world time each realm's rest takes (the keys of `rests`), and
+  // how much `end_session` takes. Unset: that tool moves no time.
+  restTimes?: Record<string, TimeRequest>;
+  sessionEndTime?: TimeRequest;
   // Where a new person's or place's name is rolled from (names/sources.ts).
   nameSources?: NameSourceDecl[];
   // Every setting of the system is the real world: a campaign location or

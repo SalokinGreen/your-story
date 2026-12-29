@@ -6,6 +6,7 @@
  * NOTE: Thread management has been deprecated - use StoryThread tools instead.
  */
 
+import { DAY_PARTS } from "@/app/misc/scene/time";
 import { ToolSchema } from "./toolSchemas";
 
 export const MYTHIC_TOOLS: ToolSchema[] = [
@@ -14,10 +15,35 @@ export const MYTHIC_TOOLS: ToolSchema[] = [
     function: {
       name: "increment_scene",
       description:
-        "Increment the scene counter and run a Mythic-style scene check. Use when a major scene transition occurs (new location, time skip, etc.). This automatically rolls to determine if the new scene proceeds normally, is altered with a twist, or is interrupted by a random event (in which case the event details are returned and MUST be incorporated into your next narration), and adjusts the chaos factor accordingly - you don't call a separate tool for any of that.",
+        "Start a new scene (new place or a time skip): rolls the scene check and moves chaos; obey an Altered or Interrupted result. same_scene: true only updates the current scene, no roll. Say where, when and who.",
       parameters: {
         type: "object",
-        properties: {},
+        properties: {
+          same_scene: { type: "boolean" },
+          place: { type: "string" },
+          until: {
+            type: "string",
+            enum: [...DAY_PARTS],
+            description: "Time passes to the next such part of day",
+          },
+          days: { type: "number", description: "Days that pass" },
+          present: {
+            type: "array",
+            items: { type: "string" },
+            description: "NPC names, or e.g. 'two guards'",
+          },
+          hidden: {
+            type: "array",
+            items: { type: "string" },
+            description: "There, but unnoticed by the player",
+          },
+          in_play: {
+            type: "array",
+            items: { type: "string" },
+            description: "Up to 5 short facts",
+          },
+          question: { type: "string", description: "What this scene will settle" },
+        },
         required: [],
       },
     },

@@ -436,7 +436,8 @@ always runs **before** the story stage:
    2, design 14.1), not the GM's conversation: a fixed narrator system message;
    a stable user block marked `"prefix"` (premise, the player's character, the
    campaign's tone, lines and veils, every enabled `character_sheet` note, the enabled `story_instructions` notes);
-   a live user block marked `"turn"` (a short roster of living NPCs by name,
+   a live user block marked `"turn"` (the scene's place, time and visible
+   people, a short roster of living NPCs (not hidden ones) by name,
    role and public description, the last turns' visible prose, the
    player's line, and each tool result's `publicSummary`, an allowlist by tool
    name in `turnTimeline.ts`: dice, oracles, meters, challenges, combat and the
@@ -490,7 +491,7 @@ prompt with nothing per-turn in it; one user message, the stable block
 part after `summarizedThroughIndex`), its last message marked
 `cacheBreakpoint: "prefix"`; then ONE user message, the live block and the
 player's action (`buildLiveBlock`: the character sheet, the campaign plan,
-the system's roll tool (`buildRollToolSection`: `feat_roll`, `action_roll`, `ask_for_roll` or `formula_roll`, from the resolved system), the note-title lists (`renderNoteTitleList`: a built-in pack's notes on one line per category with the shared prefix said once, its creation prompts under their own heading, the story's own notes one line each), memory, NPCs, goals, threads, the oracle line, the dice drawer
+the system's roll tool (`buildRollToolSection`: `feat_roll`, `action_roll`, `ask_for_roll` or `formula_roll`, from the resolved system), the note-title lists (`renderNoteTitleList`: a built-in pack's notes on one line per category with the shared prefix said once, its creation prompts under their own heading, the story's own notes one line each), memory, NPCs, goals, threads, the scene (absent without a record and in session zero), the oracle line, the dice drawer
 (`diceDrawer.ts`, randomness R3: three rolled names and one Mythic meaning pair, drawn once per turn by `generateStoryTurnOnce`, the same object in every prompt build, names pushed onto the name ledger at the draw, never in `StoryData`, a tool result or the narration context, and none in session zero), combat,
 timers, pending events and moves, then the setup blocks, the Observer,
 progress, repetition and knowledge notes, the pacing note and the GM tip),
@@ -906,7 +907,7 @@ report's §11.3. The ones that shape play:
   `feat_roll` (the dice paths of `action_roll`, burns recorded only on a
   completed roll, a refusal is an engine error), `initiative_roll`, `award_xp`
   (the only writer of Level and XP; `setMeterMax` grows Hearts and moves the XP
-  max) and `take_rest` (heals, un-burns, returns the realm's rest rule from
+  max) and `take_rest` (heals, un-burns, passes the realm's `restTimes`, returns its rest rule from
   `BuiltinSystem.rests`). The hero state is `systemState.fantasticRealms`,
   shown in the live block (`formatHeroFeatsState`) and as feat chips on the
   Meters panel; the outcome judge reads `feat_roll` (a `"hit"` tier). The note
@@ -1072,6 +1073,40 @@ report's §11.3. The ones that shape play:
   the tool list does not change at `start_game`.
 - `increment_scene`, `resolve_random_event`, `acknowledge_director_move` —
   the director's side of a turn.
+- **The scene record and calendar** (`app/misc/scene/`, `StoryData.sceneState`,
+  `docs/living-world-plan.md` W1, decisions 287–292). `increment_scene` takes
+  `place`, `until`, `days`, `present`, `hidden`, `in_play`, `question` and
+  `same_scene`. A `same_scene` call only edits the record (and may pass time):
+  no counter, scene check, chaos, director, boundary, `scene` clock tick or
+  Director Assistant, and the narrator is told nothing but visible clock lines.
+  Every listener asks `isNewScene`. A bad name, a dead person or a place or
+  label holding an unrevealed secret is left out, not refused. **Hidden people,
+  the facts in play and the question travel only in `gmOnlyContext`** (and the
+  GM's live block); narrator, judges and guests read `publicScene`. **Time is a
+  day and a part (dawn to small hours, the day changes at dawn), never goes
+  back, and moves in one place**, at the tool boundary in `executeGMTools`
+  (`time.ts`, a `TurnTime` carried across rounds like the clock ledger), so a
+  rest and a scene change in one turn count once. A system says how long its
+  rests take (`BuiltinSystem.restTimes`) and its `end_session`
+  (`sessionEndTime`; Blood & Bone: until dawn, only from evening, night or
+  small hours). `start_game` creates the record.
+- **The scene record and calendar** (`app/misc/scene/`, `StoryData.sceneState`,
+  `docs/living-world-plan.md` W1, decisions 287–292). `increment_scene` takes
+  `place`, `until`, `days`, `present`, `hidden`, `in_play`, `question` and
+  `same_scene`. A `same_scene` call only edits the record (and may pass time):
+  no counter, scene check, chaos, director, boundary, `scene` clock tick or
+  Director Assistant, and the narrator is told nothing but visible clock lines.
+  Every listener asks `isNewScene`. A bad name, a dead person or a place or
+  label holding an unrevealed secret is left out, not refused. **Hidden people,
+  the facts in play and the question travel only in `gmOnlyContext`** (and the
+  GM's live block); narrator, judges and guests read `publicScene`. **Time is a
+  day and a part (dawn to small hours, the day changes at dawn), never goes
+  back, and moves in one place**, at the tool boundary in `executeGMTools`
+  (`time.ts`, a `TurnTime` carried across rounds like the clock ledger), so a
+  rest and a scene change in one turn count once. A system says how long its
+  rests take (`BuiltinSystem.restTimes`) and its `end_session`
+  (`sessionEndTime`; Blood & Bone: until dawn, only from evening, night or
+  small hours). `start_game` creates the record.
 - `start_combat` / `add_combatant` / `remove_combatant` /
   `update_combatant_stat` / `toggle_combatant_condition` / `npc_roll` /
   `advance_turn` / `end_combat` — turn-based combat with per-combatant stat
@@ -1138,7 +1173,8 @@ report's §11.3. The ones that shape play:
   `guestCampaignRecord(record)` (`campaign/guestView.ts`, rebuilt from the
   projection, so the guest's `campaign` field holds no secret, doom, portent,
   person, hidden clock, beat or end state). That closes the record field only:
-  every scene part's `gmConversation` (the GM's `campaign` calls and reads),
+  the scene record is rebuilt the same way (`scene/guestView.ts`), but
+  every scene part's `gmConversation` (the GM's `campaign` and `increment_scene` calls and reads),
   its reasoning and `scene.summary` still go to guests whole and can hold the
   same secrets, as do secret and `gm_plan` notes and the rest of `StoryData`
   (§6.12). A guest's setup strip reads the rebuilt record, so in session zero
@@ -2136,7 +2172,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (274 files and 4,673 tests on 2026-12-28 after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (280 files and 4,758 tests on 2026-12-29 after setup forms on party phones met the living world's W1), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (279 files and 4,737 tests on 2026-12-28 after the living world's W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

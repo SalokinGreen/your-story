@@ -17,6 +17,7 @@ import type { PlayerArchetype, StoryData } from "@/app/misc/structs";
 import { withLegacyGuestShim } from "@/app/misc/storyDataDefaults";
 import { withoutPrivateFindings, withoutPrivateRandomness } from "@/app/misc/judges/publicView";
 import { withGuestCampaign } from "@/app/misc/campaign/guestView";
+import { withGuestScene } from "@/app/misc/scene/guestView";
 import type { MultiplayerTransport } from "./transport";
 import { createTransport, generateRoomCode } from "./transports";
 import type {
@@ -446,7 +447,7 @@ export class NetSession {
       type: "state_snapshot",
       // A guest on a build from before the legacy removal needs the empty
       // arrays back (see withLegacyGuestShim); the host's own story is untouched.
-      storyData: withLegacyGuestShim(withGuestCampaign(withoutPrivateRandomness(withoutPrivateFindings(storyData)))),
+      storyData: withLegacyGuestShim(withGuestScene(withGuestCampaign(withoutPrivateRandomness(withoutPrivateFindings(storyData))))),
       seq: this.nextSeq++,
     });
   }

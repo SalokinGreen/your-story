@@ -314,7 +314,8 @@ describe("start_game", () => {
     const out = await executeGMTools([call("start_game", { story_name: "Old" })], s);
     expect(out.results[0].success).toBe(true);
     expect(out.results[0].contextForStory).not.toContain("Prep warning");
-    expect(out.results[0].gmOnlyContext).toBeUndefined();
+    // No campaign warnings: only the scene record's opening line (living world W1).
+    expect(out.results[0].gmOnlyContext).toMatch(/^\[Set the opening scene: [^\]]*\]$/);
   });
 });
 

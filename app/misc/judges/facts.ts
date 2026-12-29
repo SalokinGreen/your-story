@@ -11,6 +11,7 @@
  */
 import type { ClockReport } from "../campaign/clocks";
 import { publicSummary } from "../turnTimeline";
+import { publicScene } from "../scene/state";
 import type { Fact, FactTopic, JudgeId, JudgeStoryView, JudgeToolResult } from "./types";
 
 /** Tool results that carry a ruling or a state change worth handing a judge. */
@@ -166,6 +167,22 @@ export function collectTurnFacts(
     );
   }
 
+  // The scene as the player may know it. Hidden people are never a fact: the
+  // rewriter is handed these facts.
+  const scene = publicScene(storyAfter);
+  if (scene) {
+    const who = scene.present.length ? `here: ${scene.present.join(", ")}` : "";
+    add(
+      "record",
+      "scene",
+      "after",
+      // The turn may have begun elsewhere.
+      `At the end of this turn the scene is: ${[scene.place, scene.time, who].filter(Boolean).join("; ")}`,
+      "location",
+      [...(scene.place ? [scene.place] : []), ...scene.present],
+    );
+  }
+
   // The character sheet(s), whole: the gear and conditions the narration must keep.
   for (const note of storyAfter.lore ?? []) {
     if (note.type !== "character_sheet" || note.enabled === false) continue;
@@ -216,6 +233,7 @@ export function snapshotJudgeView(story: JudgeStoryView): JudgeStoryView {
       npcs: structuredClone(story.npcs ?? []),
       meters: structuredClone(story.meters ?? []),
       campaign: story.campaign ? structuredClone(story.campaign) : undefined,
+      ...(story.sceneState ? { sceneState: structuredClone(story.sceneState) } : {}),
     };
   } catch {
     return story;

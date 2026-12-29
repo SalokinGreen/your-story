@@ -159,6 +159,16 @@ warning: the appendix tables are unlicensed and alpha-only.**
   old structured shape anyway still has it rendered into a note rather than
   dropped, both in the committed result and in the live preview.
 
+## Scenes and in-world time
+
+The story keeps a small record of the current scene: the place, the day and
+part of the day (dawn, morning, afternoon, evening, night, small hours), who
+is there, and, for the GM alone, anyone hidden, a few facts in play and the
+question the scene will settle. The GM writes it with `increment_scene`; with
+`same_scene` it only corrects the record, with no scene check. Time only moves
+forward, through `increment_scene`, a Fantastic Realms rest (by realm) and
+Blood & Bone's `end_session` (to dawn). The day number changes at dawn.
+
 ## Rolling behind the screen
 
 `gm_roll` is `formula_roll` for checks the player must not know happened.

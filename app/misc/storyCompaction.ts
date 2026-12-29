@@ -182,6 +182,15 @@ export async function summarizeOldNarrative(
       storyData.scene.lastSceneBoundaryIndex - plan.cutoffIndex
     );
   }
+  const record = storyData.sceneState;
+  if (record) {
+    const shift = (at: number) => Math.max(0, at - plan.cutoffIndex);
+    storyData.sceneState = {
+      ...record,
+      startedAtPart: shift(record.startedAtPart),
+      ...(record.timeMovedAtPart === undefined ? {} : { timeMovedAtPart: shift(record.timeMovedAtPart) }),
+    };
+  }
 
   return { ran: true, partsRemoved };
 }
@@ -341,6 +350,11 @@ export async function buildCondensedStorySeed(
         (c) => !(c.migratedFromTimerId && (c.cancelled || c.filled >= c.segments)),
       ),
     };
+  }
+  // The scene carries over; its part counts would point into the old story.
+  if (seed.sceneState) {
+    seed.sceneState = { ...seed.sceneState, startedAtPart: 0 };
+    delete seed.sceneState.timeMovedAtPart;
   }
   // Meters and tracks carry over; scene count restarts, so scene-scoped keys
   // would collide with the new count, so the dedup keys are cleared.

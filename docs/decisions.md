@@ -543,3 +543,16 @@ The author: "Trying to play this game with my girlfriend and we have the same is
 |---|---|---|
 | 285 | "Is setup the slow part you mean, and should I write that design?" | **"Write the full design. Covers all four fixes for your approval; no code changes yet".** The design is [`session-zero-fast-design.md`](session-zero-fast-design.md); building it needs its own yes. |
 | 286 | "Do you approve this design, so I can write the implementation plan and start on the engine part?" | **"Approve it all".** Includes the four choices in the design's §9. Built from [`session-zero-fast-implementation-plan.md`](session-zero-fast-implementation-plan.md); the phone part (slice 4) waits for the party-mode branch. |
+
+### The living world: scene, time and off-screen moves (2026-12-27)
+
+The design is [`living-world-design.md`](living-world-design.md). These answers shaped it. Implementation plan: [`living-world-plan.md`](living-world-plan.md), approved to build (292).
+
+| # | question | decision |
+|---|---|---|
+| 287 | "The game keeps no in-world time today … How exact should its calendar be?" | **"Day and part of day (Recommended)".** Lifts decision 230's "not yet". Rejected: clock hours; days only. |
+| 288 | "The game would also start keeping a record of the current scene … What should the player see of it?" | **"A small line in play (Recommended)".** Hidden people and dangers are never shown. Rejected: the Lore page only; nothing. |
+| 289 | "When in-world time passes, villains and factions would act while the player is elsewhere. Who should decide what they do?" | **"Engine picks, GM writes (Recommended)".** Rejected: the GM decides; clocks only. |
+| 290 | "How hard may something that happens off-screen hit the player's world?" | **"Warn before harm (Recommended)".** Lasting harm only when a clock fills, after at least one warning the player could see. Rejected: anything goes; following the campaign style. |
+| 291 | "Do you approve this design, so I can write the implementation plan?" | **"Approved".** This accepts the six choices in the design's §14 as written. |
+| 292 | "Do you approve this plan, so I can start building all five slices in order?" | **"Build all five".** W1 to W5 in order, each reviewed; nothing merges without the author's word. |

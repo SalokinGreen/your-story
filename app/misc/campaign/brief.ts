@@ -47,17 +47,23 @@ const clip = (s: string) =>
   s.length > PERSON_TEXT_CHARS ? `${s.slice(0, PERSON_TEXT_CHARS).trimEnd()}…` : s;
 
 /**
- * People "here", with what they want and how they talk: those the last
- * narration or the player's line names, then those linked to a location it
- * names. A secret is never shown; read_notes on the name has it.
+ * People "here", with what they want and how they talk: the scene record's
+ * people first, then those the last narration or the player's line names, then
+ * those linked to a location it names. A secret is never shown; read_notes on
+ * the name has it.
  */
 function peopleHere(story: StoryData, record: CampaignRecord, playerLine: string): string[] {
   const text = sceneText(story, playerLine);
-  if (!text.trim()) return [];
+  const recorded = (story.sceneState?.present ?? []).flatMap((p) => (p.npcId ? [p.npcId] : []));
+  if (!text.trim() && recorded.length === 0) return [];
   const lower = text.toLowerCase();
   const npcs = story.npcs ?? [];
-  const ids = new Set<string>(npcsNamedIn(text, npcs).map((n) => n.id));
-  for (const loc of record.locations) {
+  const ids = new Set<string>([...recorded, ...npcsNamedIn(text, npcs).map((n) => n.id)]);
+  // Once the scene record says where the party is or who is with them, only it
+  // and the prose decide: "last seen" is stamped by the engine, so the links
+  // below would bring back people who left.
+  const recordKnows = Boolean(story.sceneState?.place || story.sceneState?.present?.length);
+  for (const loc of recordKnows ? [] : record.locations) {
     if (!loc.name || !lower.includes(loc.name.toLowerCase())) continue;
     for (const id of loc.npcIds) ids.add(id);
     for (const n of npcs) {
