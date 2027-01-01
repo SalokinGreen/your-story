@@ -58,6 +58,7 @@ import {
   sceneTimeRequest,
   type SceneArgs,
 } from "@/app/misc/scene/state";
+import { arrivalLines, rememberersHere } from "@/app/misc/npcMemoryShow";
 import { resolveSign } from "@/app/misc/campaign/worldTurn";
 
 const VISIBILITY_RESTRICTION: Record<string, number> = {
@@ -1770,6 +1771,10 @@ export function executeTools(
         // The record first, so "last seen" is where the last scene was. Time
         // moves afterwards, at the tool boundary (gmExecutor.ts).
         const time = sceneTimeRequest(sceneArgs);
+        // Whose memories the GM has already been shown, read before the record
+        // changes. Not the player's words: they may be an answer given since the
+        // live block was built, and a line said twice beats one missed.
+        const shown = rememberersHere(storyData);
         const written = applySceneArgs(storyData, sceneArgs, nameContext);
         const newScene = !isSameScene(sceneArgs);
         const given = ["place", "present", "hidden", "in_play", "question"].some(
@@ -1778,9 +1783,12 @@ export function executeTools(
         // What was recorded: the public lines, and for the GM alone the rest.
         const recorded = given ? publicSceneLines(storyData) : [];
         const secretLines = given ? sceneSecretLines(storyData) : [];
+        // Anyone who just came in is not in the live block. GM only, never in `message`.
+        const arrived = args.present === undefined ? [] : arrivalLines(storyData, shown);
+        const memoryLines = arrived.length > 0 ? ["What those who just arrived remember (GM only):", ...arrived] : [];
         const sceneResponse = {
           scene: { newScene, ...(time.request ? { request: time.request } : {}) },
-          gmOnly: [...time.gmNotes, ...written.gmNotes, ...secretLines].join("\n") || undefined,
+          gmOnly: [...time.gmNotes, ...written.gmNotes, ...secretLines, ...memoryLines].join("\n") || undefined,
         };
 
         // A correction to the current scene: nothing that listens for a new

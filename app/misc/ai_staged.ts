@@ -64,6 +64,7 @@ import {
 import { formatCampaignBrief } from "@/app/misc/campaign/brief";
 import { formatSigns } from "@/app/misc/campaign/worldTurn";
 import { formatScene } from "@/app/misc/scene/state";
+import { formatRemembered } from "@/app/misc/npcMemoryShow";
 import {
   STYLE_SPECS,
   expectedPartLabel,
@@ -1275,6 +1276,8 @@ export interface LiveBlockInput {
   metersSection?: string;
   // The campaign brief (campaign/brief.ts): per-turn, so it lives here.
   sceneSection?: string;
+  /** What the people here remember (npcMemoryShow.ts): GM only. */
+  rememberedSection?: string;
   campaignBrief?: string;
   challengeSection?: string;
   pendingEventsSection: string;
@@ -1767,6 +1770,7 @@ export function buildLiveBlock(input: LiveBlockInput): string {
   if (input.timersSection) out += input.timersSection + "\n";
   if (input.metersSection) out += input.metersSection + "\n";
   if (input.sceneSection) out += input.sceneSection + "\n\n";
+  if (input.rememberedSection) out += input.rememberedSection + "\n\n";
   if (input.campaignBrief) out += input.campaignBrief + "\n";
   if (input.challengeSection) out += input.challengeSection + "\n";
   // Pending random events / director moves - must be addressed
@@ -2745,6 +2749,7 @@ Write immersive prose. The player should experience the story, not see game mech
     timersSection,
     metersSection,
     sceneSection: inSessionZero ? "" : formatScene(storyData),
+    rememberedSection: inSessionZero ? "" : formatRemembered(storyData, userChoice),
     campaignBrief: formatCampaignBrief(storyData, undefined, userChoice),
     challengeSection,
     pendingEventsSection: gmStagePendingEventsSection,
