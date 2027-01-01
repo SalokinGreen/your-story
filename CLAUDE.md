@@ -1232,6 +1232,24 @@ report's §11.3. The ones that shape play:
   `"B&B — Havens"`) when exactly one has that name; a miss reports up to
   three closest titles.
 - **`read_notes` also answers an NPC's name** (decision 280, `renderNpcRecord`, `campaign/present.ts`) with the whole record: description and, inside `[[HIDDEN_LORE]]` markers, the GM's own notes, last-seen place, want, secret and voice. An NPC-only read is not "reading the notes" for the plan gate. The campaign brief's "People here" lists the want and voice of anyone the last narration or the player's line names; the narrator's roster gets the `voice` alone, for people in the scene, withheld when it carries an unrevealed secret.
+- **People remember what players did in front of them** (decisions 293–295,
+  `docs/npc-memory-design.md`, `docs/npc-memory-plan.md`).
+  `StoryData.npcMemory`, by NPC id: at most 8 memories (text, `about`, importance,
+  day) and one view per player (`npcMemory.ts`, pure; `memoryPlayers` gives the
+  player ids and every name each goes by). GM only: `withGuestScene` strips it,
+  and it reaches no phone, narrator call or player log. **Writing:** the Memory Keeper's same call returns
+  `remembers` when a scene record exists; `resolveRemembers` drops an entry from
+  someone who was not a witness (there at the turn's start or end, or arrived;
+  never hidden, dead or gone), one holding an unrevealed secret, one under
+  `MIN_IMPORTANCE` (4), the same sentence again, or a third person in a turn, and logs each
+  ("NPC memory: kept" / "dropped"). It lands as a background patch, not tied to
+  the scene's `rev`. Past 8 the least important goes, which can be the new one.
+  Read the store through `npcMemoryOf`, which follows seats that come and go.
+  **Showing** (`npcMemoryShow.ts`): a live-block section for up to four people
+  here or named (someone only named is marked as not recorded as here), two memories each, 400 tokens at most; `increment_scene` adds the lines of
+  those who just arrived to `gmOnlyContext`; `read_notes` on a name gives the
+  whole log inside the hidden markers. A story with no memories sends a
+  byte-identical request. Cases: `evals/generation/memory-*.json`.
 - `search_memory` — durable recall, ranked by how many patterns an entry matches, then newest first. The GM does not write memory:
   `add_memory` was deleted (decision 128). The Memory Keeper (`memoryAgent.ts`)
   writes the turn memories, and Reflection (`reflection.ts`) appends its
@@ -2213,7 +2231,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (287 files and 5,028 tests on 2027-01-01 after decision 293's fixes), earlier (286 files and 5,009 tests on 2026-12-29 after setup forms on party phones met the living world's W5), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (285 files and 4,988 tests on 2026-12-28 after living world W5), earlier (284 files and 4,920 tests after its W4 and its review fixes), earlier (282 files and 4,839 tests after its W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (290 files and 5,114 tests on 2027-01-01 after NPC memories), earlier (287 files and 5,028 tests on 2027-01-01 after decision 293's fixes), earlier (286 files and 5,009 tests on 2026-12-29 after setup forms on party phones met the living world's W5), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (285 files and 4,988 tests on 2026-12-28 after living world W5), earlier (284 files and 4,920 tests after its W4 and its review fixes), earlier (282 files and 4,839 tests after its W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge
