@@ -24,8 +24,18 @@
  * automatic pre-fetch" decision (see generation.ts's Stage 0 comment).
  */
 
-import { StoryData } from "./structs";
+import { StoryData, type NPC } from "./structs";
 import { logger } from "./logger";
+import { npcsNamedIn } from "./campaign/present";
+import {
+  memoryPlayers,
+  npcMemoryOf,
+  PARTY,
+  resolveRemembers,
+  witnesses,
+  type NpcMemoryEntry,
+} from "./npcMemory";
+import type { SceneState } from "./scene/state";
 import { resolveUpkeep, upkeepContext, type SceneUpkeep } from "./scene/upkeep";
 import { countNameMentions } from "./compaction";
 import { SideCallCostContext } from "./turnCost";
@@ -50,7 +60,10 @@ const SYSTEM_PROMPT = `${MEMORY_RULES}
 Respond with ONLY a JSON array, no other text. Return an empty array if nothing is worth remembering:
 [{"content": "...", "importance": 7}, ...]`;
 
-/** For a story with a scene record: the same call also reports who came and went. */
+/**
+ * For a story with a scene record: the same call also reports who came and
+ * went, and what the people there will remember.
+ */
 const SCENE_SYSTEM_PROMPT = `${MEMORY_RULES}
 
 You also keep the scene record: who is here and where, as the player sees it. Report only changes this turn's narration states:
@@ -59,10 +72,54 @@ You also keep the scene record: who is here and where, as the player sees it. Re
 - "place": the new place's short name if the scene moved somewhere else, else null.
 Someone only mentioned, remembered or talked about has not arrived. When unsure, report no change.
 
-Respond with ONLY a JSON object, no other text. "memories" is empty if nothing is worth remembering:
-{"memories": [{"content": "...", "importance": 7}], "scene": {"arrived": [], "left": [], "place": null}}`;
+You also note what the people who were there will remember of the player's characters. For each person under "Could have seen it", or listed by you in "arrived", decide in order:
+1. Did a player's character do something to them or in front of them in this turn? If not, nothing.
+2. Would it change how they treat that character next time? A kindness, a theft, a promise, an insult or a rescue does. A question, a greeting, haggling or small talk does not.
+3. Is it already listed as something they remember? Then nothing.
+Most turns give nothing. At most two people, one entry each.
+- "who": that person's name.
+- "about": which of the player's characters did it, by name, or "party" for the group or when you cannot tell.
+- "memory": one sentence, as that person would put it.
+- "importance": 0-10, as for memories. Under 4 is not kept.
+- "view": optional, one short sentence on what they now think of that character.
+Remembered: Bren pockets the toll while Oda the ferrywoman watches -> {"who": "Oda", "about": "Bren", "memory": "Bren took the toll money right in front of me.", "importance": 7, "view": "Thinks Bren is a thief."}
+Not remembered: Bren asks Oda when the ferry leaves.
+
+Respond with ONLY a JSON object, no other text. "memories" is empty if nothing is worth remembering, "remembers" if nobody will remember anything:
+{"memories": [{"content": "...", "importance": 7}], "scene": {"arrived": [], "left": [], "place": null}, "remembers": []}`;
 
 const MAX_ENTRIES_PER_TURN = 3;
+const MAX_WITNESSES_SHOWN = 6;
+const MEMORIES_SHOWN = 2;
+
+/**
+ * Who the Keeper may name in "remembers", with what each already holds, so it
+ * updates instead of repeating. `who` never has a hidden person; an older
+ * memory or view that names one is left out too.
+ */
+function witnessContext(story: StoryData, who: NPC[]): string {
+  const hiddenIds = new Set((story.sceneState?.hidden ?? []).map((p) => p.npcId));
+  const hidden = (story.npcs ?? []).filter((n) => hiddenIds.has(n.id));
+  const safe = (text: string) => npcsNamedIn(text, hidden).length === 0;
+  const labels = new Map(memoryPlayers(story).map((p) => [p.id, p.label]));
+  labels.set(PARTY, "the group");
+  const lines = who.slice(0, MAX_WITNESSES_SHOWN).map((npc) => {
+    const record = npcMemoryOf(story, npc.id);
+    const views = Object.entries(record?.views ?? {}).flatMap(([id, view]) =>
+      labels.has(id) && safe(view) ? [`thinks of ${labels.get(id)}: ${view}`] : [],
+    );
+    // The strongest, the newest first among equals.
+    const strongest = [...(record?.memories ?? [])]
+      .reverse()
+      .sort((a, b) => b.importance - a.importance)
+      .filter((m) => safe(m.text))
+      .slice(0, MEMORIES_SHOWN)
+      .map((m) => m.text);
+    const held = [...views, ...(strongest.length ? [`remembers: ${strongest.join(" / ")}`] : [])];
+    return `- ${[npc.name, ...held].join(" | ")}`;
+  });
+  return ["Could have seen it:", ...(lines.length ? lines : ["(nobody recorded)"])].join("\n");
+}
 
 export interface MemoryAgentApiOptions
   extends SideCallCostContext,
@@ -79,6 +136,8 @@ export interface MemoryAgentResult {
   entriesAdded: number;
   /** Scene changes to patch onto the current story (never written here). */
   scene?: SceneUpkeep & { rev: number };
+  /** What people will remember, likewise to be patched on. */
+  remembers?: NpcMemoryEntry[];
 }
 
 interface CandidateMemory {
@@ -122,11 +181,12 @@ function extractCandidates(content: string): CandidateMemory[] {
   return arrayMatch ? toCandidates(tryParse(arrayMatch[0])) : [];
 }
 
-/** The balanced [...] that follows "memories", for an object that will not parse. */
-function memoriesArrayIn(text: string): unknown {
-  const head = /"memories"\s*:\s*\[/.exec(text);
+/** The balanced value that follows `"key":`, for an object that will not parse. */
+function valueIn(text: string, key: string, opener: "[" | "{"): unknown {
+  const head = new RegExp(`"${key}"\\s*:\\s*\\${opener}`).exec(text);
   if (!head) return undefined;
   const start = head.index + head[0].length - 1;
+  const closer = opener === "[" ? "]" : "}";
   let depth = 0;
   let quoted = false;
   for (let i = start; i < text.length; i++) {
@@ -135,17 +195,23 @@ function memoriesArrayIn(text: string): unknown {
       if (c === "\\") i++;
       else if (c === '"') quoted = false;
     } else if (c === '"') quoted = true;
-    else if (c === "[") depth++;
-    else if (c === "]" && --depth === 0) return tryParse(text.slice(start, i + 1));
+    else if (c === opener) depth++;
+    else if (c === closer && --depth === 0) return tryParse(text.slice(start, i + 1));
   }
   return undefined;
 }
 
+interface KeeperReply {
+  memories: CandidateMemory[];
+  scene?: unknown;
+  remembers?: unknown;
+}
+
 /**
  * The reply when a scene was asked for: the object, or still a bare array. A
- * broken or missing `scene` never loses the memories.
+ * broken or missing part never loses the others.
  */
-function extractReply(content: string): { memories: CandidateMemory[]; scene?: unknown } {
+function extractReply(content: string): KeeperReply {
   const text = unfenced(content);
   const open = text.indexOf("{");
   const bracket = text.indexOf("[");
@@ -154,21 +220,25 @@ function extractReply(content: string): { memories: CandidateMemory[]; scene?: u
     if (memories.length > 0 || open < 0) return { memories };
   }
   const parsed = tryParse(text.slice(open, text.lastIndexOf("}") + 1)) as
-    | { memories?: unknown; scene?: unknown }
+    | { memories?: unknown; scene?: unknown; remembers?: unknown }
     | undefined;
   if (parsed && typeof parsed === "object") {
-    return { memories: toCandidates(parsed.memories), scene: parsed.scene };
+    return { memories: toCandidates(parsed.memories), scene: parsed.scene, remembers: parsed.remembers };
   }
-  return { memories: toCandidates(memoriesArrayIn(text)) };
+  return {
+    memories: toCandidates(valueIn(text, "memories", "[")),
+    scene: valueIn(text, "scene", "{"),
+    remembers: valueIn(text, "remembers", "["),
+  };
 }
 
 async function callMemoryAgentApi(
   narration: string,
   playerChoice: string,
   apiOptions: MemoryAgentApiOptions,
-  /** The public scene (upkeep.ts), or null for a story with no scene record. */
+  /** The public scene and witnesses, or null for a story with no scene record. */
   scene: string | null
-): Promise<{ memories: CandidateMemory[]; scene?: unknown } | null> {
+): Promise<KeeperReply | null> {
   const turn = `Player's action:\n"""\n${
     playerChoice.trim() || "(none - opening scene)"
   }\n"""\n\nGM's narration:\n"""\n${narration.trim()}\n"""`;
@@ -184,7 +254,7 @@ async function callMemoryAgentApi(
         { role: "user", content: user },
       ],
       keys: apiOptions,
-      maxTokens: scene === null ? 300 : 400,
+      maxTokens: scene === null ? 300 : 600,
       temperature: 0.3,
       reasoningEffort: apiOptions.reasoningEffort,
       abortSignal: apiOptions.abortSignal,
@@ -241,7 +311,9 @@ export async function runMemoryAgent(
    * would otherwise prove themselves). Passed by a caller whose `storyData` a
    * later turn may change while this one waits.
    */
-  turnView: StoryData = storyData
+  turnView: StoryData = storyData,
+  /** The scene as the turn began: someone who left during it still saw it. */
+  sceneBefore?: SceneState
 ): Promise<MemoryAgentResult> {
   if (!narration.trim()) return { ran: false, entriesAdded: 0 };
 
@@ -254,11 +326,17 @@ export async function runMemoryAgent(
     narration,
     playerChoice,
     apiOptions,
-    record ? upkeepContext(turnView) : null
+    record
+      ? `${upkeepContext(turnView)}\n\n${witnessContext(
+          turnView,
+          witnesses(sceneBefore, record, [], turnView.npcs ?? [])
+        )}`
+      : null
   );
   if (reply === null) return { ran: false, entriesAdded: 0 };
 
   let scene: MemoryAgentResult["scene"];
+  let remembers: NpcMemoryEntry[] | undefined;
   if (record) {
     try {
       const upkeep = resolveUpkeep(turnView, reply.scene);
@@ -268,9 +346,19 @@ export async function runMemoryAgent(
         error: error instanceof Error ? error.message : String(error),
       });
     }
+    try {
+      const who = witnesses(sceneBefore, record, scene?.arrived ?? [], turnView.npcs ?? []);
+      const entries = resolveRemembers(turnView, reply.remembers, who, day);
+      if (entries.length > 0) remembers = entries;
+    } catch (error) {
+      logger.action("NPC memories failed, skipping", {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
+  const patches = { ...(scene && { scene }), ...(remembers && { remembers }) };
   const candidates = reply.memories;
-  if (candidates.length === 0) return { ran: true, entriesAdded: 0, ...(scene && { scene }) };
+  if (candidates.length === 0) return { ran: true, entriesAdded: 0, ...patches };
 
   if (!storyData.memory) storyData.memory = [];
   const sceneIndex = storyData.scene.parts.length;
@@ -290,5 +378,5 @@ export async function runMemoryAgent(
     entriesAdded++;
   }
 
-  return { ran: true, entriesAdded, ...(scene && { scene }) };
+  return { ran: true, entriesAdded, ...patches };
 }

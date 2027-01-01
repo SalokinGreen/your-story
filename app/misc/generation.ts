@@ -1196,6 +1196,10 @@ export async function generateStoryTurn(
     }
   }
 
+  // The scene as the turn began: the Memory Keeper counts those who were there
+  // then as witnesses, even if they left.
+  const sceneBefore = structuredClone(storyData.sceneState);
+
   let preTurnSnapshot: StoryData | null = null;
   try {
     preTurnSnapshot = structuredClone(storyData);
@@ -2304,6 +2308,7 @@ export async function generateStoryTurn(
       },
     };
     let sceneUpkeep: BackgroundLayersDelta["scene"];
+    let npcMemories: BackgroundLayersDelta["npcMemory"];
     let progressPartNotes: BackgroundLayersDelta["partNotes"];
 
     const runBackgroundLayers = async () => {
@@ -2449,8 +2454,10 @@ export async function generateStoryTurn(
           playerLine,
           memoryKeeperApiOptions,
           keeperView,
+          sceneBefore,
         );
         sceneUpkeep = kept.scene;
+        npcMemories = kept.remembers;
       } catch (memoryAgentError) {
         logger.action("Memory agent failed, skipping (fail open)", {
           error:
@@ -2571,6 +2578,7 @@ export async function generateStoryTurn(
         }),
         ...(progressPartNotes && { partNotes: progressPartNotes }),
         ...(sceneUpkeep && { scene: sceneUpkeep }),
+        ...(npcMemories && { npcMemory: npcMemories }),
       };
       if (!isEmptyLayersDelta(layersDelta)) {
         callbacks.onBackgroundLayersUpdate?.(layersDelta);

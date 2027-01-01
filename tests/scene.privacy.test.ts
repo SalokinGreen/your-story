@@ -103,4 +103,18 @@ describe("what stays behind the screen", () => {
     expect(after.sceneState!.hidden).toHaveLength(1);
     expect(withGuestScene(story() as StoryData)).not.toHaveProperty("sceneState");
   });
+
+  it("gives a guest nothing of what people remember, record or not", () => {
+    const npcMemory = {
+      n1: { memories: [{ text: "MEMORY_MARK", about: "solo", importance: 7 }], views: { solo: "VIEW_MARK" } },
+    };
+    const withRecord = story({
+      npcMemory,
+      sceneState: { present: [], hidden: [], inPlay: [], startedAtPart: 0, rev: 1 },
+    });
+    for (const s of [story({ npcMemory }), withRecord]) {
+      expect(JSON.stringify(withGuestScene(s))).not.toMatch(/MEMORY_MARK|VIEW_MARK/);
+      expect(s.npcMemory).toBe(npcMemory);
+    }
+  });
 });

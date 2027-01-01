@@ -1,7 +1,7 @@
 # NPC memories — implementation plan
 
-Status: **written 2027-01-01, waiting for the author's go-ahead. Nothing is
-built.** Reading copy: https://claude.ai/artifact/SGisJT8UDCYVYy9ZAn3AP7
+Status: **built 2027-01-01 (decision 295).** What differs from the text below is
+in the last section. Reading copy: https://claude.ai/artifact/SGisJT8UDCYVYy9ZAn3AP7
 It builds [`npc-memory-design.md`](npc-memory-design.md), approved with
 its four choices (decision 294). Files and functions were checked against
 `d028c5f8`.
@@ -291,3 +291,31 @@ Both are estimates from the drafts above, to be measured while building.
 `CLAUDE.md` (the scene record, Memory Keeper and `read_notes` bullets, test
 count), `docs/architecture-frontier.md` Frontier 1, the design's status line, and
 `docs/pending_tests.md`.
+
+## Decisions made during implementation (2027-01-01)
+
+- The display functions live in `app/misc/npcMemoryShow.ts`, not `npcMemory.ts`,
+  so the slices could be built side by side. Guest stripping, Restart and
+  `remove_npc` went in with the shared types. Sheet ownership moved to
+  `playerSheets.ts`.
+- A line reads `- Marta: on Anna: is a thief | day 3: Anna pocketed …`, because a
+  view is a free sentence and must say whom it is about.
+- Someone who is only named is marked "(mentioned, not recorded as here)", so the
+  heading's "here" does not bring them into the scene.
+- The 80% repeat rule is gone (engine review): "stole the silver locket" and
+  "returned the silver locket" share nearly every word, so making amends was
+  dropped with its new view. Only the same sentence about the same player, small
+  words aside, is a repeat; the Keeper is shown what is held and told not to
+  repeat it.
+- Seats can change (engine review): everything reads the store through
+  `npcMemoryOf`, which moves "solo" entries to the seat playing that character,
+  and back. In solo play "party" means the one player.
+- `increment_scene` ignores the player's words when it decides who was already
+  shown, since they can be an answer given mid-turn. Someone the player named may
+  be listed twice in one turn.
+- `about` also accepts one word of a name when only one player has it.
+- An older memory that names someone now hidden is left out of the Keeper's
+  request.
+- A Keeper reply that will not parse now keeps its `scene` and `remembers` too,
+  each read on its own.
+- Output estimate 170 tokens instead of 180: measured.

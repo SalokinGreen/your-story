@@ -18,6 +18,7 @@
 // Nothing here ever saves, or returns, a captured whole-story object.
 
 import { hashNotes } from "./campaignPlan";
+import { applyNpcMemories, type NpcMemoryEntry } from "./npcMemory";
 import { applyUpkeep, type SceneUpkeep } from "./scene/upkeep";
 import type {
   MemoryEntry,
@@ -106,6 +107,8 @@ export interface BackgroundLayersDelta {
    * read it. Dropped once the GM has written the scene since.
    */
   scene?: SceneUpkeep & { rev: number };
+  /** What people will remember. No `rev`: what they saw stays true. */
+  npcMemory?: NpcMemoryEntry[];
 }
 
 function memoryKey(entry: MemoryEntry | string): string {
@@ -120,7 +123,8 @@ export function isEmptyLayersDelta(delta: BackgroundLayersDelta): boolean {
     delta.directorAssistant === undefined &&
     delta.turnsSinceStoryProgressCheck === undefined &&
     !delta.partNotes &&
-    !delta.scene
+    !delta.scene &&
+    !delta.npcMemory?.length
   );
 }
 
@@ -154,6 +158,7 @@ export function applyBackgroundLayersDelta(
   if (delta.scene && delta.partId && next.sceneState?.rev === delta.scene.rev) {
     next = applyUpkeep(next, delta.scene);
   }
+  if (delta.npcMemory) next = applyNpcMemories(next, delta.npcMemory);
   if (delta.partNotes) {
     const index = findPartIndexById(next, delta.partId);
     if (index >= 0 && isGmPart(next.scene.parts[index])) {
