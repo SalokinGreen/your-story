@@ -146,10 +146,8 @@ export const AI_MODELS = {
   // Checked against ai.google.dev/gemini-api/docs/models, /deprecations and
   // /pricing on 2026-10-21. The 2.5 models are not deprecated, but Google now
   // limits access to them to keys that have used them before. The direct
-  // Google route sends a filtered tool list (providerCall.ts
-  // GOOGLE_ESSENTIAL_TOOLS, status report 6.14), which still lacks
-  // the plan, timer, thread and goal tools and the Designer's tools; the OpenRouter Gemini entry above
-  // does not have that limit.
+  // Google route sends every tool, and falls back to providerCall.ts's
+  // GOOGLE_ESSENTIAL_TOOLS only when Google answers 400.
 
   // `gemini-flash-latest` is Google's alias for its newest Flash model, which
   // Google re-points with two weeks' notice. It was Gemini 2.5 Flash when this

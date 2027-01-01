@@ -279,7 +279,6 @@ describe("asides in the visible entries", () => {
         },
       ],
       s,
-      {},
     );
     const result = run.results[0];
     expect(result.gmOnlyContext).toContain(ASIDE_NOTE);

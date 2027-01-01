@@ -322,19 +322,6 @@ export default function AIConfigTab() {
     }
     return 10;
   });
-  const [embeddingsEnabled, setEmbeddingsEnabled] = useState(() => {
-    if (typeof window !== "undefined") {
-      return localStorage.getItem("embeddingsEnabled") === "true";
-    }
-    return false;
-  });
-  const [embeddingThreshold, setEmbeddingThreshold] = useState(() => {
-    if (typeof window !== "undefined") {
-      const stored = localStorage.getItem("embeddingThreshold");
-      return stored ? parseFloat(stored) : 0.25;
-    }
-    return 0.25;
-  });
   const [usePrefill, setUsePrefill] = useState(() => {
     if (typeof window !== "undefined") {
       // Default to true (enabled)
@@ -965,91 +952,6 @@ export default function AIConfigTab() {
               +
             </button>
           </div>
-        </div>
-      </div>
-
-      {/* Semantic Search (Embeddings) Section */}
-      <div className="p-4 ys-card rounded-lg space-y-4">
-        <h4 className="text-sm font-medium text-ys-text flex items-center gap-2">
-          <DynamicIcon name="Search" className="w-4 h-4" />
-          Semantic Search
-        </h4>
-
-        <div className="flex items-center justify-between">
-          <div className="flex-1">
-            <p className="text-sm text-ys-text">
-              Enable Embeddings
-            </p>
-            <p className="text-xs text-ys-muted">
-              Use AI to find relevant lore and memories contextually
-            </p>
-          </div>
-          <label className="relative inline-flex items-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={embeddingsEnabled}
-              onChange={(e) => {
-                const newValue = e.target.checked;
-                setEmbeddingsEnabled(newValue);
-                if (typeof window !== "undefined") {
-                  localStorage.setItem("embeddingsEnabled", String(newValue));
-                }
-              }}
-              className="sr-only peer"
-            />
-            <div className="w-11 h-6 bg-ys-border peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-ys-accent rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-ys-border after:content-[''] after:absolute after:top-0.5 after:start-0.5 after:bg-ys-bg after:border-ys-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ys-accent" />
-          </label>
-        </div>
-
-        {embeddingsEnabled && (
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm text-ys-text">
-                Similarity Threshold
-              </label>
-              <span className="text-sm text-ys-accent font-medium">
-                {embeddingThreshold.toFixed(2)}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-ys-muted whitespace-nowrap">
-                🌊 Relaxed
-              </span>
-              <input
-                type="range"
-                min="0.1"
-                max="0.5"
-                step="0.05"
-                value={embeddingThreshold}
-                onChange={(e) => {
-                  const val = parseFloat(e.target.value);
-                  setEmbeddingThreshold(val);
-                  if (typeof window !== "undefined") {
-                    localStorage.setItem("embeddingThreshold", String(val));
-                  }
-                }}
-                className="flex-1 h-2 bg-ys-surface-2 rounded-lg appearance-none cursor-pointer accent-ys-accent"
-              />
-              <span className="text-xs text-ys-success whitespace-nowrap">
-                🎯 Precise
-              </span>
-            </div>
-            <p className="text-xs text-ys-muted">
-              Lower = more results (broader matching) • Higher = fewer results
-              (stricter matching)
-            </p>
-          </div>
-        )}
-
-        <div className="p-2 bg-ys-accent/10 border border-ys-accent/20 rounded-lg">
-          <p className="text-xs text-ys-muted flex items-start gap-1.5">
-            <DynamicIcon name="Info" className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-            <span>
-              When enabled, uses Mistral embeddings to semantically search lore
-              and memories for more relevant context. Billed to your own
-              Mistral key - a fraction of a cent per hundred turns.
-            </span>
-          </p>
         </div>
       </div>
 

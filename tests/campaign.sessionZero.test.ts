@@ -365,7 +365,6 @@ describe("confirm_setup with a record and no plan note", () => {
     const out = await executeGMTools(
       [call("confirm_setup", { character_summary: "Hero", campaign_hook: "A drowned village." })],
       s,
-      {},
       h,
     );
     expect(requests).toHaveLength(1);
@@ -390,7 +389,6 @@ describe("confirm_setup with a record and no plan note", () => {
     const out = await executeGMTools(
       [call("confirm_setup", { character_summary: "Hero", campaign_hook: "A drowned village.", story_name: "Drowned" })],
       s,
-      {},
       h,
     );
     expect(out.results[0].success).toBe(true);
@@ -410,7 +408,6 @@ describe("confirm_setup with a record and no plan note", () => {
     await executeGMTools(
       [call("confirm_setup", { character_summary: "Hero", campaign_hook: "x" })],
       s,
-      {},
       h,
     );
     expect(requests[0].plan.note?.title).toBe("Campaign Plan");
@@ -422,7 +419,6 @@ describe("confirm_setup with a record and no plan note", () => {
     const out = await executeGMTools(
       [call("confirm_setup", { character_summary: "Hero", campaign_hook: "x" })],
       story(),
-      {},
       h,
     );
     expect(out.results[0].success).toBe(false);
@@ -439,7 +435,6 @@ describe("confirm_setup with a record and no plan note", () => {
         call("confirm_setup", { character_summary: "Hero", campaign_hook: "x" }),
       ],
       s,
-      {},
       h,
     );
     expect(requests).toHaveLength(1);

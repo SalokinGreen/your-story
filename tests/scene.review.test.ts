@@ -73,7 +73,6 @@ describe("names", () => {
       [{ id: "a", function: { name: "increment_scene", arguments: '{"present":["Voss"]}' } }],
       s,
       {},
-      {},
       { nameTurn: { playerTextThisTurn: ["I call for Voss"] } },
     );
     expect(said.modifiedStoryData.sceneState!.present).toEqual([{ label: "Voss" }]);

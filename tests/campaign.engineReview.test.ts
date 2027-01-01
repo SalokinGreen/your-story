@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { executeCampaign } from "@/app/misc/campaign/executor";
 import { formatCampaignBrief } from "@/app/misc/campaign/brief";
-import { googleSafeToolSchema, filterToolsForGoogle } from "@/app/misc/providerCall";
+import { googleSafeToolSchema, toolsForGoogle } from "@/app/misc/providerCall";
 import { GM_TOOL_MAP } from "@/app/misc/gmTools";
 import { selectFrame } from "@/app/misc/primaMateria";
 import { run, clock, drownedKingStory, record, story, stubUuids } from "./helpers/campaignFixtures";
@@ -81,7 +81,7 @@ describe("the Google tool list", () => {
     const safe = googleSafeToolSchema(campaign);
     expect((safe.function.parameters.properties as Record<string, { type: string }>).data.type).toBe("string");
     expect((campaign.function.parameters.properties as Record<string, { type: string }>).data.type).toBe("object");
-    expect(filterToolsForGoogle([campaign])[0].function.parameters.properties.data.type).toBe("string");
+    expect(toolsForGoogle([campaign])[0].function.parameters.properties.data.type).toBe("string");
   });
 
   it("parses data sent as a JSON string back into an object", async () => {

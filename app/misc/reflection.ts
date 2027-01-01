@@ -1,7 +1,6 @@
 /**
  * Memory reflection: Generative Agents (Park et al.) scores memories by
- * recency + importance + relevance for retrieval (see embeddings.ts /
- * semanticSearchFallback.ts's memory-boost reranking for that half), but its
+ * recency + importance + relevance for retrieval, but its
  * actual differentiator is a second mechanism this codebase didn't have -
  * periodically synthesizing higher-level insights from clusters of
  * memories, not just storing them flat. Without it, the memory system can

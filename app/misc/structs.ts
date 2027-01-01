@@ -840,7 +840,7 @@ export type MultiplayerMode = "host" | "any" | "timer";
 // freeform input lean toward action, social/dialogue, or
 // investigation/tactics? Classified by keyword heuristic at input time
 // (same class of lightweight regex classification this codebase already
-// uses in embeddings.ts's calculateMemoryImportance), never by grading the
+// uses in keyword scoring), never by grading the
 // GM's own narration - it only ever looks at what the player typed/said.
 export type PlayerStyleType = "action" | "social" | "tactical";
 

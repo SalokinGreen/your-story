@@ -2810,14 +2810,6 @@ function StoryPageContent() {
         typeof window !== "undefined"
           ? parseInt(localStorage.getItem("customMaxOutput") || "8000", 10)
           : 8000;
-      const embeddingsEnabled =
-        typeof window !== "undefined"
-          ? localStorage.getItem("embeddingsEnabled") === "true"
-          : false;
-      const embeddingThreshold =
-        typeof window !== "undefined"
-          ? parseFloat(localStorage.getItem("embeddingThreshold") || "0.25")
-          : 0.25;
       const usePrefill =
         typeof window !== "undefined"
           ? localStorage.getItem("usePrefill") !== "false"
@@ -2887,8 +2879,6 @@ function StoryPageContent() {
           deepinfraKey,
           zaiKey,
           storyId: storyDbId || undefined,
-          enableEmbeddings: embeddingsEnabled,
-          embeddingThreshold,
           samplingSettings: getSamplingSettings(),
           usePrefill,
           storytellerMode,
@@ -3422,14 +3412,6 @@ function StoryPageContent() {
       typeof window !== "undefined"
         ? parseInt(localStorage.getItem("customMaxOutput") || "8000", 10)
         : 8000;
-    const embeddingsEnabled =
-      typeof window !== "undefined"
-        ? localStorage.getItem("embeddingsEnabled") === "true"
-        : false;
-    const embeddingThreshold =
-      typeof window !== "undefined"
-        ? parseFloat(localStorage.getItem("embeddingThreshold") || "0.25")
-        : 0.25;
     const usePrefill =
       typeof window !== "undefined"
         ? localStorage.getItem("usePrefill") !== "false"
@@ -3496,8 +3478,6 @@ function StoryPageContent() {
           setupPlayers: setupRoster(),
           imageJobDeps: buildImageJobDeps(),
           scenePartId: partialPart.id,
-          enableEmbeddings: embeddingsEnabled,
-          embeddingThreshold,
           samplingSettings: getSamplingSettings(),
           usePrefill,
           storytellerMode,
@@ -4529,14 +4509,6 @@ function StoryPageContent() {
       typeof window !== "undefined"
         ? parseInt(localStorage.getItem("customMaxOutput") || "8000", 10)
         : 8000;
-    const embeddingsEnabled =
-      typeof window !== "undefined"
-        ? localStorage.getItem("embeddingsEnabled") === "true"
-        : false;
-    const embeddingThreshold =
-      typeof window !== "undefined"
-        ? parseFloat(localStorage.getItem("embeddingThreshold") || "0.25")
-        : 0.25;
     const usePrefill =
       typeof window !== "undefined"
         ? localStorage.getItem("usePrefill") !== "false"
@@ -4622,8 +4594,6 @@ function StoryPageContent() {
           deepinfraKey,
           zaiKey,
           storyId: storyDbId || undefined,
-          enableEmbeddings: embeddingsEnabled,
-          embeddingThreshold,
           samplingSettings: getSamplingSettings(),
           usePrefill,
           storytellerMode,

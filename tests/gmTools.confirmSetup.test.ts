@@ -71,7 +71,7 @@ function handlers(answer: SetupConfirmationAnswer) {
 describe("confirm_setup: refusals", () => {
   it("refuses without a sheet, naming it, and never shows the card", async () => {
     const { h, requests } = handlers({ approved: true });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [plan()] }), {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [plan()] }), h);
     expect(out.results[0].success).toBe(false);
     expect(out.results[0].contextForStory).toContain("character sheet");
     expect(out.results[0].contextForStory).not.toContain("Campaign Plan");
@@ -80,7 +80,7 @@ describe("confirm_setup: refusals", () => {
 
   it("refuses without a plan, naming it", async () => {
     const { h, requests } = handlers({ approved: true });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [sheet()] }), {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [sheet()] }), h);
     expect(out.results[0].success).toBe(false);
     expect(out.results[0].contextForStory).toContain("Campaign Plan");
     expect(requests).toHaveLength(0);
@@ -88,7 +88,7 @@ describe("confirm_setup: refusals", () => {
 
   it("names both when both are missing", async () => {
     const { h } = handlers({ approved: true });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [] }), {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story({ lore: [] }), h);
     expect(out.results[0].contextForStory).toContain("character sheet");
     expect(out.results[0].contextForStory).toContain("Campaign Plan");
   });
@@ -104,7 +104,7 @@ describe("confirm_setup: refusals", () => {
       },
     });
     const { h } = handlers({ approved: true });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], s, {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], s, h);
     expect(out.results[0].success).toBe(false);
     expect(out.results[0].contextForStory).toContain("Bo");
   });
@@ -118,7 +118,7 @@ describe("confirm_setup: refusals", () => {
 
   it("rejects a call missing its summary", async () => {
     const { h } = handlers({ approved: true });
-    const out = await executeGMTools([call("confirm_setup", {})], story(), {}, h);
+    const out = await executeGMTools([call("confirm_setup", {})], story(), h);
     expect(out.results[0].success).toBe(false);
   });
 });
@@ -132,7 +132,6 @@ describe("confirm_setup: the card", () => {
         call("confirm_setup", CONFIRM_ARGS),
       ],
       story(),
-      {},
       h,
     );
     expect(requests).toHaveLength(1);
@@ -153,7 +152,6 @@ describe("confirm_setup: the card", () => {
     await executeGMTools(
       [call("confirm_setup", CONFIRM_ARGS)],
       story({ lore: [sheet(), sheet({ title: "Character: Bo", content: "Bo." }), plan()] }),
-      {},
       h,
     );
     expect(requests[0].sheets.map((s) => s.title).sort()).toEqual(["Character: Bo", "Character: Hero"]);
@@ -164,7 +162,7 @@ describe("confirm_setup: the four outcomes", () => {
   it("approved: writes the approval with the hashes of what was shown", async () => {
     const { h } = handlers({ approved: true });
     const input = story();
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], input, {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], input, h);
     expect(out.results[0].success).toBe(true);
     // Pressing Start starts the game in the same call (plan 3.5).
     expect(out.results[0].contextForStory).toContain("the game has started");
@@ -180,7 +178,7 @@ describe("confirm_setup: the four outcomes", () => {
 
   it("changes: returns the note and approves nothing", async () => {
     const { h } = handlers({ approved: false, note: "Make her a Wendigo" });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story(), {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story(), h);
     expect(out.results[0].success).toBe(false);
     expect(out.results[0].contextForStory).toContain("Make her a Wendigo");
     expect(out.modifiedStoryData.setup?.approval).toBeUndefined();
@@ -189,7 +187,7 @@ describe("confirm_setup: the four outcomes", () => {
 
   it("dismissed: asks what to change and approves nothing", async () => {
     const { h } = handlers({ dismissed: true });
-    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story(), {}, h);
+    const out = await executeGMTools([call("confirm_setup", CONFIRM_ARGS)], story(), h);
     expect(out.results[0].success).toBe(false);
     expect(out.results[0].contextForStory).toBe(
       "[The player closed the card; ask what they want to change.]",
@@ -206,7 +204,6 @@ describe("confirm_setup: the four outcomes", () => {
         call("edit_note", { title: "Campaign Plan", content: "# Plan\nChanged", reason: "x" }),
       ],
       story(),
-      {},
       h,
     );
     expect(out.modifiedStoryData.setup?.approval).toBeDefined();
@@ -221,7 +218,6 @@ describe("confirm_setup: the four outcomes", () => {
         call("start_game", { story_name: "Too Late" }),
       ],
       story(),
-      {},
       h,
     );
     // The approval started the game; a direct start_game after it is refused.
@@ -240,7 +236,6 @@ describe("cancellation", () => {
     const out = await executeGMTools(
       [call("confirm_setup", CONFIRM_ARGS), call("start_game", { story_name: "Too Early" })],
       input,
-      {},
       h,
     );
     expect(out.aborted).toBe(true);
@@ -272,7 +267,6 @@ describe("cancellation", () => {
         call("start_game", { story_name: "Never" }),
       ],
       input,
-      {},
       {
         requestPlayerAnswer: async () => {
           controller.abort(); // the player pressed Stop while the question was up
@@ -293,7 +287,6 @@ describe("cancellation", () => {
     const out = await executeGMTools(
       [call("confirm_setup", CONFIRM_ARGS), call("start_game", { story_name: "Nope" })],
       story(),
-      {},
       {
         requestSetupConfirmation: async () => {
           controller.abort();
@@ -317,7 +310,6 @@ describe("cancellation", () => {
       [call("start_game", { story_name: "Nope" })],
       story(),
       {},
-      {},
       { abortSignal: controller.signal },
     );
     expect(out.aborted).toBe(true);
@@ -330,7 +322,6 @@ describe("cancellation", () => {
     const out = await executeGMTools(
       [call("confirm_setup", CONFIRM_ARGS), call("start_game", { story_name: "Fine" })],
       story(),
-      {},
       h,
       { abortSignal: controller.signal },
     );
@@ -346,7 +337,6 @@ describe("confirm_setup and start_game outside session zero", () => {
     const out = await executeGMTools(
       [call("confirm_setup", CONFIRM_ARGS), call("start_game", { story_name: "Renamed" })],
       started,
-      {},
       h,
     );
     expect(requests).toHaveLength(0);

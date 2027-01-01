@@ -308,7 +308,6 @@ describe("add_npc and update_npc", () => {
       [npc("Ottoline Spry")],
       first.modifiedStoryData,
       {},
-      {},
       { nameTurn: first.nameTurn, turnStartLore: story().lore },
     );
     expect(second.results[0].success).toBe(false);
@@ -316,7 +315,7 @@ describe("add_npc and update_npc", () => {
 
   it("accepts a name the player typed this turn, in session zero too", async () => {
     const s = story({ sessionZeroActive: true });
-    const out = await executeGMTools([npc("Tobias Wren")], s, {}, {}, { nameTurn: newNameTurn(["My character is Tobias Wren"]) });
+    const out = await executeGMTools([npc("Tobias Wren")], s, {}, { nameTurn: newNameTurn(["My character is Tobias Wren"]) });
     expect(out.results[0].success).toBe(true);
   });
 

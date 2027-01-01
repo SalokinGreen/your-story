@@ -10,6 +10,25 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2027-01-01: Gemini with the whole tool list (decision 293)
+
+Needs a Google AI Studio key and spends its quota, so no session has run it.
+
+- **A turn on a Google key.** Settings → AI → Default: a "Google Gemini" model.
+  Play three turns in a story with a campaign, and ask the GM to note a new
+  goal. Expected: each turn ends with story text, and the turn's details show
+  `create_goal`. Failure: the Debug Logs say "Gemini refused the request -
+  retrying with the essential tools only". The game still plays, but without
+  the plan, thread and goal tools; copy the logged detail into an issue.
+- **A turn that used to run long.** In the same story say "I look around".
+  Expected: one or two rounds. Failure: the turn runs to the round limit.
+- **The Designer on a Google key.** Ask it for a premise. Expected: the premise
+  appears in the inspector. Failure: an error naming a schema, as the Designer
+  has no short list to fall back to.
+- **A fight on a Google key.** Start one with two enemies. Expected: both appear
+  with their stats. Failure: a 400, or `add_combatant` refused: its `stats`
+  field is an open object, which Gemini may not accept (older than this change).
+
 ## 2026-12-28: the starters' opening scenes and eval cases (living world W5)
 
 - With a real GM model, start each of the four starters and finish session

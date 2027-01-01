@@ -90,7 +90,6 @@ describe("gm_roll", () => {
         }),
       ],
       createMockStoryData(),
-      {},
       {
         requestDiceThrow: async (request) => {
           seen.push(request);

@@ -300,7 +300,6 @@ describe("feat_roll", () => {
     const out = await executeGMTools(
       [{ id: "t1", function: { name: "feat_roll", arguments: JSON.stringify({ hero: "Bryn", feats: ["Quick"], dc: 5, reason: "x" }) } }],
       s,
-      {},
       { requestDiceThrow } as never,
     );
     expect(requestDiceThrow).toHaveBeenCalledTimes(1);

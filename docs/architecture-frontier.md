@@ -51,9 +51,8 @@ Quick anchor, not a restatement - see the changelog for the full picture:
   tension, a progress bar, pending moves) - see Frontier 3's correction
   below on what that panel does and doesn't cover.
 - **Memory**: `MemoryEntry` carries timestamp/sceneIndex/entityIds/importance;
-  semantic search reranks by a bounded recency/importance/entity boost (only
-  actually fires when embeddings are configured, which is off by default -
-  worth knowing before treating it as universally live); `reflection.ts`
+  recall is a literal search (the embeddings client and its semantic rerank
+  were removed on 2027-01-01, decision 293); `reflection.ts`
   periodically synthesizes higher-level insights from memory clusters once
   cumulative importance crosses a threshold (Generative Agents' actual
   differentiator, not just its scoring formula), and those insights are now
@@ -382,7 +381,8 @@ surfacing) and shipped `observer.ts`/the memory agent beyond what this list
 originally asked for. Ranked by (value ÷ (effort × risk)), given everything
 above:
 
-1. **Fix `ask_question`'s spotlight-tracking gap** (Frontier 6). Low effort
+1. **Done 2027-01-01 (decision 293):** fix `ask_question`'s
+   spotlight-tracking gap (Frontier 6). Low effort
    - the answer-resolution path already knows which player answered - and
    closes a real, demonstrated inconsistency between a very recently
    shipped feature and the pre-existing director layer.

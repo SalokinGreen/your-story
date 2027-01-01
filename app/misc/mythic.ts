@@ -441,7 +441,7 @@ const ARC_LAG_THRESHOLD = 3;
 // never the GM's own narration (that would risk grading prose, the
 // unreliable pattern this codebase's audit history rules out elsewhere).
 // Same class of lightweight regex heuristic already used in
-// embeddings.ts's calculateMemoryImportance. First match wins; ambiguous or
+// memory importance scoring. First match wins; ambiguous or
 // keyword-free input classifies as null (no signal), not guessed.
 const ACTION_KEYWORDS =
   /\b(attack|fight|strike|shoot|charge|kill|stab|swing|punch|slash|dodge|block|chase)\b/i;
@@ -521,6 +521,42 @@ export function classifyToolActivityStyle(
 
   if (counts[0][1] === 0 || counts[0][1] === counts[1][1]) return null;
   return counts[0][0];
+}
+
+/**
+ * Counts an answer to the GM's question as being heard: each player named on
+ * an answered question goes back to 0 turns since they spoke, and in play
+ * their words feed their style counter, as a typed line does (page.tsx's
+ * handleCustomInput). Nobody else's counter moves: the turn already counted.
+ * A question naming no seat says nothing about who answered, so it is ignored.
+ */
+export function creditAnswersToPlayers(
+  storyData: StoryData,
+  answers: { playerName?: string; text: string }[],
+): void {
+  const seats = storyData.multiplayer?.couchPlayers ?? [];
+  if (!storyData.multiplayer || seats.length <= 1) return;
+  const norm = (s: string | undefined) => s?.trim().toLowerCase() ?? "";
+  const focus = { ...(storyData.multiplayer.couchPlayerFocus ?? {}) };
+  const styles = { ...(storyData.multiplayer.playerStyleCounts ?? {}) };
+  for (const answer of answers) {
+    const name = norm(answer.playerName);
+    const named = name ? seats.filter((p) => norm(p.name) === name) : [];
+    if (named.length !== 1 || !answer.text.trim()) continue;
+    const id = named[0].id;
+    focus[id] = 0;
+    // Setup answers describe a character, not how the player likes to play.
+    const style = storyData.sessionZeroActive ? null : classifyPlayerStyle(answer.text);
+    if (style) {
+      const current = styles[id] ?? { action: 0, social: 0, tactical: 0 };
+      styles[id] = { ...current, [style]: current[style] + 1 };
+    }
+  }
+  storyData.multiplayer = {
+    ...storyData.multiplayer,
+    couchPlayerFocus: focus,
+    playerStyleCounts: styles,
+  };
 }
 
 /** The style with the highest observed count, or null if there's no signal yet. */
@@ -787,7 +823,8 @@ export function selectDirectorMove(
 
   // Couch co-op spotlight tracking: bias toward whichever player has gone
   // the longest without speaking (ScenePart.speakerIds / couchPlayerFocus,
-  // updated client-side in page.tsx's handleCustomInput). No-op for
+  // updated by page.tsx's handleCustomInput and by creditAnswersToPlayers
+  // when a player answers a question addressed to them). No-op for
   // single-player stories - the overwhelming majority. Fairness of screen
   // time always comes first - player-style modeling (playerStyleCounts)
   // only breaks a close tie between similarly-neglected players, it never

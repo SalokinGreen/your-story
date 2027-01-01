@@ -44,7 +44,6 @@ async function ask(
   const out = await executeGMTools(
     [{ id: "q1", function: { name: "ask_question", arguments: JSON.stringify({ questions }) } }],
     STORY,
-    {},
     h,
   );
   const result = out.results[0];

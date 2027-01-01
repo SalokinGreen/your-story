@@ -187,10 +187,6 @@ import {
 import type { ImageToolContext, ImageJobTarget } from "./imageJobs";
 import { validateToolArgs, formatValidationErrors } from "./toolValidation";
 import {
-  semanticSearchFallback,
-  SemanticSearchContext,
-} from "./semanticSearchFallback";
-import {
   askFate,
   FateAnswer,
   generateElement,
@@ -199,6 +195,7 @@ import {
   MYTHIC_TABLE_NAMES,
   ElementCategory,
   markOracleConsulted,
+  creditAnswersToPlayers,
   ORACLE_USE_TOOL_NAMES,
 } from "./mythic";
 import { dieLabel, parseTableNote, rollTable, selectTable, tablePathLabel } from "./tableRoll";
@@ -1149,7 +1146,6 @@ function normalizeLegacyToolArgs(
 export async function executeGMTools(
   toolCalls: { id: string; function: { name: string; arguments: string } }[],
   storyData: StoryData,
-  semanticContext: SemanticSearchContext = {},
   interaction: GMInteractionHandlers = {},
   toolContext: GMToolContext = {}
 ): Promise<GMExecutionResult> {
@@ -1276,7 +1272,7 @@ export async function executeGMTools(
           ? (params as Record<string, unknown>)
           : {};
       // Google gets `campaign.data` as a JSON string (Gemini rejects an
-      // object schema with no properties, see filterToolsForGoogle).
+      // object schema with no properties, see googleSafeToolSchema).
       if (call.function.name === "campaign" && typeof argsRecord.data === "string") {
         try {
           const parsed: unknown = JSON.parse(argsRecord.data);
@@ -1458,11 +1454,10 @@ export async function executeGMTools(
           }
           break;
         case "search_memory":
-          result = await executeSearchMemory(
+          result = executeSearchMemory(
             call.id,
             params as SearchMemoryParams,
-            modified,
-            semanticContext
+            modified
           );
           break;
         case "get_game_state":
@@ -1668,45 +1663,7 @@ export async function executeGMTools(
 
           if (stateResult.responses.length > 0) {
             const response = stateResult.responses[0];
-            let message = response.message;
-
-            // search_notes is a literal substring search - if it found
-            // nothing, try semantic search before reporting failure. See
-            // semanticSearchFallback.ts for why this is a fallback rather
-            // than the primary strategy.
-            if (
-              call.function.name === "search_notes" &&
-              /^No matches found for /.test(message)
-            ) {
-              const query =
-                (params as { query?: string } | undefined)?.query || "";
-              const semanticOutcome = await semanticSearchFallback(
-                "lore",
-                query,
-                semanticContext
-              );
-              if (semanticOutcome.status === "ok" && semanticOutcome.matches.length > 0) {
-                const semanticMatches = semanticOutcome.matches;
-                message += `\n\nNo exact matches, but found ${
-                  semanticMatches.length
-                } semantically related note${
-                  semanticMatches.length === 1 ? "" : "s"
-                }:\n${semanticMatches
-                  .map((m) => {
-                    const excerpt = m.content.slice(0, 200);
-                    const note = modified.lore?.find((l) => l.title === m.key);
-                    return isHiddenFromPlayerNote(note)
-                      ? `• "${m.key}": [[HIDDEN_LORE:${m.key}]]${excerpt}[[/HIDDEN_LORE]]`
-                      : `• "${m.key}": ${excerpt}`;
-                  })
-                  .join("\n")}`;
-              } else if (semanticOutcome.status === "error") {
-                // A real degradation, not "genuinely nothing relevant" -
-                // tell the GM rather than letting it read a plain "no
-                // matches" as proof nothing relevant exists (H4).
-                message += `\n\n[Semantic search unavailable right now (${semanticOutcome.message}) - only exact matches were checked]`;
-              }
-            }
+            const message = response.message;
 
             // Convert state tool response to GM tool result format
             result = {
@@ -2230,24 +2187,47 @@ function compare(operator: string, left: number, right: number): boolean {
 }
 
 /**
- * Evaluates one arithmetic side of an expression, with dice already rolled
- * out of it. Everything that isn't a number, operator, space or paren is
- * stripped first, so a stray word or comparison operator can't reach the
- * evaluator.
+ * The signs a model may write for the operators, and a bare `d20` as `1d20`
+ * (as diceFormula.ts reads it).
+ */
+function normalizeExpression(expression: string): string {
+  return expression
+    .replace(/[×✕]/g, "*")
+    .replace(/÷/g, "/")
+    .replace(/[−–]/g, "-")
+    .replace(/≥/g, ">=")
+    .replace(/≤/g, "<=")
+    .replace(/≠/g, "!=")
+    .replace(/(^|[^\p{L}\p{N}])d(?=\d)/giu, (_, before: string) => `${before}1d`);
+}
+
+/**
+ * Plain arithmetic only. Anything else throws: dropping what it did not
+ * understand turned `min(12,10)` into 1210 (status report 6.17).
  */
 function evaluateArithmetic(expression: string): number {
-  const safeExpression = expression.replace(/[^0-9+\-*/(). ]/g, "");
-  if (!safeExpression.trim()) {
-    throw new Error("empty expression");
+  let safe = expression.replace(/\b(?:DC|TN)\s*(?=\d)/gi, "");
+  // "1,000": only as a thousands separator, never inside brackets, where a
+  // comma would be separating a function's arguments.
+  if (!safe.includes("(")) safe = safe.replace(/(\d),(?=\d{3}(?!\d))/g, "$1");
+  if (!safe.trim()) throw new Error("empty expression");
+  if (!/^[\d+\-*/().\s]+$/.test(safe) || /\/[/*]/.test(safe)) {
+    throw new Error("not plain arithmetic");
   }
-  // Function rather than eval - the input is already reduced to digits and
-  // arithmetic operators by the strip above.
-  const value = new Function(`return ${safeExpression}`)() as number;
+  // "05" is not octal.
+  safe = safe.replace(/(^|[^\d.])0+(?=\d)/g, "$1");
+  // Function rather than eval - the check above leaves only digits and
+  // arithmetic operators.
+  const value = new Function(`return (${safe.replace(/\s+/g, " ")})`)() as number;
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error("not a finite number");
   }
   return value;
 }
+
+/** What to do instead, for an expression that is not plain arithmetic. */
+const PLAIN_ARITHMETIC_HINT =
+  "Use numbers, + - * / and brackets only: no words, no commas, no functions such as min or max (compare the two numbers, or write the one that applies), no % or ^.";
 
 function executeCalculate(
   toolCallId: string,
@@ -2255,7 +2235,7 @@ function executeCalculate(
 ): GMToolResult {
   // Parse expression, handling dice, basic math, and comparisons
   // Supports: "20 - 4", "50 + 2d6", "100 - 1d20 + 5", "17+3 >= 15"
-  let expression = params.expression;
+  let expression = normalizeExpression(String(params.expression ?? ""));
 
   const failure = (detail: string): GMToolResult => ({
     toolName: "calculate",
@@ -2319,7 +2299,7 @@ function executeCalculate(
       right = evaluateArithmetic(split.right);
     } catch {
       return failure(
-        `Could not evaluate the comparison "${params.expression}" - both sides need to be plain arithmetic, e.g. "17+3 >= 15"`
+        `Could not evaluate the comparison "${params.expression}" - both sides need to be plain arithmetic, e.g. "17+3 >= 15", one comparison per call. ${PLAIN_ARITHMETIC_HINT}`
       );
     }
 
@@ -2354,7 +2334,7 @@ function executeCalculate(
   try {
     result = evaluateArithmetic(expression);
   } catch {
-    return failure(`Could not evaluate "${params.expression}"`);
+    return failure(`Could not evaluate "${params.expression}". ${PLAIN_ARITHMETIC_HINT}`);
   }
 
   const contextForStory =
@@ -3049,6 +3029,16 @@ async function executeAskQuestion(
     ),
     "]",
   ].join("\n");
+
+  // "You decide" is not the player speaking.
+  if (storyData) {
+    creditAnswersToPlayers(
+      storyData,
+      answers
+        .filter((a) => !a.skipped && !a.delegated)
+        .map((a) => ({ playerName: a.targetPlayerName, text: a.answer })),
+    );
+  }
 
   // Session zero: count the answered creation step and say where setup stands.
   let progressNote = "";
@@ -4613,17 +4603,12 @@ export function resolveCheckPerTurnVisibility(storyData: StoryData): string[] {
   return revealed;
 }
 
-/**
- * Execute a search through memory entries. Falls back to semantic search
- * (embeddings) when the literal pattern match finds nothing and semantic
- * search is configured for this story - see semanticSearchFallback.ts.
- */
-async function executeSearchMemory(
+/** Execute a literal pattern search through memory entries. */
+function executeSearchMemory(
   toolCallId: string,
   params: SearchMemoryParams,
-  storyData: StoryData,
-  semanticContext: SemanticSearchContext
-): Promise<GMToolResult> {
+  storyData: StoryData
+): GMToolResult {
   const { patterns, max_results = 10 } = params;
 
   if (!patterns || patterns.length === 0) {
@@ -4668,43 +4653,7 @@ async function executeSearchMemory(
   let contextForStory = `[Search Memory: ${patterns.join(", ")}]`;
 
   if (matches.length === 0) {
-    // Literal match found nothing - try semantic search before giving up.
-    const semanticOutcome = await semanticSearchFallback(
-      "memory",
-      patterns.join(" "),
-      semanticContext,
-      memoryEntries
-    );
-    if (semanticOutcome.status === "ok" && semanticOutcome.matches.length > 0) {
-      const semanticMatches = semanticOutcome.matches;
-      contextForStory += `\n[No exact matches, but found ${
-        semanticMatches.length
-      } semantically related ${
-        semanticMatches.length === 1 ? "memory" : "memories"
-      }]`;
-      for (let i = 0; i < semanticMatches.length; i++) {
-        const source = memoryEntries.find((m) => getMemoryContent(m) === semanticMatches[i].content);
-        contextForStory += `\n\n**Related memory ${i + 1}:** ${semanticMatches[i].content}${dayOf(source)}`;
-      }
-      return {
-        toolName: "search_memory",
-        toolCallId,
-        success: true,
-        result: {
-          type: "search_memory",
-          matchCount: semanticMatches.length,
-          totalMemories: memoryEntries.length,
-        },
-        contextForStory,
-      };
-    }
-    if (semanticOutcome.status === "error") {
-      // A real degradation, not "genuinely nothing relevant" - tell the GM
-      // rather than letting it treat this like a confirmed empty search (H4).
-      contextForStory += `\n[No exact matches. Semantic search is unavailable right now (${semanticOutcome.message}) - only exact matches were checked]`;
-    } else {
-      contextForStory += `\n[No matching memories found (searched ${memoryEntries.length} entries)]`;
-    }
+    contextForStory += `\n[No matching memories found (searched ${memoryEntries.length} entries)]`;
   } else {
     contextForStory += `\n[Found ${matches.length} matching ${
       matches.length === 1 ? "memory" : "memories"

@@ -9,8 +9,6 @@ export const SYNCABLE_SETTINGS_KEYS = [
   "maxToolLoops",
   "customMaxContext",
   "customMaxOutput",
-  "embeddingsEnabled",
-  "embeddingThreshold",
   "usePrefill",
   "storytellerMode",
   "deAiifyWords",
