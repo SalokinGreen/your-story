@@ -22,7 +22,6 @@ import {
   CommandResponse,
   Choice,
   ScenePart,
-  MemoryEntry,
   GMConversationMessage,
   ReasoningDetail,
   ObserverFlag,
@@ -174,9 +173,6 @@ import {
 } from "@/app/misc/gmExecutor";
 import { executeTools, ToolCall, STATE_CHANGE_TOOLS } from "@/app/misc/toolExecutor";
 import { logger } from "@/app/misc/logger";
-import {
-  syncNewMemories,
-} from "@/app/misc/embeddings";
 import {
   SamplingSettings,
   getSamplingSettings,
@@ -487,10 +483,7 @@ export interface GenerationOptions {
   // GM is never offered generate_image. Host only: guests never generate.
   imageJobDeps?: ImageJobDeps;
   scenePartId?: string;
-  // Embedding-based context retrieval
-  storyId?: string; // Required for embedding search
-  enableEmbeddings?: boolean; // Whether to use embedding-based context
-  embeddingThreshold?: number; // Similarity threshold (0.1-0.5, default 0.25)
+  storyId?: string;
   // GM Stage (new architecture: AI determines mechanics via tool calls)
   enableGMStage?: boolean;
   gmStageModel?: string; // Model to use for GM stage (defaults to toolsModel)
@@ -4025,11 +4018,6 @@ async function generateStoryTurnOnce(
               reaskBlocking && reask?.timeOnly ? callsToRun.map(keepScene) : callsToRun,
               storyData,
               {
-                enabled: options.enableEmbeddings,
-                storyId: options.storyId,
-                token,
-              },
-              {
                 requestManualRoll: beforePausing(
                   timedPause(callbacks.onAskForRoll),
                 ),
@@ -4611,8 +4599,7 @@ async function generateStoryTurnOnce(
                     role: "user",
                     content: pending.check.message,
                   });
-                  // Explicit auto: the GM may decline, even on Google, where
-                  // an unset choice means "required".
+                  // Explicit auto: the GM may decline.
                   forceToolChoiceNextRound = "auto";
                   continue gmRoundLoop;
                 }
@@ -4827,6 +4814,15 @@ async function generateStoryTurnOnce(
             parts: gmAccumulatedStory.length,
             totalLength: gmFinalStoryContent.length,
           });
+        }
+
+        // Rounds that wrote only thinking hold no story: leave the turn to the
+        // narrator instead of saving an empty one (status report 6.19).
+        if (gmFinalStoryContent && !polishGMProse(gmFinalStoryContent, false)) {
+          logger.action("The GM wrote no visible prose - not using it as the story", {
+            rawLength: gmFinalStoryContent.length,
+          });
+          gmFinalStoryContent = "";
         }
 
         // Session zero without a started game never runs the separate
@@ -5347,59 +5343,6 @@ async function generateStoryTurnOnce(
     if (!options.skipChoices) {
       logger.action("Stage 3: Running choices generation");
       await runChoicesGeneration();
-    }
-
-    // ========================================
-    // STAGE 4: Sync new memories to embeddings
-    // The GM primarily uses search_memory's literal pattern match on demand
-    // (agentic retrieval, not automatic RAG pre-injection - see the STAGE 0
-    // comment above). But search_memory now has a semantic fallback for
-    // when that literal match misses (see semanticSearchFallback.ts and
-    // gmExecutor.ts's executeSearchMemory), and that fallback only finds
-    // anything if memories actually have embeddings - hence still syncing
-    // them here, fire-and-forget, same as lore sync in story/page.tsx.
-    // ========================================
-    if (
-      options.enableEmbeddings &&
-      options.storyId &&
-      storyData.memory.length > 0
-    ) {
-      // Fire and forget - don't block generation completion
-      const memoryCount = storyData.memory.length;
-      syncNewMemories(
-        options.storyId,
-        storyData.memory,
-        new Set(), // We'll embed all memories; duplicates handled by upsert
-        token,
-      )
-        .then((result) => {
-          if (result.synced > 0 || result.cleaned > 0) {
-            logger.action("Synced memories to embeddings", {
-              synced: result.synced,
-              cleaned: result.cleaned,
-              total: memoryCount,
-            });
-          }
-          // Mark embedded memory entries
-          if (result.embeddedIndices && result.embeddedIndices.length > 0) {
-            result.embeddedIndices.forEach((index) => {
-              const entry = storyData.memory[index];
-              if (entry) {
-                if (typeof entry === "string") {
-                  // Convert to MemoryEntry with embedded: true
-                  storyData.memory[index] = { content: entry, embedded: true };
-                } else {
-                  // Mark existing MemoryEntry as embedded
-                  entry.embedded = true;
-                }
-              }
-            });
-          }
-        })
-        .catch((err) => {
-          // Non-fatal - just log
-          logger.action("Memory embedding sync failed", { error: err.message });
-        });
     }
 
     // ========================================

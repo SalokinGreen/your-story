@@ -556,3 +556,11 @@ The design is [`living-world-design.md`](living-world-design.md). These answers 
 | 290 | "How hard may something that happens off-screen hit the player's world?" | **"Warn before harm (Recommended)".** Lasting harm only when a clock fills, after at least one warning the player could see. Rejected: anything goes; following the campaign style. |
 | 291 | "Do you approve this design, so I can write the implementation plan?" | **"Approved".** This accepts the six choices in the design's §14 as written. |
 | 292 | "Do you approve this plan, so I can start building all five slices in order?" | **"Build all five".** W1 to W5 in order, each reviewed; nothing merges without the author's word. |
+
+### What to work on next (2027-01-01)
+
+Asked which improvements would help most, the session offered a ranked list.
+
+| # | question | decision |
+|---|---|---|
+| 293 | Which of the ranked improvements to do | **"Do 2, 3, and 4".** 2: fix the small bugs that spoil a turn (status report 6.9, 6.14, 6.17, 6.18, 6.19). 3: count answers to the GM's questions when sharing attention between two players. 4: NPCs with memories of their own, which the session had said needs a design first; [`npc-memory-design.md`](npc-memory-design.md) is that design and is not approved yet. |

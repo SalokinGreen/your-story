@@ -680,8 +680,7 @@ describe("automatic portraits", () => {
       expect(await withPortraitLock("story", "n1", false, async () => {})).toBe(false);
       const refused = await executeGMTools(
         [{ id: "c1", function: { name: "generate_image", arguments: JSON.stringify({ subject: "npc", npc_id: "n1", description: "x" }) } }],
-        h.current.sd,
-        {}, {},
+        h.current.sd, {},
         { imageJobs: { enabled: true, maxPerScene: 2, scenePartId: "p", enqueue: () => "never" } },
       );
       expect(JSON.stringify(refused.results[0].result)).toContain("already being painted");

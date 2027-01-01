@@ -26,10 +26,6 @@ const ALLOWED: Record<string, string> = {
   // Only reached on the web build - the standalone branch above it calls the
   // provider directly (see summarizeOCRStream's isStandalone() guard).
   "misc/ocrSummarizeStream.ts": "guarded by isStandalone()",
-  // The /api/embeddings/* routes were deleted (PR #64), so this client is dead
-  // on every build. Removing it, and the settings toggle that still reaches
-  // it, is status report §6.9.
-  "misc/embeddings.ts": "dead client, routes deleted - see §6.9",
 };
 
 function listSourceFiles(dir: string): string[] {

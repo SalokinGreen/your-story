@@ -131,7 +131,6 @@ describe("time at the tool boundary", () => {
       [{ id: "c2", function: { name: "increment_scene", arguments: '{"same_scene":true,"days":2}' } }],
       first.modifiedStoryData,
       {},
-      {},
       { turnTime: first.turnTime },
     );
     expect(next.modifiedStoryData.sceneState!.time).toEqual({ day: 7, part: "evening" });
@@ -181,7 +180,6 @@ describe("time at the tool boundary", () => {
     const out = await executeGMTools(
       [{ id: "c", function: { name: "increment_scene", arguments: '{"days":2}' } }],
       s,
-      {},
       {},
       { abortSignal: stop.signal },
     );

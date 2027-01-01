@@ -483,6 +483,9 @@ domain or generate the capability at build time).
 
 ### 6.9 Embeddings toggle points at a deleted backend
 
+> **Update 2027-01-01: fixed.** The Settings card, the client, the fallback search
+> and the stage 4 sync are deleted (decision 293). Recall is a literal search.
+
 Settings → AI Config still offers **"Enable Embeddings"** (`embeddingsEnabled`,
 `embeddingThreshold`). `app/misc/embeddings.ts` calls `/api/embeddings/{generate,
 search,upsert,keys,cleanup}` — those routes were deleted in `3348a4a` (PR #64).
@@ -586,6 +589,10 @@ generate the icons (`generate-icons.sh` exists at the repo root).
 > `tests/generation.sideCallModel.test.ts` covers it.
 
 ### 6.14 Google tool filter is stale — session zero can't end on Gemini
+
+> **Update 2027-01-01: fixed in code, not yet tried live.** Gemini is sent every tool,
+> with one retry on the short list after a 400, and an unset `tool_choice` is
+> `auto` (decision 293). The live check is in `pending_tests.md`.
 
 **Severity: medium (Google/Gemini users only).** Verified.
 
@@ -709,6 +716,9 @@ Found 2026-10-22; verified in the code.
 
 ### 6.17 `calculate` strips letters and commas: `min(12,10)` evaluates as 1210
 
+> **Update 2027-01-01: fixed.** Anything but plain arithmetic is refused with a
+> hint (decision 293).
+
 **Severity: medium (a confident wrong answer).** Found 2026-10-22; verified in
 the code and measured.
 
@@ -726,6 +736,8 @@ the code and measured.
 
 ### 6.18 `search_notes` ignores `enabled`
 
+> **Update 2027-01-01: fixed** (decision 293).
+
 **Severity: low.** Found 2026-10-22; verified in the code.
 
 - `search_notes` skips notes with `on === false` but never checks `enabled`
@@ -734,6 +746,9 @@ the code and measured.
 - **Fix:** skip `enabled === false` in the search loop, with a test.
 
 ### 6.19 A thinking-only GM turn saves an empty story
+
+> **Update 2027-01-01: fixed.** With no visible prose the turn goes to the narrator
+> (decision 293).
 
 **Severity: medium (a blank turn).** Found 2026-10-22; reproduced in a
 measurement harness, and the path checked in the code.
@@ -956,7 +971,7 @@ Sources: `docs/architecture-frontier.md` (last edited Jul 22),
 
 | # | Item | Status | Evidence |
 |---|---|---|---|
-| 1 | **`ask_question` spotlight-tracking gap** (Frontier 6) | **Not started** | `couchPlayerFocus` is written only in `page.tsx:~1946-1955` (`handleCustomInput`); `playerStyleCounts` only at `page.tsx:~1980`, `~2205`. The answer path `requestPlayerAnswer`/`resolveAskQuestion` (`page.tsx:~3419-3430`) touches neither. Low effort: the resolution path already knows which player answered. |
+| 1 | **`ask_question` spotlight-tracking gap** (Frontier 6) | **Not started** (done 2027-01-01, decision 293) | `couchPlayerFocus` is written only in `page.tsx:~1946-1955` (`handleCustomInput`); `playerStyleCounts` only at `page.tsx:~1980`, `~2205`. The answer path `requestPlayerAnswer`/`resolveAskQuestion` (`page.tsx:~3419-3430`) touches neither. Low effort: the resolution path already knows which player answered. |
 | 2 | **Per-chapter tension target + historical pacing sparkline** (Frontier 3) | **Not started** | `storyProgress()` (`mythic.ts:384`) is still `currentChapter / max_chapters`; `targetTensionForProgress` (`:403`) is one campaign-wide Freytag curve. No `tensionHistory`/sparkline anywhere; `ContextViewer.tsx:~1130-1144` shows only live tension + pending moves. |
 | 3 | **NPC-scoped reflection** (Frontier 1, item 2) | **Not started** | `planReflection` (`reflection.ts:58`) reflects over all new memories, no `entityIds` filter. |
 

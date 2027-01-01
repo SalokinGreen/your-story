@@ -76,7 +76,7 @@ function context(overrides: Partial<ImageToolContext> = {}): Ctx {
 }
 
 async function run(sd: StoryData, args: Record<string, unknown>, ctx?: ImageToolContext) {
-  return executeGMTools([call(args)], sd, {}, {}, ctx ? { imageJobs: ctx } : {});
+  return executeGMTools([call(args)], sd, {}, ctx ? { imageJobs: ctx } : {});
 }
 
 describe("generate_image wiring", () => {

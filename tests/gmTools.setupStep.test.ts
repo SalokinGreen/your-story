@@ -92,7 +92,7 @@ function answering(answer: AskQuestionAnswer | ((r: AskQuestionRequest) => AskQu
 // form, gmTools.setupForm.test.ts) has already had its one refusal.
 async function run(s: StoryData, calls: ReturnType<typeof call>[], h: GMInteractionHandlers, players?: { id: string; name: string }[]) {
   const let_through = { ...s, setup: { ...s.setup, refusedForm: currentSetupForm(s, players)?.key } };
-  return executeGMTools(calls, let_through, {}, h, { setupPlayers: players });
+  return executeGMTools(calls, let_through, h, { setupPlayers: players });
 }
 
 describe("recording a step", () => {

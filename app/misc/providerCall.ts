@@ -237,9 +237,12 @@ export interface GenerateError {
 }
 
 /**
- * Filter tools for Google/Gemini to stay within schema complexity limits.
- * Google's API can only handle ~25-30 tools with complex schemas.
- * We keep only the most essential GM tools.
+ * The GM tools a Gemini request falls back to. Gemini is sent the whole list,
+ * like every other provider; when it answers 400, the request is sent once more
+ * with only these (postChatRequest). Until 2027-01-01 this was the only list it
+ * ever got, which dropped the plan, timer, thread and goal tools and every
+ * Game Designer tool (status report 6.14). Google documents a limit of 128
+ * declarations; the fallback is for a schema it finds too complex.
  */
 export const GOOGLE_ESSENTIAL_TOOLS = new Set([
   // Fantastic Realms (systems/fantastic-realms): offered only to its stories
@@ -354,11 +357,29 @@ export function googleSafeToolSchema<T extends ProviderTool>(tool: T): T {
   };
 }
 
-export function filterToolsForGoogle<T>(tools: T[]): (T & ProviderTool)[] {
-  return tools
-    .filter(isProviderTool)
-    .filter((t) => GOOGLE_ESSENTIAL_TOOLS.has(t.function.name))
-    .map((t) => googleSafeToolSchema(t));
+/**
+ * Set once Gemini has refused the whole tool list and taken the short one, so
+ * the rest of the session does not pay for a refusal every round.
+ */
+let googleToolListRejected = false;
+
+/** Test hook: forget a tool list rejection. */
+export function resetGoogleToolListRejected(): void {
+  googleToolListRejected = false;
+}
+
+/** The essential GM tools in `tools`, or null when that is none or all of them. */
+function essentialGoogleTools<T>(tools: T[]): T[] | null {
+  const kept = tools.filter(
+    (t) => isProviderTool(t) && GOOGLE_ESSENTIAL_TOOLS.has(t.function.name),
+  );
+  return kept.length > 0 && kept.length < tools.length ? kept : null;
+}
+
+/** The tools as Gemini accepts them: every one, or the short list after a refusal. */
+export function toolsForGoogle<T>(tools: T[]): (T & ProviderTool)[] {
+  const offered = (googleToolListRejected && essentialGoogleTools(tools)) || tools;
+  return offered.filter(isProviderTool).map((t) => googleSafeToolSchema(t));
 }
 
 /**
@@ -784,21 +805,21 @@ function resolveModelConfig(
 }
 
 /**
- * `tool_choice` for a request that offers tools. Google always gets
- * "required"; a caller-forced round (the roll and plan gates) gets
- * "required" - except on Claude, where forced tool use is a 400, on Qwen 3.8
+ * `tool_choice` for a request that offers tools: "auto" unless the caller
+ * forces a round (the plan and setup gates), which gets "required" - except on Claude, where forced tool use is a 400, on Qwen 3.8
  * (modelRejectsForcedToolChoice), and on Z.ai, which accepts only "auto".
  * There the gate's own user message, which already says a tool call is
- * required, does the forcing. `autoOnly` is true for the first two. A caller
- * that asks for "auto" outright gets it from every provider, Google included.
+ * required, does the forcing. `autoOnly` is true for the first two. Google used
+ * to get "required" on every round, so its GM could never end a turn on prose
+ * and ran to the round limit (status report 6.14).
  */
 function resolveToolChoice(
   provider: Provider,
   toolChoice: GenerateRequestBody["toolChoice"],
   autoOnly: boolean,
 ): "required" | "auto" {
-  if (autoOnly || provider === "zai" || toolChoice === "auto") return "auto";
-  return toolChoice === "required" || provider === "google" ? "required" : "auto";
+  if (autoOnly || provider === "zai") return "auto";
+  return toolChoice === "required" ? "required" : "auto";
 }
 
 function buildEndpoint(provider: Provider, hasPrefill: boolean, hasTools: boolean): string {
@@ -944,6 +965,22 @@ async function postChatRequest(
         detail: text.slice(0, 200),
       });
       return send();
+    }
+  }
+  if (response.status === 400 && provider === "google" && Array.isArray(requestBody.tools)) {
+    const text = await response.clone().text().catch(() => "");
+    const essential = /api.?key/i.test(text) ? null : essentialGoogleTools(requestBody.tools);
+    if (essential) {
+      logger.warn("Gemini refused the request - retrying with the essential tools only", {
+        tools: requestBody.tools.length,
+        retryTools: essential.length,
+        detail: text.slice(0, 300),
+      });
+      requestBody.tools = essential;
+      const retry = await send();
+      // Only a retry that worked says the list was the problem.
+      if (retry.ok) googleToolListRejected = true;
+      return retry;
     }
   }
   return response;
@@ -1378,7 +1415,7 @@ async function requestNonStreaming(
     if (!isClaude) requestBody.temperature = clampTemperature(provider, temperature);
 
     if (hasTools) {
-      const toolsToUse = provider === "google" ? filterToolsForGoogle(tools!) : tools;
+      const toolsToUse = provider === "google" ? toolsForGoogle(tools!) : tools;
       requestBody.tools = toolsToUse;
       requestBody.tool_choice = resolveToolChoice(provider, toolChoice, isClaude || modelRejectsForcedToolChoice(config));
     }
@@ -1623,7 +1660,7 @@ export function generateStream(
         }
 
         if (hasTools) {
-          const toolsToUse = provider === "google" ? filterToolsForGoogle(tools!) : tools;
+          const toolsToUse = provider === "google" ? toolsForGoogle(tools!) : tools;
           requestBody.tools = toolsToUse;
           requestBody.tool_choice = resolveToolChoice(provider, toolChoice, isClaude || modelRejectsForcedToolChoice(config));
         }

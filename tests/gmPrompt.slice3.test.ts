@@ -236,7 +236,6 @@ describe("executeAskQuestion in session zero", () => {
     const noIntro = await executeGMTools(
       [call([{ question: "Where?", options: OPTS, setup_step: "setting" }])],
       s,
-      {},
       handlers,
       {},
     );
@@ -247,7 +246,6 @@ describe("executeAskQuestion in session zero", () => {
     const ok = await executeGMTools(
       [call([{ question: "Where?", options: OPTS, setup_step: "setting", intro: "Where it is set." }])],
       s,
-      {},
       handlers,
       {},
     );

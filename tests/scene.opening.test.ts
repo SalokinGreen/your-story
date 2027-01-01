@@ -109,7 +109,6 @@ describe("correcting the opening's time", () => {
       ],
       first.modifiedStoryData,
       {},
-      {},
       { turnTime: first.turnTime ?? newTurnTime() },
     );
     expect(time(second.modifiedStoryData)).toEqual({ day: 1, part: "morning" });
@@ -136,7 +135,6 @@ describe("correcting the opening's time", () => {
         call("increment_scene", { same_scene: true, until: "morning" }),
       ],
       story,
-      {},
       handlers,
     );
     expect(out.results[0].success, out.results[0].contextForStory).toBe(true);

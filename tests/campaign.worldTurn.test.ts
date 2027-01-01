@@ -100,7 +100,6 @@ async function call(
     calls.map((c) => ({ id: `w-${++callId}`, function: { name: c.name, arguments: JSON.stringify(c.args) } })),
     s,
     {},
-    {},
     context,
   );
 }

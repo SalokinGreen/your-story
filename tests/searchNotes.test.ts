@@ -186,4 +186,14 @@ describe("search_notes", () => {
     expect(responses[0].success).toBe(false);
     expect(responses[0].message.toLowerCase()).toContain("query");
   });
+
+  it("never returns a disabled note (status report 6.18)", () => {
+    const story = createTestStory([
+      loreEntry({ title: "Old Harbor", content: "A rotten pier.", enabled: false }),
+      loreEntry({ title: "New Harbor", content: "A sound pier.", enabled: true }),
+    ]);
+    const message = executeTools([searchCall({ query: "pier" })], story).responses[0].message;
+    expect(message).toContain("New Harbor");
+    expect(message).not.toContain("Old Harbor");
+  });
 });

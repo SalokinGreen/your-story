@@ -116,7 +116,7 @@ const handlers = (
 ): GMInteractionHandlers => ({ requestPlayerAnswer: async (r) => answer(r), ...extra });
 
 const ask = (s: StoryData, questions: unknown[], h = handlers()) =>
-  executeGMTools([call("ask_question", { questions })], s, {}, h);
+  executeGMTools([call("ask_question", { questions })], s, h);
 
 /** Answers form after form until nothing is left; returns the keys and sizes. */
 async function walk(start: StoryData) {
@@ -326,7 +326,6 @@ describe("you decide", () => {
     const again = await executeGMTools(
       [call("ask_question", { questions: [{ question: "Again?", intro: "x", options: OPTS, setup_step: "concept", target_player_name: "Bo" }] })],
       { ...out.modifiedStoryData, setup: { ...out.modifiedStoryData.setup, refusedForm: currentSetupForm(out.modifiedStoryData)!.key } },
-      {},
       handlers(() => ({ answers: [{ skipped: false, customText: "A smith" }] })),
     );
     const concepts = again.modifiedStoryData.setup?.answers?.filter((a) => a.step === "concept");
@@ -436,7 +435,6 @@ describe("onSetupAnswered", () => {
         call("ask_question", { questions: [{ question: "More?", options: OPTS }] }),
       ],
       s,
-      {},
       {
         requestPlayerAnswer: async (r) => (order.push("ask"), answerAll(r)),
         onSetupAnswered: (k) => ((kept ??= k), order.push("kept")),
@@ -455,7 +453,6 @@ describe("onSetupAnswered", () => {
     const out = await executeGMTools(
       [call("ask_question", { questions: formQuestions(s) })],
       s,
-      {},
       { requestPlayerAnswer: async (r) => (stop.abort(), answerAll(r)), onSetupAnswered },
       { abortSignal: stop.signal },
     );

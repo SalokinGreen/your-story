@@ -35,17 +35,14 @@ native apps (#198, #201). **Still open from §6:** `auto_advance` timers never
 tick on a story with no campaign record (6.1; campaign clocks do, slice C1 of
 2026-10-25), threads never linked to timers (6.2; clocks link to fronts,
 factions and threads), random ids and keys
-during render (6.3–6.5), the dead Embeddings toggle (6.9), online guests
-receiving the GM's secrets (6.12), and the
-stale Google tool filter (6.14, partly fixed 2026-10-22: `start_game` and the
-challenge and scene tools now reach Gemini; 2026-10-26, randomness R1: `roll_table`,
-`generate_name` and `resolve_random_event` too; the rest of the list is still
-dropped). The unoffered GM tools (6.10) were deleted on 2026-10-23 (decision 128). Four more were found on 2026-10-22 (decision 65): rules notes listed
+during render (6.3–6.5) and online guests
+receiving the GM's secrets (6.12). Fixed on 2027-01-01 (decision 293): the dead
+Embeddings toggle (6.9, removed), the Google tool filter (6.14), `calculate`
+guessing (6.17), disabled notes in `search_notes` (6.18) and the thinking-only
+turn (6.19). The unoffered GM tools (6.10) were deleted on 2026-10-23 (decision 128). Four more were found on 2026-10-22 (decision 65): rules notes listed
 by title only while the prompt, comments and docs say pinned (6.15), hidden
-note text reaching the narrator (6.16, fixed for the separate narration call and rewrites by campaign slice 2, 2026-10-25), `calculate` evaluating `min(12,10)`
-as 1210 (6.17), and `search_notes` returning disabled notes (6.18); and
-three from the token measurements: a thinking-only turn saving an empty
-story (6.19), story falling between the history window and the summary
+note text reaching the narrator (6.16, fixed for the separate narration call and rewrites by campaign slice 2, 2026-10-25), and 6.17 and 6.18 above; and
+three from the token measurements: 6.19 above, story falling between the history window and the summary
 (6.20, fixed by the token-savings PR T1: history has a fixed start at the
 summary's end), and memory trimming upsetting reflection's index (6.21); and one
 while planning that build: `story_instructions` notes, documented as the
@@ -379,8 +376,7 @@ section and the code disagree, the code wins — and fix this section.
 All prompt construction, context budgeting and tool execution happens in the
 client. `app/misc/generation.ts` (`generateStoryTurn()`) drives the turn,
 called from `app/story/page.tsx`. Its stage labels are leftovers from an
-earlier redesign — 0 (embedding retrieval, dead), 0.5 (the GM), 1 (the
-story), 3 (choices), 4 (memory embedding sync, dead) — and the GM stage
+earlier redesign — 0.5 (the GM), 1 (the story), 3 (choices) — and the GM stage
 always runs **before** the story stage:
 
 1. **The GM/tool stage** — `buildGMStagePrompt()` (`app/misc/ai_staged.ts`),
@@ -430,7 +426,8 @@ always runs **before** the story stage:
    capped by the model's own maximum; `GM_STAGE_DEFAULT_OUTPUT` (12,000) is
    only the helper's fallback when no Response Length is given.
 2. **The story stage** — the narrator. If the GM's final round already wrote
-   prose (no tool call that round), that content *is* the story. Otherwise a
+   prose (no tool call that round), that content *is* the story, unless nothing
+   in it is visible (only `<thinking>`, or a divider). Otherwise a
    separate call writes it from the **narration context**
    (`buildNarrationContext`, `campaign/narrationContext.ts`; campaign slice
    2, design 14.1), not the GM's conversation: a fixed narrator system message;
@@ -464,11 +461,12 @@ proxies: they take `{ messages, tools?, model, ... }` and hand them to
 OpenRouter, Mistral, DeepInfra, Google AI Studio, Z.ai) and normalise each
 provider's response into one shape. They know nothing about `StoryData`, prompts or tools. **The
 standalone build has no API routes**: `providerFetch()` calls the provider
-in-process when `isStandalone()`. Google gets a filtered tool list
-(`GOOGLE_ESSENTIAL_TOOLS`), which is still stale (§6.14: it has `start_game`,
-`confirm_setup`, `ask_question`, the challenge tools, `roll_table`,
-`generate_name` and `resolve_random_event` now, not the plan, timer, thread or
-goal tools).
+in-process when `isStandalone()`. Google gets every tool (`toolsForGoogle`). On
+a 400 that isn't about the key the request is sent once more with
+`GOOGLE_ESSENTIAL_TOOLS` only, and if that works the short list is kept for the
+session. An unset `tool_choice` is `auto` on Google too (it was `required`, so
+its GM could never end a turn on prose). No live Gemini turn has been played
+since (`docs/pending_tests.md`).
 
 **Claude reaches the app through OpenRouter** (Haiku, Sonnet and Opus 5.5,
 `anthropic/…` ids; decision 10) and has its own branch in `providerCall.ts`,
@@ -739,8 +737,9 @@ report's §11.3. The ones that shape play:
 - `calculate` with `player_check: true` is how a freeform story's miss ticks a "miss" clock (decision 280, `campaign/events.ts`): FALSE on that one comparison is the event. Unmarked comparisons never tick, because an enemy's attack or a damage check comes out FALSE too; the campaign brief reminds the GM only when a live miss clock needs it.
 - `calculate` — math *and comparisons*: `'17+3 >= 15'` comes back TRUE/FALSE.
   The only place a pass/fail verdict is decided, so every check is two steps.
-  One comparison per call, and no functions: letters and commas are stripped
-  before evaluating, so `min(12,10)` silently becomes 1210 (§6.17).
+  One comparison per call, plain arithmetic only: a word, a function such as
+  `min(12,10)`, `%` or `^` is refused with what to do instead (§6.17, fixed
+  2027-01-01). `×`, `÷`, `≥`, `1,000`, `DC 15` and a bare `d20` are read.
 - `start_challenge` / `record_challenge_result` / `cancel_challenge` —
   multi-roll challenges (`StoryData.activeChallenge`, one at a time), in two
   modes. `first_to` (the default) is "first to N successes, or M failures";
@@ -893,8 +892,7 @@ report's §11.3. The ones that shape play:
   when localStorage `ys:turnEndJudge` is `"on"` (no Settings control), so the
   phrase table is what runs by default until `node scripts/eval-dawn.mjs --go`
   (`evals/dawn/cases.json`) shows no rise in missed or false dawns. `GenerateRequestBody.toolChoice`
-  now also takes `"auto"`, which every provider honours (Google's unset
-  default is still `required`).
+  now also takes `"auto"`, which every provider honours.
 - **Fantastic Realms is the second default system** (decisions 201–219,
   `docs/fantastic-realms-design.md`, plan `docs/fantastic-realms-plan.md`;
   `app/misc/systems/fantastic-realms/`). Words are power: a hero is a concept
@@ -1049,6 +1047,10 @@ report's §11.3. The ones that shape play:
   place) in the background. Offered only when pictures are on and a
   fal.ai/DeepInfra/OpenRouter key exists (`imageToolAvailable`); the engine caps
   it per scene and refuses with a reason (see "Pictures in play" below).
+- **An answer counts as being heard** (decision 293): an answered question
+  addressed to a seat puts that player's `couchPlayerFocus` back to 0 and, in
+  play, feeds their style count (`creditAnswersToPlayers`, `mythic.ts`), so the
+  director's spotlight no longer lands on someone who just spoke.
 - `ask_question` / `ask_for_roll` — the GM asks the player a question, or
   asks them to roll (dice modes `ai` / `manual` / `physical`, with the 3D
   tray). `multi_select: true` questions take several picks (`selectedLabels`,
@@ -1631,8 +1633,8 @@ improvises from. The prompt is `app/misc/designer_ai.ts`.
   a built-in starter opened as a copy (Library home, "Open a copy in the
   Designer") keeps them. The Designer learns about imported material
   through `summarizeDraft()`, not the transcript. It calls the model through
-  `callSideModel()`, so it works in the native apps. The Google filter strips
-  its tools (§6.14).
+  `callSideModel()`, so it works in the native apps. Gemini gets
+  its tools since 2027-01-01 (§6.14).
 - `AdventureInspector.tsx` — hand editing (its Rules section also holds
   the three-way switch for the system tools: automatic, on, off). The AI's tools and the inspector
   write to the same draft, and `summarizeDraft()` re-injects live state each
@@ -1743,8 +1745,8 @@ PbtA-style move menu, with a rolled complication seed on the two pressure
 moves; the Director Assistant's spotlight tracking; the Story Progress
 Observer; `pacingFeedback.ts`); **(4) memory** (`MemoryEntry` with
 timestamp, scene index, entity ids and importance, written by the Memory
-Keeper, periodic `reflection.ts` synthesis, compaction — semantic reranking
-is dead, §6.9); **(5) adjudication** (`checkNarrationConsistency()` in
+Keeper, periodic `reflection.ts` synthesis, compaction; recall is a literal
+search); **(5) adjudication** (`checkNarrationConsistency()` in
 `consistencyCheck.ts`, free and diagnostic only: Debug Logs and the turn's
 details, no toast, and a name only counts in its own clause; the Observer in
 `observer.ts`, **every judge on by default, held output** (decisions 187–189, 220–221, below); and the
@@ -2211,7 +2213,7 @@ asserted over the published turns by `tests/judges.evalSet.test.ts` (free).
   `build-standalone.mjs`. `.github/workflows/build-apps.yml` — the manual
   native release build, never run.
 - **Randomness (R1 to R5, decisions 259 to 261, `docs/randomness-design.md`, plan `docs/randomness-plan.md`)** is four engine-owned sources and one prompt rule: `roll_table` rolls a table note (R1), names are rolled and checked (R2), a very light dice drawer of three names and a meaning pair rides in the live block (R3), and tripwires queue a surprise on a quiet turn that crossed a line (R4). R5 is the roll chain's person-who-knows clause and the cases that measure it (`evals/generation/`: `names-new-npc-uses-drawer`, `table-undescribed-room-rolls-note`, `tripwire-pending-event-resolved`, `drawer-quiet-turn-forces-nothing`; the runner's `expect.nameFrom` and the report's `runDetails`). Neither the drawer nor the tripwires run in session zero.
-- `tests/` — Vitest (286 files and 5,009 tests on 2026-12-29 after setup forms on party phones met the living world's W5), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (285 files and 4,988 tests on 2026-12-28 after living world W5), earlier (284 files and 4,920 tests after its W4 and its review fixes), earlier (282 files and 4,839 tests after its W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
+- `tests/` — Vitest (287 files and 5,028 tests on 2027-01-01 after decision 293's fixes), earlier (286 files and 5,009 tests on 2026-12-29 after setup forms on party phones met the living world's W5), earlier (275 files and 4,694 tests on 2026-12-28 after setup forms on party phones), earlier (285 files and 4,988 tests on 2026-12-28 after living world W5), earlier (284 files and 4,920 tests after its W4 and its review fixes), earlier (282 files and 4,839 tests after its W3), earlier (281 files and 4,827 tests after its W2), earlier (279 files and 4,737 tests after its W1), earlier (274 files and 4,673 tests after the setup forms), earlier (270 files and 4,617 tests on 2026-12-27 after party tables by default), earlier (266 files and 4,566 tests on 2026-12-27 after the Antigravity provider), earlier (264 files and 4,512 tests on 2026-12-26 after built-in portraits), earlier (263 files and 4,504 tests after stabilization and recent faces), earlier (261 files and 4,432 tests on 2026-10-26 after randomness R5), earlier 254 files and 4,326 tests on 2026-10-25 after GM prompt slice 5, earlier 211 files and 3,427 tests (2026-10-25, after the
   starter welcomes; earlier 3,418 after feedback and the session-zero
   hand-back, 210 files and 3,410 after feedback;
   the counts were run). Earlier: 203 files and 3,228 tests (after the judge

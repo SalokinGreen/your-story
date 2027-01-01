@@ -407,6 +407,8 @@ function searchLoreEntries(
 
   for (const entry of lore) {
     if (!entry.title) continue;
+    // A switched-off note is not the GM's to read (read_notes refuses it too).
+    if (entry.enabled === false) continue;
     if (!options.includeHidden && entry.on === false) continue;
     if (options.type && (entry.type || "lore") !== options.type) continue;
     if (filterTags && filterTags.length > 0) {

@@ -252,7 +252,7 @@ describe("Formula Roll Tool - independent pools", () => {
     });
 
     const seen: DiceThrowRequest[] = [];
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async (request) => {
         seen.push(request);
         return [[4], [6, 8]];
@@ -466,7 +466,7 @@ describe("Opposed Formula Tool", () => {
     });
 
     const seen: DiceThrowRequest[] = [];
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async (request) => {
         seen.push(request);
         return [[17]]; // only ever called for the player's d20
@@ -589,7 +589,7 @@ describe("Record Challenge Result Tool", () => {
     });
 
     const seen: DiceThrowRequest[] = [];
-    await executeGMTools([toolCall], storyData, {}, {
+    await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async (request) => {
         seen.push(request);
         return [[6]];
@@ -632,7 +632,7 @@ describe("Physical Dice (requestDiceThrow)", () => {
     });
 
     const seen: DiceThrowRequest[] = [];
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async (request) => {
         seen.push(request);
         return [[17]];
@@ -657,7 +657,7 @@ describe("Physical Dice (requestDiceThrow)", () => {
     });
 
     const seen: DiceThrowRequest[] = [];
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async (request) => {
         seen.push(request);
         return [[3, 5], [2]];
@@ -681,7 +681,7 @@ describe("Physical Dice (requestDiceThrow)", () => {
       reason: "Climb the wall",
     });
 
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async () => null, // player skipped
     });
 
@@ -699,7 +699,7 @@ describe("Physical Dice (requestDiceThrow)", () => {
     });
 
     let call = 0;
-    const result = await executeGMTools([toolCall], storyData, {}, {
+    const result = await executeGMTools([toolCall], storyData, {
       requestDiceThrow: async () => {
         call++;
         return call === 1 ? [[6]] : null; // skipped the explosion die

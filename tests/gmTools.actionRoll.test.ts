@@ -100,7 +100,6 @@ describe("action_roll", () => {
     const out = await executeGMTools(
       [{ id: "a", function: { name: "action_roll", arguments: JSON.stringify(base) } }],
       MANUAL(),
-      {},
       { requestDiceThrow } as never,
     );
     expect(requestDiceThrow).toHaveBeenCalledTimes(1);

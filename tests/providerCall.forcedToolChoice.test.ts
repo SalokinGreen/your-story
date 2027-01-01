@@ -155,13 +155,14 @@ describe.each(["streaming", "non-streaming"] as const)("a gate's forced tool cal
 });
 
 // A system's turn-end reminder (decision 183) asks for an explicit "auto" so
-// the GM can decline. An unset choice still means "required" on Google, which
-// is why the explicit value exists.
+// the GM can decline. Google used to read an unset choice as "required", which
+// kept its GM from ever ending a turn on prose (status report 6.14).
 describe.each(["streaming", "non-streaming"] as const)("an explicit auto, %s", (path) => {
-  it("reaches Google as auto, where an unset choice is required", async () => {
+  it("reaches Google as auto, and so does an unset choice", async () => {
     const google = "Google Gemini 2.5 Flash";
     expect(await toolChoiceSent(path, { model: google, toolChoice: "auto" })).toBe("auto");
-    expect(await toolChoiceSent(path, { model: google })).toBe("required");
+    expect(await toolChoiceSent(path, { model: google })).toBe("auto");
+    expect(await toolChoiceSent(path, { model: google, toolChoice: "required" })).toBe("required");
   });
 
   it("is auto on every other provider too", async () => {
