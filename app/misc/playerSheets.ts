@@ -4,7 +4,7 @@ import type { StoryData, StoryLore } from "./structs";
 // A note a player may see: on, not marked secret, and set to always_reveal
 // (the default when unset). Anything hidden, to-be-revealed or
 // check-per-turn is the GM's until it flips the note.
-export function isPlayerVisible(note: StoryLore): boolean {
+function isPlayerVisible(note: StoryLore): boolean {
   return (
     note.enabled !== false &&
     note.secrtet !== true &&

@@ -13,7 +13,7 @@
 // - buildPlayerView is the only thing that builds what a phone is told, and
 //   it is the redaction boundary: see its comment.
 
-import type { CouchPlayer, PlayerArchetype, StoryData, StoryLore } from "../structs";
+import type { CouchPlayer, PlayerArchetype, StoryData } from "../structs";
 import type {
   AskQuestionAnswer,
   AskQuestionRequest,
@@ -30,7 +30,7 @@ import {
 } from "../multiplayer/floorControl";
 import { PLAYER_PALETTE } from "../multiplayer/palette";
 import { buildTurnText } from "./turnText";
-import { findPlayerSheet, isPlayerVisible } from "../playerSheets";
+import { findPlayerSheet } from "../playerSheets";
 import { publicCampaignView } from "../campaign/publicView";
 import { shownScene } from "../scene/state";
 import {
