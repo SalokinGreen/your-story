@@ -81,6 +81,11 @@ Quick anchor, not a restatement - see the changelog for the full picture:
 
 ## Frontier 1: NPCs as their own agents, not attribute bags
 
+> **Update 2027-01-01 (decisions 293–295):** the private memory part is built,
+> in a small form: each NPC keeps a short log of what the players did in front
+> of them, and a view of each player (`docs/npc-memory-design.md`). The Memory
+> Keeper writes it; NPCs are still not agents. Planning and gossip stay open.
+
 This is the single largest unrealized idea in the source research, and it's
 worth being precise about *why* it's still open: Generative Agents' (Park et
 al.) actual contribution isn't the recency/importance/relevance scoring

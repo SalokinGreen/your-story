@@ -118,6 +118,7 @@ import {
 } from "@/app/misc/scene/time";
 import { turnEventsFrom } from "./campaign/events";
 import { findNpcByName, sceneText } from "./campaign/present";
+import { rememberedRecord } from "./npcMemoryShow";
 import { formatSigns, heldShort, runWorldTurn } from "./campaign/worldTurn";
 import type { Clock } from "./campaign/types";
 import { styleWarningLine } from "./campaign/styles";
@@ -4206,7 +4207,8 @@ function renderNpcRecord(npc: NPC, storyData: StoryData): string {
     line("Last seen", npc.lastSeen) +
     line("Wants", person?.want) +
     line("Secret", person?.secret) +
-    line("Voice", person?.voice);
+    line("Voice", person?.voice) +
+    rememberedRecord(storyData, npc);
   return (
     `\n\n---\n### ${npc.name} (NPC record)${shown}` +
     (hidden
