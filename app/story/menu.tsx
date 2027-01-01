@@ -811,6 +811,7 @@ export default function MenuPage({
                     imageState: undefined,
                     // Off-screen signs from the run that is gone.
                     worldState: undefined,
+                    npcMemory: undefined,
                     // Reset dynamic fields from fresh adventure template or current story
                     agmtState:
                       freshTemplate?.agmtState || storyData.agmtState,

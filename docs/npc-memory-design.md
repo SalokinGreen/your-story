@@ -1,8 +1,9 @@
 # NPC memories: people who remember you — design
 
-Status: **proposed, 2027-01-01. Not approved, nothing built.** The author asked
-for it (decision 293). Approval and then an implementation plan come before
-any code.
+Status: **approved 2027-01-01 (decision 294) and built the same day
+(decision 295).** The author asked for it in decision 293. The implementation
+plan, with what changed while building, is
+[`npc-memory-plan.md`](npc-memory-plan.md).
 Reading copy: https://claude.ai/artifact/WKewRZZEwmciGefLE1Nzd6
 
 ## 1. The problem

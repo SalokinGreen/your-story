@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlayerView,
   createPartyHost,
-  findPlayerSheet,
   handleConnect,
   handlePhoneMessage,
   type PartyHostState,
 } from "@/app/misc/party/partyHost";
+import { findPlayerSheet } from "@/app/misc/playerSheets";
 import type { StoryData, StoryLore } from "@/app/misc/structs";
 import { BLOOD_AND_BONE } from "@/app/misc/systems/blood-and-bone";
 import { publicCampaignView } from "@/app/misc/campaign/publicView";
@@ -35,6 +35,8 @@ function note(title: string, content: string, extra: Partial<StoryLore> = {}): S
 
 // Every string here must never appear in any phone's view.
 const FORBIDDEN = {
+  npcMemory: "NPC_MEMORY_LEAK",
+  npcView: "NPC_VIEW_LEAK",
   secretNote: "LEAK_SECRET_NOTE",
   gmPlan: "LEAK_GM_PLAN",
   dmInstructions: "LEAK_DM_INSTRUCTIONS",
@@ -122,6 +124,12 @@ function story(): StoryData {
     memory: [FORBIDDEN.memory],
     nameLedger: [FORBIDDEN.nameLedger, "Kestrel Voss"],
     nameStyle: "nordic",
+    npcMemory: {
+      npc_ilse: {
+        memories: [{ text: FORBIDDEN.npcMemory, about: "mara", importance: 7 }],
+        views: { mara: FORBIDDEN.npcView },
+      },
+    },
     npcs: [
       { id: "npc_ilse", name: "Ilse", description: FORBIDDEN.npcSecret },
       { id: "npc_hid", name: FORBIDDEN.sceneHiddenNpc, description: "" },

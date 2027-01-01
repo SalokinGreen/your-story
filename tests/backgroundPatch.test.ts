@@ -90,6 +90,35 @@ describe("applyBackgroundLayersDelta", () => {
     expect(next.memory ?? []).toHaveLength(0);
   });
 
+  const remembered = {
+    npcId: "m",
+    memory: { text: "Ilse took the toll money.", about: "solo", importance: 7 },
+  };
+  const met = (parts: ScenePart[]) =>
+    storyOf(parts, {
+      npcs: [{ id: "m", name: "Marta" }],
+      sceneState: { present: [], hidden: [], inPlay: [], startedAtPart: 0, rev: 9 },
+    } as unknown as Partial<StoryData>);
+
+  it("keeps what people remember though the scene has moved on, and only once", () => {
+    const delta = {
+      partId: "a",
+      newMemory: [],
+      scene: { arrived: [], left: [], place: "Elsewhere", rev: 1 },
+      npcMemory: [remembered],
+    };
+    const next = applyBackgroundLayersDelta(met([gmPart("a", "A")]), delta);
+    expect(next.sceneState?.place).toBeUndefined();
+    expect(next.npcMemory?.m.memories).toEqual([remembered.memory]);
+    expect(applyBackgroundLayersDelta(next, delta)).toBe(next);
+    expect(isEmptyLayersDelta({ partId: "a", newMemory: [], npcMemory: [remembered] })).toBe(false);
+  });
+
+  it("drops what people remember of a turn that is gone", () => {
+    const story = met([gmPart("b", "B")]);
+    expect(applyBackgroundLayersDelta(story, { partId: "a", newMemory: [], npcMemory: [remembered] })).toBe(story);
+  });
+
   it("knows when a delta carries nothing", () => {
     expect(isEmptyLayersDelta({ partId: "a", newMemory: [] })).toBe(true);
     expect(isEmptyLayersDelta({ partId: "a", newMemory: [], turnsSinceStoryProgressCheck: 0 })).toBe(

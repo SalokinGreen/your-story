@@ -226,3 +226,120 @@ describe("runMemoryAgent", () => {
     expect(storyData.memory[0]).toMatchObject({ content: "A real fact" });
   });
 });
+
+describe("runMemoryAgent: what people remember", () => {
+  const originalFetch = global.fetch;
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const marta = npc({ id: "m", name: "Marta" });
+  const osk = npc({ id: "o", name: "Osk" });
+  const pell = npc({ id: "p", name: "Pell" });
+  const api = { model: "test-model", token: "tok" };
+  const entry = { who: "Marta", about: "Ilse", memory: "Ilse took the toll money.", importance: 7 };
+  const held = { text: "Ilse paid for Pell's drink.", about: "solo", importance: 9 };
+
+  function quay(extra: Partial<StoryData> = {}): StoryData {
+    return createMockStoryData({
+      player_name: "Ilse",
+      npcs: [marta, osk, pell],
+      scene: { parts: [] } as unknown as StoryData["scene"],
+      sceneState: {
+        present: [{ npcId: "m" }],
+        hidden: [{ npcId: "p" }],
+        inPlay: [],
+        startedAtPart: 0,
+        rev: 2,
+        time: { day: 3, part: "evening" },
+      },
+      npcMemory: {
+        m: {
+          memories: [
+            held,
+            { text: "Ilse tipped her hat.", about: "solo", importance: 4 },
+            { text: "Ilse mended my net.", about: "solo", importance: 6 },
+            { text: "Ilse sang off key.", about: "solo", importance: 5 },
+          ],
+          views: { solo: "Likes her." },
+        },
+      },
+      ...extra,
+    });
+  }
+
+  function keeper(content: string) {
+    const bodies: { messages: { content: string }[] }[] = [];
+    global.fetch = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return { ok: true, json: async () => ({ content }) } as unknown as Response;
+    }) as unknown as typeof fetch;
+    return bodies;
+  }
+
+  const reply = (extra: Record<string, unknown>) => JSON.stringify({ memories: [], scene: {}, ...extra });
+
+  it("asks nothing about remembering without a scene record", async () => {
+    const bodies = keeper("[]");
+    await runMemoryAgent(createMockStoryData(), "Rain.", "I wait", api);
+    const sent = bodies[0].messages.map((m) => m.content).join("\n");
+    expect(sent).not.toMatch(/remembers|Could have seen/);
+  });
+
+  it("lists the witnesses with their two strongest memories, and no hidden name", async () => {
+    const bodies = keeper(reply({}));
+    const before = { present: [{ npcId: "o" }], hidden: [], inPlay: [], startedAtPart: 0, rev: 1 };
+    await runMemoryAgent(quay(), "Rain.", "I wait", api, undefined, before);
+    const user = bodies[0].messages[1].content;
+    // The memory naming Pell is left out while Pell is hidden.
+    expect(user).toContain(
+      "Could have seen it:\n- Marta | thinks of Ilse: Likes her. | remembers: Ilse mended my net. / Ilse sang off key.\n- Osk",
+    );
+    expect(bodies[0].messages.map((m) => m.content).join("\n")).not.toContain("Pell");
+  });
+
+  it("returns what is remembered when there are no story memories, and writes nothing", async () => {
+    keeper(reply({ remembers: [entry] }));
+    const s = quay();
+    const out = await runMemoryAgent(s, "Ilse takes the money.", "I take it", api);
+    expect(out.remembers).toEqual([
+      { npcId: "m", memory: { text: entry.memory, about: "solo", importance: 7, day: 3 } },
+    ]);
+    expect(out.entriesAdded).toBe(0);
+    expect(s.npcMemory!.m.memories).toHaveLength(4);
+  });
+
+  it("counts someone who arrived this turn, and someone who left during it", async () => {
+    keeper(reply({ scene: { arrived: ["Osk"] }, remembers: [{ ...entry, who: "Osk" }] }));
+    const arrived = await runMemoryAgent(quay(), "Osk walks in.", "I take it", api);
+    expect(arrived.remembers?.[0].npcId).toBe("o");
+
+    keeper(reply({ remembers: [{ ...entry, who: "Osk" }] }));
+    const before = { present: [{ npcId: "o" }], hidden: [], inPlay: [], startedAtPart: 0, rev: 1 };
+    const left = await runMemoryAgent(quay(), "Osk leaves.", "I take it", api, undefined, before);
+    expect(left.remembers?.[0].npcId).toBe("o");
+  });
+
+  const good = JSON.stringify(entry);
+  const memories = '[{"content": "Owes Marta a crown", "importance": 6}]';
+  it.each([
+    ["a remembers of the wrong type", `{"memories": ${memories}, "scene": {"arrived": ["Osk"]}, "remembers": "Marta"}`, true, false],
+    ["no remembers", `{"memories": ${memories}, "scene": {"arrived": ["Osk"]}}`, true, false],
+    ["a broken remembers", `{"memories": ${memories}, "scene": {"arrived": ["Osk"]}, "remembers": [{who}]}`, true, false],
+    ["a broken scene", `{"memories": ${memories}, "scene": {"arrived": [Osk]}, "remembers": [${good}]}`, false, true],
+    ["a reply cut off", `{"memories": ${memories}, "scene": {"arrived": ["Osk"]}, "remembers": [{"who"`, true, false],
+  ])("keeps the other parts from %s", async (_name, content, hasScene, hasRemembers) => {
+    keeper(content);
+    const s = quay();
+    const out = await runMemoryAgent(s, "Osk walks in.", "I take it", api);
+    expect(s.memory).toHaveLength(1);
+    expect(Boolean(out.scene)).toBe(hasScene);
+    expect(Boolean(out.remembers)).toBe(hasRemembers);
+  });
+
+  it("remembers nothing in session zero", async () => {
+    keeper(reply({ remembers: [entry] }));
+    const out = await runMemoryAgent(quay({ sessionZeroActive: true }), "Rain.", "I wait", api);
+    expect(out.remembers).toBeUndefined();
+  });
+});

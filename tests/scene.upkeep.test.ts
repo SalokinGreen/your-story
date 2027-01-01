@@ -77,7 +77,7 @@ describe("the Keeper's request", () => {
   it("shows the public scene and no hidden name, time, fact or question", async () => {
     const bodies = keeper('{"memories": [], "scene": {}}');
     await runMemoryAgent(quay(), "Rain falls.", "I wait", api);
-    expect(bodies[0].maxTokens).toBe(400);
+    expect(bodies[0].maxTokens).toBe(600);
     const sent = bodies[0].messages.map((m) => m.content).join("\n");
     expect(sent).toContain("Place: Salt Quay");
     expect(sent).toContain("Present: Marta; two customs men");

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from "vitest";
 import { PARTY_NOTE_TITLE, partyTableNote, withPartyNote } from "@/app/misc/party/partyNote";
-import { findPlayerSheet } from "@/app/misc/party/partyHost";
+import { findPlayerSheet } from "@/app/misc/playerSheets";
 import type { StoryData, StoryLore } from "@/app/misc/structs";
 
 const existing: StoryLore = {

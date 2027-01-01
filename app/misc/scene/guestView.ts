@@ -4,17 +4,20 @@
  * field added to the record later is hidden by default.
  */
 import type { WorldState } from "../campaign/types";
+import type { NpcMemoryStore } from "../npcMemory";
 import type { NPC } from "../structs";
 import { publicScene, type SceneState } from "./state";
 
-export function withGuestScene<T extends { sceneState?: SceneState; npcs?: NPC[]; worldState?: WorldState }>(
+export function withGuestScene<T extends { sceneState?: SceneState; npcs?: NPC[]; worldState?: WorldState; npcMemory?: NpcMemoryStore }>(
   full: T,
 ): T {
-  // The off-screen signs are the GM's alone, record or no record.
+  // The off-screen signs and what people remember are the GM's alone, record
+  // or no record.
   let story = full;
-  if (full.worldState) {
+  if (full.worldState || full.npcMemory) {
     story = { ...full };
     delete story.worldState;
+    delete story.npcMemory;
   }
   const record = story.sceneState;
   if (!record) return story;
