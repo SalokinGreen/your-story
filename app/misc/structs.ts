@@ -3,6 +3,7 @@ import type { GMToolResult } from "./gmExecutor";
 // Collection of the various structs used throughout the application
 
 import type { CampaignRecord, WorldState } from "./campaign/types";
+import type { NpcMemoryStore } from "./npcMemory";
 import type { SceneState } from "./scene/state";
 import type { TimeRequest } from "./scene/time";
 export type {
@@ -1056,6 +1057,8 @@ export interface StoryData {
   sceneState?: SceneState;
   // Off-screen moves waiting to be shown (living world, slice W4). GM only.
   worldState?: WorldState;
+  // What each NPC remembers of the players, by NPC id (npcMemory.ts). GM only.
+  npcMemory?: NpcMemoryStore;
   meters?: Meter[]; // Numeric meters (Stress, Beast, Heat...), see metersAndTracks.ts
   progressTracks?: ProgressTrack[]; // Vows, conditions, enemies, journeys
   systemState?: SystemState; // Session count, once-per dedup keys, the tools switch

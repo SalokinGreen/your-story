@@ -10,11 +10,11 @@ import { describe, expect, it } from "vitest";
 import {
   buildPlayerView,
   createPartyHost,
-  findPlayerSheet,
   handleConnect,
   handlePhoneMessage,
   type PartyHostState,
 } from "@/app/misc/party/partyHost";
+import { findPlayerSheet } from "@/app/misc/playerSheets";
 import type { StoryData, StoryLore } from "@/app/misc/structs";
 import { BLOOD_AND_BONE } from "@/app/misc/systems/blood-and-bone";
 import { publicCampaignView } from "@/app/misc/campaign/publicView";

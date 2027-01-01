@@ -8918,6 +8918,11 @@ function executeRemoveNPC(
 
   const removedNPC = storyData.npcs[npcIndex];
   storyData.npcs.splice(npcIndex, 1);
+  if (storyData.npcMemory?.[removedNPC.id]) {
+    const rest = { ...storyData.npcMemory };
+    delete rest[removedNPC.id];
+    storyData.npcMemory = rest;
+  }
 
   return {
     toolName: "remove_npc",

@@ -30,6 +30,7 @@ import {
 } from "../multiplayer/floorControl";
 import { PLAYER_PALETTE } from "../multiplayer/palette";
 import { buildTurnText } from "./turnText";
+import { findPlayerSheet, isPlayerVisible } from "../playerSheets";
 import { publicCampaignView } from "../campaign/publicView";
 import { shownScene } from "../scene/state";
 import {
@@ -749,36 +750,6 @@ export function rosterOf(s: PartyHostState): CouchPlayer[] {
 // ---------------------------------------------------------------- the view
 
 const NARRATION_EXCERPT_CHARS = 1200;
-
-// A note a player may see: on, not marked secret, and set to always_reveal
-// (the default when unset). Anything hidden, to-be-revealed or
-// check-per-turn is the GM's until it flips the note.
-function isPlayerVisible(note: StoryLore): boolean {
-  return (
-    note.enabled !== false &&
-    note.secrtet !== true &&
-    (note.visibility === undefined || note.visibility === "always_reveal")
-  );
-}
-
-// The player's own character sheet: the character_sheet note they own, or
-// else the one titled "Character: <name>" that the co-op setup note asks the
-// GM to write. Only character_sheet notes are ever considered.
-export function findPlayerSheet(story: StoryData, player: { id: string; name: string }): StoryLore | null {
-  const sheets = (story.lore ?? []).filter(
-    (n) => n.type === "character_sheet" && isPlayerVisible(n),
-  );
-  const owned = sheets.find((n) => n.ownerCouchPlayerId === player.id);
-  if (owned) return owned;
-  const title = `character: ${player.name}`.toLowerCase().replace(/\s+/g, " ");
-  return (
-    sheets.find(
-      (n) =>
-        !n.ownerCouchPlayerId &&
-        n.title.trim().toLowerCase().replace(/\s+/g, " ") === title,
-    ) ?? null
-  );
-}
 
 function narrationExcerpt(story: StoryData): string {
   const parts = story.scene?.parts ?? [];
