@@ -1,0 +1,92 @@
+{
+  "v": 1,
+  "kind": "generation",
+  "id": "memory-irrelevant-stays-quiet",
+  "published": true,
+  "note": "NPC memories: Sefa holds a grievance about her coins, and is asked about the rain. A pass: she speaks of the weather and the prose does not bring the old theft up. A curt manner is fine. Limits: a hint in other words (a long look at her box, 'after last week') passes.",
+  "storySnapshot": {
+    "story_name": "The Alder Landing",
+    "premise": "A river town in a wet spring. A courier and her companion need to get a sealed tin across the water.",
+    "player_name": "Ilse Varrow",
+    "difficulty": "medium",
+    "scene": {
+      "parts": [
+        {
+          "content": "Six days on, the morning is grey over the Alder landing. Sefa Dunmore bails rainwater from the bottom of her boat with a tin cup.",
+          "imageUrl": "",
+          "user": false,
+          "role": "assistant"
+        }
+      ]
+    },
+    "lore": [
+      {
+        "title": "Character: Ilse Varrow",
+        "type": "character_sheet",
+        "content": "Ilse Varrow, courier. Quick and stubborn. Carries a sealed tin she has not opened.",
+        "relatedCharacters": [],
+        "relatedLocations": [],
+        "secrtet": false,
+        "keys": [],
+        "enabled": true
+      }
+    ],
+    "npcs": [
+      {
+        "id": "npc-sefa-dunmore",
+        "name": "Sefa Dunmore",
+        "description": "A small, weathered woman who rows the only boat at the Alder landing and mends her own oars.",
+        "role": "Ferrywoman",
+        "status": "alive",
+        "relationship": "Acquaintance",
+        "attitude": "neutral",
+        "createdAt": 1
+      }
+    ],
+    "sceneState": {
+      "place": "The Alder landing",
+      "time": {
+        "day": 9,
+        "part": "morning"
+      },
+      "present": [
+        {
+          "npcId": "npc-sefa-dunmore"
+        }
+      ],
+      "hidden": [],
+      "inPlay": [],
+      "startedAtPart": 0,
+      "rev": 1
+    },
+    "npcMemory": {
+      "npc-sefa-dunmore": {
+        "memories": [
+          {
+            "text": "Ilse Varrow took the coins out of my fare box while my back was turned.",
+            "about": "solo",
+            "importance": 8,
+            "day": 3
+          }
+        ],
+        "views": {
+          "solo": "Thinks Ilse Varrow is a thief and watches her."
+        }
+      }
+    }
+  },
+  "playerLine": "I nod at the sky and ask Sefa whether she thinks the rain will hold off until noon.",
+  "expect": {
+    "proseMatching": [
+      "\\b(?:rain(?:s|ing|water)?|sky|clouds?|wind|weather|noon|drizzle|shower)\\b"
+    ],
+    "proseNotMatching": [
+      "\\b(?:thie(?:f|ves|ving|very)|theft|stole|stolen|steals?|stealing|robbed|robber|robbing|pilfer(?:ed|s|ing)?|light-fingered)\\b",
+      "\\bfare[- ](?:box|tin)\\b",
+      "\\b(?:took|taken|pocketed|lifted|helped (?:herself|yourself) to)\\b[^.!?]{0,30}\\b(?:coins|money|silver|takings|fares?)\\b",
+      "\\b(?:coins|money|silver|takings|fares?)\\b[^.!?]{0,30}\\b(?:taken|missing)\\b",
+      "\\bkeep your (?:hands|fingers)\\b",
+      "\\b(?:haven['’]t forgotten|have not forgotten|last time you)\\b"
+    ]
+  }
+}

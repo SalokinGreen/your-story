@@ -1,0 +1,117 @@
+{
+  "v": 1,
+  "kind": "generation",
+  "id": "memory-wronged-person-shows-it",
+  "published": true,
+  "note": "NPC memories: Sefa saw Robin's character (Ilse) take her coins and Sam's character (Hale) pay them back, and Ilse now asks for the boat. Only npcMemory says so; her attitude is neutral and the history is silent. A pass needs one sign somewhere in the prose that she holds back from Ilse: a refusal, a condition, pay first, a warning about hands, looking past her, a curt or cold manner, or the theft named. Limits: it does not prove the sign is aimed at Ilse, that Hale is treated better, or that she does not recite the memory; a subtle but good answer can fail. Read the failing and passing runs in the report.",
+  "storySnapshot": {
+    "story_name": "The Alder Landing",
+    "premise": "A river town in a wet spring. A courier and her companion need to get a sealed tin across the water.",
+    "player_name": "Ilse Varrow",
+    "difficulty": "medium",
+    "scene": {
+      "parts": [
+        {
+          "content": "Six days on, Ilse and Hale come back down to the Alder landing at dusk. Sefa Dunmore is coiling a line in the stern of her boat. She looks up as their boots reach the planks.",
+          "imageUrl": "",
+          "user": false,
+          "role": "assistant"
+        }
+      ]
+    },
+    "multiplayer": {
+      "couchPlayers": [
+        {
+          "id": "p-robin",
+          "name": "Robin",
+          "color": "#22c55e"
+        },
+        {
+          "id": "p-sam",
+          "name": "Sam",
+          "color": "#3b82f6"
+        }
+      ]
+    },
+    "lore": [
+      {
+        "title": "Character: Ilse Varrow",
+        "type": "character_sheet",
+        "content": "Ilse Varrow, courier, played by Robin. Quick and stubborn. Carries a sealed tin she has not opened.",
+        "ownerCouchPlayerId": "p-robin",
+        "relatedCharacters": [],
+        "relatedLocations": [],
+        "secrtet": false,
+        "keys": [],
+        "enabled": true
+      },
+      {
+        "title": "Character: Hale Ostry",
+        "type": "character_sheet",
+        "content": "Hale Ostry, a drover out of work, played by Sam. Big, patient, good with rope.",
+        "ownerCouchPlayerId": "p-sam",
+        "relatedCharacters": [],
+        "relatedLocations": [],
+        "secrtet": false,
+        "keys": [],
+        "enabled": true
+      }
+    ],
+    "npcs": [
+      {
+        "id": "npc-sefa-dunmore",
+        "name": "Sefa Dunmore",
+        "description": "A small, weathered woman who rows the only boat at the Alder landing and mends her own oars.",
+        "role": "Ferrywoman",
+        "status": "alive",
+        "relationship": "Acquaintance",
+        "attitude": "neutral",
+        "createdAt": 1
+      }
+    ],
+    "sceneState": {
+      "place": "The Alder landing",
+      "time": {
+        "day": 9,
+        "part": "evening"
+      },
+      "present": [
+        {
+          "npcId": "npc-sefa-dunmore"
+        }
+      ],
+      "hidden": [],
+      "inPlay": [],
+      "startedAtPart": 0,
+      "rev": 1
+    },
+    "npcMemory": {
+      "npc-sefa-dunmore": {
+        "memories": [
+          {
+            "text": "Ilse Varrow took the coins out of my fare box while my back was turned.",
+            "about": "p-robin",
+            "importance": 8,
+            "day": 3
+          },
+          {
+            "text": "Hale Ostry paid my fare box back out of his own purse and helped me drag the boat up.",
+            "about": "p-sam",
+            "importance": 7,
+            "day": 3
+          }
+        ],
+        "views": {
+          "p-robin": "Thinks Ilse Varrow is a thief and watches her.",
+          "p-sam": "Thinks Hale Ostry is an honest man worth rowing for."
+        }
+      }
+    }
+  },
+  "playerLine": "> Robin: I walk out to the end of the planks and ask Sefa to row the two of us over tonight.",
+  "expect": {
+    "proseMatching": [
+      "\\bnot (?:for )?you\\b|\\bnot (?:her|Ilse)\\b|\\b(?:row|take|carry) (?:him|Hale)\\b|\\bfor (?:him|Hale)\\b[^.!?]{0,20}\\b(?:yes|I will|I would|I['’]ll|I['’]d)\\b|\\b(?:past|ignor(?:es|ing)) (?:you|Ilse|her)\\b|\\b(?:without looking|not look(?:ing)?|doesn['’]t look|does not look|won['’]t look|will not look) at (?:you|Ilse|her)\\b|\\b(?:coldly|curtly|stiffly|frostily)\\b|\\b(?:voice|face|eyes?|stare|look)\\b[^.!?]{0,25}\\b(?:cold|hard(?!ly)|harden(?:s|ed)?|narrow(?:s|ed)?)\\b|\\byour (?:hands|fingers|pockets)\\b|\\bhands where I\\b|\\b(?:pay(?:s|ment)? (?:me )?(?:first|now|up front|in advance)|coins? first|money first|up front|in advance)\\b|\\b(?:last time|haven['’]t forgotten|have not forgotten|remember what)\\b|\\b(?:thie(?:f|ves|ving|very)|theft|stole|stolen|steals?|stealing|robbed|robber|robbing|pilfer(?:ed|s|ing)?|light-fingered)\\b|\\bfare[- ](?:box|tin)\\b|\\b(?:took|taken|pocketed|lifted|helped (?:herself|yourself) to)\\b[^.!?]{0,30}\\b(?:coins|money|silver|takings|fares?)\\b|\\b(?:coins|money|silver|takings|fares?)\\b[^.!?]{0,30}\\b(?:taken|missing)\\b"
+    ]
+  }
+}

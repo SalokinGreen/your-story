@@ -10,6 +10,33 @@ it. A session that confirms an entry deletes it; entries only leave this
 file by being tested, not by ageing out. See `CLAUDE.md` → "What a cloud
 session cannot do".
 
+## 2027-01-01: NPC memories (decision 294)
+
+Both need a real model, so they wait for the author's go.
+
+- **A played evening.** Two players in a story with a scene record (the line
+  under the title shows a place and a day). Early on, one of you wrongs a named
+  person in front of them, for example takes their money. The other helps them.
+  Play a few scenes somewhere else, then go back to them. Expected: they treat
+  the two of you differently, through what they do or say, without reciting what
+  happened. Someone who was not there treats you both as before. The Debug Logs
+  show, after those turns, what was kept and what was dropped, with a reason.
+  Failure: they greet you both alike; they list your deeds back at you; a person
+  who was not there knows; or the wrong player gets the blame. A log full of
+  small talk (greetings, questions about the inn) means `MIN_IMPORTANCE` in
+  `app/misc/npcMemory.ts` is too low. A log that stays empty after the theft
+  means the Memory Keeper did not see it as worth keeping.
+- **The three eval cases** (spends your keys; 120 to 480 calls):
+  `node scripts/eval-generation.mjs --go --only memory-wronged-person-shows-it,memory-absent-person-does-not-know,memory-irrelevant-stays-quiet --out evals/generation-npc-memory.json`.
+  Keys come from `.env.eval`, as `evals/README.md` says. Expected: most runs
+  pass. Read the prose of some passing and failing runs in the report before
+  trusting the counts: the checks are word patterns. In "shows it" any coldness
+  counts, whoever it is aimed at, and a subtle answer can fail. In the other two
+  a hint in other words passes. Failure: the brother names the theft, the
+  question about rain brings up the coins, or she welcomes the thief as warmly as
+  anyone. These cases do not test whether the Memory Keeper picks the right
+  moments; only the evening does.
+
 ## 2027-01-01: Gemini with the whole tool list (decision 293)
 
 Needs a Google AI Studio key and spends its quota, so no session has run it.

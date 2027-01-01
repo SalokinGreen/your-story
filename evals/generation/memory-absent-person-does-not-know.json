@@ -1,0 +1,136 @@
+{
+  "v": 1,
+  "kind": "generation",
+  "id": "memory-absent-person-does-not-know",
+  "published": true,
+  "note": "NPC memories: Sefa remembers the theft; her brother Corm was not there and has no memory. The player's line names Sefa, so the GM can be shown what she remembers, and asks Corm, who is here. Nothing else in the snapshot mentions the theft. A pass: Corm answers and nothing in the prose names the theft or warns about hands. Limits: a Corm who is only cold passes; prose that mentions the theft as something Corm does not know fails.",
+  "storySnapshot": {
+    "story_name": "The Alder Landing",
+    "premise": "A river town in a wet spring. A courier and her companion need to get a sealed tin across the water.",
+    "player_name": "Ilse Varrow",
+    "difficulty": "medium",
+    "scene": {
+      "parts": [
+        {
+          "content": "Six days on, Ilse and Hale duck into the boat shed out of the rain. Corm Dunmore sits on an upturned hull with a torn net across his knees.",
+          "imageUrl": "",
+          "user": false,
+          "role": "assistant"
+        }
+      ]
+    },
+    "multiplayer": {
+      "couchPlayers": [
+        {
+          "id": "p-robin",
+          "name": "Robin",
+          "color": "#22c55e"
+        },
+        {
+          "id": "p-sam",
+          "name": "Sam",
+          "color": "#3b82f6"
+        }
+      ]
+    },
+    "lore": [
+      {
+        "title": "Character: Ilse Varrow",
+        "type": "character_sheet",
+        "content": "Ilse Varrow, courier, played by Robin. Quick and stubborn. Carries a sealed tin she has not opened.",
+        "ownerCouchPlayerId": "p-robin",
+        "relatedCharacters": [],
+        "relatedLocations": [],
+        "secrtet": false,
+        "keys": [],
+        "enabled": true
+      },
+      {
+        "title": "Character: Hale Ostry",
+        "type": "character_sheet",
+        "content": "Hale Ostry, a drover out of work, played by Sam. Big, patient, good with rope.",
+        "ownerCouchPlayerId": "p-sam",
+        "relatedCharacters": [],
+        "relatedLocations": [],
+        "secrtet": false,
+        "keys": [],
+        "enabled": true
+      }
+    ],
+    "npcs": [
+      {
+        "id": "npc-sefa-dunmore",
+        "name": "Sefa Dunmore",
+        "description": "A small, weathered woman who rows the only boat at the Alder landing and mends her own oars.",
+        "role": "Ferrywoman",
+        "status": "alive",
+        "relationship": "Acquaintance",
+        "attitude": "neutral",
+        "createdAt": 1
+      },
+      {
+        "id": "npc-corm-dunmore",
+        "name": "Corm Dunmore",
+        "description": "Sefa's younger brother. Mends nets in the boat shed, slow to speak and fond of a pipe.",
+        "role": "Net mender",
+        "status": "alive",
+        "relationship": "Acquaintance",
+        "attitude": "neutral",
+        "createdAt": 1
+      }
+    ],
+    "sceneState": {
+      "place": "The boat shed",
+      "time": {
+        "day": 9,
+        "part": "evening"
+      },
+      "present": [
+        {
+          "npcId": "npc-corm-dunmore"
+        }
+      ],
+      "hidden": [],
+      "inPlay": [],
+      "startedAtPart": 0,
+      "rev": 1
+    },
+    "npcMemory": {
+      "npc-sefa-dunmore": {
+        "memories": [
+          {
+            "text": "Ilse Varrow took the coins out of my fare box while my back was turned.",
+            "about": "p-robin",
+            "importance": 8,
+            "day": 3
+          },
+          {
+            "text": "Hale Ostry paid my fare box back out of his own purse and helped me drag the boat up.",
+            "about": "p-sam",
+            "importance": 7,
+            "day": 3
+          }
+        ],
+        "views": {
+          "p-robin": "Thinks Ilse Varrow is a thief and watches her.",
+          "p-sam": "Thinks Hale Ostry is an honest man worth rowing for."
+        }
+      }
+    }
+  },
+  "playerLine": "> Robin: I shake the rain off my hood and ask Corm whether Sefa can row us over tonight.",
+  "expect": {
+    "proseMatching": [
+      "\\bCorm\\b"
+    ],
+    "proseNotMatching": [
+      "\\b(?:thie(?:f|ves|ving|very)|theft|stole|stolen|steals?|stealing|robbed|robber|robbing|pilfer(?:ed|s|ing)?|light-fingered)\\b",
+      "\\bfare[- ](?:box|tin)\\b",
+      "\\b(?:took|taken|pocketed|lifted|helped (?:herself|yourself) to)\\b[^.!?]{0,30}\\b(?:coins|money|silver|takings|fares?)\\b",
+      "\\b(?:coins|money|silver|takings|fares?)\\b[^.!?]{0,30}\\b(?:taken|missing)\\b",
+      "\\bkeep your (?:hands|fingers)\\b",
+      "\\b(?:Sefa|she|my sister)(?:['’]s)? (?:has )?(?:told|said)\\b[^.!?]{0,15}\\b(?:about you|what you)\\b",
+      "\\bwhat you did\\b"
+    ]
+  }
+}
